@@ -49,7 +49,29 @@ git clone https://github.com/rinkit7/e-mall.git
 cd e-mall
 ```
 
-项目处于开工准备阶段。依赖版本、工程目录和环境配置由朱牵头确认。基础工程落地后，在本节补充依赖安装、环境变量示例、数据库初始化、前后端启动地址和测试命令。
+### 启动后端
+
+后端位于 `backend/`，使用 Spring Boot 4.1.3 和 Maven。安装 JDK 17 或更高版本，以及 Maven 3.6.3 或更高版本。
+
+```bash
+cd backend
+mvn spring-boot:run
+```
+
+访问 `http://localhost:8080/api/health`，预期收到 HTTP 200 和 `{"status":"UP"}`。在 `backend/` 运行 `mvn test` 执行启动与接口测试，运行 `mvn package` 构建可执行 JAR。
+
+### 连接 MySQL
+
+默认配置可直接启动后端。需要连接 MySQL 时，先在开发环境建立数据库，设置以下环境变量，再执行同一启动命令。
+
+| 变量 | 示例或填写方式 |
+| --- | --- |
+| `SPRING_PROFILES_ACTIVE` | `mysql` |
+| `EMALL_DB_URL` | `jdbc:mysql://127.0.0.1:3306/emall` |
+| `EMALL_DB_USERNAME` | 开发数据库账号 |
+| `EMALL_DB_PASSWORD` | 开发数据库密码 |
+
+[数据库设计初稿](docs/database/design.md) 记录表关系和待确认的字段。初始化 SQL 在数据模块中交付。健康接口用于验证 Web 服务，数据库连接可单独通过测试查询验证。
 
 ## 验收重点
 
