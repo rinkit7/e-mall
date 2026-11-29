@@ -1,0 +1,82 @@
+-- ---------------------------------------------------------------------------
+-- 智能化校园购物系统 - 测试数据夹具(seed)
+-- 依赖 docs/database/sql/schema.sql,在空库中先执行 schema 再执行本文件。
+-- 全部为虚构数据,仅供开发自测和集成测试(用例清单由集成测试任务交付)。
+-- 时间均使用固定字面量,保证各环境导入后数据一致。
+--
+-- 夹具场景:
+--   用户 1 小明(xiaoming)、用户 2 小红(xiaohong),密码哈希为占位值
+--   (明文 password,BCrypt 示例串;认证方案待朱确认后替换为真实生成值)。
+--   订单 1:小明的待支付订单,两行明细,可验证未支付取消流程。
+--   订单 2:小红的已完成订单(已支付/发货/收货),可验证评价、售后和消息。
+--   消息:每个用户各有一条已读和一条未读,其中三条关联订单、两条不关联,
+--         用于验证接收人隔离、分页和已读状态。
+--   库存说明:库存为当前可售数;扣减与回补时点待谢、朱确认,夹具不做预扣。
+-- ---------------------------------------------------------------------------
+
+SET NAMES utf8mb4;
+
+-- 用户(两个虚构用户)
+INSERT INTO user_account (id, login_name, password_hash, display_name, role, created_at) VALUES
+    (1, 'xiaoming', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', '小明', 'USER', '2026-11-15 09:00:00'),
+    (2, 'xiaohong', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', '小红', 'USER', '2026-11-16 14:30:00');
+
+-- 收货地址
+INSERT INTO user_address (id, user_id, recipient_name, recipient_phone, address_line) VALUES
+    (1, 1, '小明', '13800000001', '南区宿舍 6 栋 302'),
+    (2, 2, '小红', '13800000002', '北区宿舍 3 栋 108');
+
+-- 商品分类
+INSERT INTO product_category (id, name) VALUES
+    (1, '文具用品'),
+    (2, '数码配件');
+
+-- 商品(商品 4 为下架状态,用于验证下架不可购买的场景)
+INSERT INTO product (id, category_id, name, description, cover_url, price_cent, stock_quantity, status) VALUES
+    (1, 1, '中性笔 12 支装', NULL, NULL, 1299, 100, 'ON_SALE'),
+    (2, 1, 'B5 笔记本 3 本装', '胶装笔记本,80 页,适合课堂笔记。', NULL, 899, 50, 'ON_SALE'),
+    (3, 2, '蓝牙耳机 校园版', '单次续航 6 小时,支持通话。', 'https://img.example.com/headset-campus.jpg', 12900, 20, 'ON_SALE'),
+    (4, 2, '手机支架 折叠款', '桌面折叠支架。', NULL, 1990, 30, 'OFF_SALE');
+
+-- 购物车(小明加购商品 1 和 3,小红加购商品 2;组合唯一键保证同一商品一行)
+INSERT INTO cart_item (id, user_id, product_id, quantity, updated_at) VALUES
+    (1, 1, 1, 2, '2026-11-19 20:00:00'),
+    (2, 1, 3, 1, '2026-11-19 20:05:00'),
+    (3, 2, 2, 1, '2026-11-21 09:00:00');
+
+-- 订单 1:小明,待支付(应付 = 1299*2 + 12900 = 15498 分)
+INSERT INTO sales_order (id, order_no, user_id, status, total_amount_cent,
+                         recipient_name, recipient_phone, address_line,
+                         carrier_name, tracking_no, created_at, paid_at, shipped_at, received_at) VALUES
+    (1, 'EM202611200001', 1, 'PENDING_PAYMENT', 15498,
+     '小明', '13800000001', '南区宿舍 6 栋 302',
+     NULL, NULL, '2026-11-20 10:00:00', NULL, NULL, NULL);
+
+-- 订单 2:小红,已完成(已支付、发货、收货;应付 = 899*1 = 899 分)
+INSERT INTO sales_order (id, order_no, user_id, status, total_amount_cent,
+                         recipient_name, recipient_phone, address_line,
+                         carrier_name, tracking_no, created_at, paid_at, shipped_at, received_at) VALUES
+    (2, 'EM202611210002', 2, 'COMPLETED', 899,
+     '小红', '13800000002', '北区宿舍 3 栋 108',
+     '校园驿站', 'SD20261122000012', '2026-11-21 12:00:00', '2026-11-21 12:05:00', '2026-11-22 09:30:00', '2026-11-23 18:20:00');
+
+-- 订单明细(名称和单价为下单时快照)
+INSERT INTO sales_order_item (id, order_id, product_id, product_name, unit_price_cent, quantity) VALUES
+    (1, 1, 1, '中性笔 12 支装', 1299, 2),
+    (2, 1, 3, '蓝牙耳机 校园版', 12900, 1),
+    (3, 2, 2, 'B5 笔记本 3 本装', 899, 1);
+
+-- 售后申请(挂在已完成的订单 2 上;status 枚举待谢确认,PENDING 为草案占位)
+INSERT INTO after_sale_request (id, order_id, reason, status, refunded_amount_cent, created_at, resolved_at) VALUES
+    (1, 2, '笔记本有一本封面压痕,申请退款。', 'PENDING', NULL, '2026-11-25 10:00:00', NULL);
+
+-- 评价(只有收货后的订单 2 明细 3 有评价;明细 1、2 无评价,留给评价资格测试)
+INSERT INTO product_review (id, order_item_id, rating, content, created_at) VALUES
+    (1, 3, 5, '笔记本纸质顺滑,发货也快,好评!', '2026-11-24 20:00:00');
+
+-- 站内消息(小明:1 未读 + 2 已读;小红:3 已读 + 4 未读)
+INSERT INTO user_message (id, recipient_user_id, order_id, title, content, created_at, read_at) VALUES
+    (1, 1, 1, '订单已创建', '您的订单 EM202611200001 已提交,请尽快完成支付。', '2026-11-20 10:00:00', NULL),
+    (2, 1, NULL, '新品上架', '数码配件分类已上架新商品,欢迎选购。', '2026-11-18 09:00:00', '2026-11-19 12:00:00'),
+    (3, 2, 2, '订单已完成', '您的订单 EM202611210002 已完成,欢迎评价商品。', '2026-11-23 18:20:00', '2026-11-24 09:00:00'),
+    (4, 2, NULL, '售后受理', '您提交的售后申请已受理,请等待处理结果。', '2026-11-25 10:05:00', NULL);
