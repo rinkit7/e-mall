@@ -45,7 +45,7 @@ INSERT INTO cart_item (id, user_id, product_id, quantity, updated_at) VALUES
     (3, 2, 2, 1, '2026-11-21 09:00:00');
 
 -- 订单 1:小明,待支付(应付 = 1299*2 + 12900 = 15498 分)
-INSERT INTO sales_order (id, order_no, user_id, status, total_amount_cent,
+INSERT INTO orders (id, order_no, user_id, status, total_amount_cent,
                          recipient_name, recipient_phone, address_line,
                          carrier_name, tracking_no, created_at, paid_at, shipped_at, received_at) VALUES
     (1, 'EM202611200001', 1, 'PENDING_PAYMENT', 15498,
@@ -53,18 +53,18 @@ INSERT INTO sales_order (id, order_no, user_id, status, total_amount_cent,
      NULL, NULL, '2026-11-20 10:00:00', NULL, NULL, NULL);
 
 -- 订单 2:小红,已完成(已支付、发货、收货;应付 = 899*1 = 899 分)
-INSERT INTO sales_order (id, order_no, user_id, status, total_amount_cent,
+INSERT INTO orders (id, order_no, user_id, status, total_amount_cent,
                          recipient_name, recipient_phone, address_line,
                          carrier_name, tracking_no, created_at, paid_at, shipped_at, received_at) VALUES
     (2, 'EM202611210002', 2, 'COMPLETED', 899,
      '小红', '13800000002', '北区宿舍 3 栋 108',
      '校园驿站', 'SD20261122000012', '2026-11-21 12:00:00', '2026-11-21 12:05:00', '2026-11-22 09:30:00', '2026-11-23 18:20:00');
 
--- 订单明细(名称和单价为下单时快照)
-INSERT INTO sales_order_item (id, order_id, product_id, product_name, unit_price_cent, quantity) VALUES
-    (1, 1, 1, '中性笔 12 支装', 1299, 2),
-    (2, 1, 3, '蓝牙耳机 校园版', 12900, 1),
-    (3, 2, 2, 'B5 笔记本 3 本装', 899, 1);
+-- 订单明细(名称、封面地址和单价为下单时快照)
+INSERT INTO sales_order_item (id, order_id, product_id, sku_id, product_name, product_cover_url, unit_price_cent, quantity) VALUES
+    (1, 1, 1, NULL, '中性笔 12 支装', NULL, 1299, 2),
+    (2, 1, 3, NULL, '蓝牙耳机 校园版', 'https://img.example.com/headset-campus.jpg', 12900, 1),
+    (3, 2, 2, NULL, 'B5 笔记本 3 本装', NULL, 899, 1);
 
 -- 售后申请(挂在已完成的订单 2 上;status 枚举待谢确认,PENDING 为草案占位)
 INSERT INTO after_sale_request (id, order_id, reason, status, refunded_amount_cent, created_at, resolved_at) VALUES
