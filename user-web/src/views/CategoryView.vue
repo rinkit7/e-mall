@@ -18,6 +18,8 @@ const products = ref([])
 const total = ref(0)
 const page = ref(1)
 const loading = ref(false)
+/** 请求序号：切换条件时旧请求可能后返回，用序号丢弃过期结果，避免列表与高亮错位 */
+let reqSeq = 0
 
 const activeCategory = computed(() => categories.value.find((c) => c.id === activeId.value))
 const subCategories = computed(() => activeCategory.value?.children ?? [])
@@ -29,7 +31,9 @@ const sortLabel = computed(
 )
 
 async function loadProducts(reset = false) {
-  if (loading.value) return
+  // 翻页同一时刻只允许一笔请求；重置（切分类 / 子分类 / 排序）不排队，靠序号丢弃过期响应
+  if (!reset && loading.value) return
+  const seq = ++reqSeq
   loading.value = true
   try {
     if (reset) {
@@ -42,12 +46,14 @@ async function loadProducts(reset = false) {
       category_id: effectiveCategoryId.value || undefined,
       sort: sort.value
     })
+    if (seq !== reqSeq) return
     products.value = reset ? data.list : [...products.value, ...data.list]
     total.value = data.total
   } catch (error) {
-    toast.error(error?.message || '加载失败')
+    if (seq === reqSeq) toast.error(error?.message || '加载失败')
   } finally {
-    loading.value = false
+    // 过期请求不关闭 loading，交由最新那笔请求收尾
+    if (seq === reqSeq) loading.value = false
   }
 }
 
@@ -71,6 +77,8 @@ function selectSort(value) {
 }
 
 function loadMore() {
+  // 先确认不在加载中再递增页码，否则页码会空涨导致跳页
+  if (loading.value) return
   page.value += 1
   loadProducts()
 }

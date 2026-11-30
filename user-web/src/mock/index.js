@@ -38,12 +38,12 @@ export const addresses = [
   }
 ]
 
-/** 两级分类：一级 parent_id 为 null，二级指向一级（名称与 seed.sql 保持一致） */
+/** 两级分类：一级 parent_id 为 0（契约口径），二级指向一级 ID（名称与 seed.sql 保持一致） */
 export const categories = [
-  { id: 1, name: '文具用品', parent_id: null },
+  { id: 1, name: '文具用品', parent_id: 0 },
   { id: 11, name: '笔类', parent_id: 1 },
   { id: 12, name: '本册', parent_id: 1 },
-  { id: 2, name: '数码配件', parent_id: null },
+  { id: 2, name: '数码配件', parent_id: 0 },
   { id: 21, name: '音频设备', parent_id: 2 },
   { id: 22, name: '桌面配件', parent_id: 2 }
 ]

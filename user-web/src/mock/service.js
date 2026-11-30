@@ -244,11 +244,12 @@ function descendantIds(id) {
   return ids
 }
 
-/** 一级分类带 children，叶子 children 恒为 []（朱 B1 口径） */
+/** 一级分类带 children，叶子 children 恒为 []（朱 B1 口径）；一级 parent_id 为 0 */
 export async function listCategories() {
   await wait()
   return categories
-    .filter((c) => c.parent_id == null)
+    // 兼容 0 / null 两种「无父级」写法
+    .filter((c) => !c.parent_id)
     .map((parent) => ({
       ...parent,
       children: categories
@@ -277,8 +278,9 @@ export async function listProducts(params = {}) {
   const keyword = (params.keyword || '').trim()
   const scope = params.category_id ? descendantIds(params.category_id) : null
   const rows = products
+    // 契约：GET /products 不接收 status，且只返回上架商品
+    .filter((p) => p.status === 'ON_SALE')
     .filter((p) => (scope ? scope.includes(p.category_id) : true))
-    .filter((p) => (params.status ? p.status === params.status : true))
     .filter((p) => (keyword ? p.name.includes(keyword) : true))
     .map(productWithCategory)
   const sorter = SORTERS[params.sort]

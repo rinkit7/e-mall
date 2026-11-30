@@ -14,6 +14,8 @@ const loading = ref(false)
 const editing = ref(false)
 const saving = ref(false)
 const form = ref({ nickname: '', avatar_url: '', gender: 'UNKNOWN' })
+/** 头像加载失败时回退到首字母，避免裂图常驻 */
+const avatarFailed = ref(false)
 
 const GENDER_OPTIONS = [
   { value: 'MALE', label: '男' },
@@ -52,13 +54,24 @@ async function save() {
     toast.error('昵称最长 20 个字符')
     return
   }
+
+  const avatar = String(form.value.avatar_url || '').trim()
+  const originalAvatar = String(userStore.profile?.avatar_url || '').trim()
+  // 按钮是 type="button"，不触发 input[type=url] 的原生校验，这里自己兜住
+  if (avatar && !/^(https?:\/\/|\/)/i.test(avatar)) {
+    toast.error('头像需为 http(s) 链接或站内路径')
+    return
+  }
+
+  const payload = { nickname, gender: form.value.gender }
+  // 后端按「字段 != null」判断是否更新，传空串会把库里的 NULL 覆写成 ""；
+  // 所以仅在头像确有变化时才带上该字段（清空头像时传空串以生效）
+  if (avatar !== originalAvatar) payload.avatar_url = avatar
+
   saving.value = true
   try {
-    await userStore.updateProfile({
-      nickname,
-      avatar_url: String(form.value.avatar_url || '').trim(),
-      gender: form.value.gender
-    })
+    await userStore.updateProfile(payload)
+    avatarFailed.value = false
     toast.success('资料已更新')
     editing.value = false
   } catch (error) {
@@ -93,7 +106,13 @@ onMounted(() => {
 <template>
   <div class="page">
     <div class="profile-head">
-      <img v-if="userStore.profile?.avatar_url" class="avatar avatar--img" :src="userStore.profile.avatar_url" alt="头像" />
+      <img
+        v-if="userStore.profile?.avatar_url && !avatarFailed"
+        class="avatar avatar--img"
+        :src="userStore.profile.avatar_url"
+        alt="头像"
+        @error="avatarFailed = true"
+      />
       <div v-else class="avatar">{{ displayName.slice(0, 1) }}</div>
       <div class="profile-head__info">
         <div class="profile-head__name">{{ displayName }}</div>

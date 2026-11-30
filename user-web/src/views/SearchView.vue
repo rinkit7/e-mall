@@ -45,6 +45,17 @@ async function search(nextSort = sort.value) {
 }
 
 if (keyword.value) search()
+
+/** 先确认有可搜关键词再改高亮，避免清空输入后点排序出现「高亮变了但没搜索」 */
+function selectSort(value) {
+  if (sort.value === value) return
+  if (!keyword.value.trim()) {
+    toast.error('请输入搜索关键词')
+    return
+  }
+  sort.value = value
+  search(value)
+}
 </script>
 
 <template>
@@ -69,7 +80,7 @@ if (keyword.value) search()
         class="sort-btn"
         :class="{ 'is-active': sort === option.value }"
         type="button"
-        @click="sort = option.value; search(option.value)"
+        @click="selectSort(option.value)"
       >
         {{ option.label }}
       </button>

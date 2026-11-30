@@ -28,7 +28,6 @@ async function loadRecommendations() {
     const page = await fetchProducts({
       page: 1,
       page_size: 6,
-      status: 'ON_SALE',
       sort: PRODUCT_SORT.SALES_DESC
     })
     recommendations.value = page?.list || []
