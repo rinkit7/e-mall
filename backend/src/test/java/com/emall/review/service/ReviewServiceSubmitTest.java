@@ -31,8 +31,8 @@ class ReviewServiceSubmitTest {
     private static final int CODE_PARAM_INVALID = 40001;
     private static final int CODE_UNAUTHENTICATED = 40101;
     private static final int CODE_NOT_FOUND = 40401;
-    private static final int CODE_ORDER_NOT_REVIEWABLE = 40902;
-    private static final int CODE_DUPLICATE_REVIEW = 40901;
+    private static final int CODE_ORDER_NOT_REVIEWABLE = 40003;
+    private static final int CODE_DUPLICATE_REVIEW = 40003;
 
     private FakeCurrentUserProvider currentUser;
     private FakeOrderReader orderReader;

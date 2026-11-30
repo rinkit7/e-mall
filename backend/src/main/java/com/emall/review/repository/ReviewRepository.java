@@ -14,7 +14,7 @@ public interface ReviewRepository {
 
     /**
      * 插入评价并返回主键。order_item_id 的唯一键冲突以 {@code DuplicateKeyException}
-     * 抛出，由服务层按 409/40901 处理（B 契约 4.1 的并发兜底）。
+     * 抛出，由服务层按 400/40003 处理（B 契约 4.1 的并发兜底）。
      */
     long insert(NewReview newReview);
 

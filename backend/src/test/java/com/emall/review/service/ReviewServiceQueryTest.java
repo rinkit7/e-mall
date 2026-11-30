@@ -58,7 +58,6 @@ class ReviewServiceQueryTest {
         assertThat(response.page()).isEqualTo(1);
         assertThat(response.pageSize()).isEqualTo(10);
         assertThat(response.total()).isEqualTo(3);
-        assertThat(response.pages()).isEqualTo(1);
         assertThat(response.summary().reviewCount()).isEqualTo(3);
         assertThat(response.summary().averageRating()).isEqualByComparingTo("4.3");
         assertThat(response.list()).extracting("rating").containsExactly(4, 4, 5);
@@ -80,7 +79,6 @@ class ReviewServiceQueryTest {
     void paginatesWithPagesCount() {
         ProductReviewPageResponse firstPage = reviewService.listProductReviews(101L, 1, 2, null);
         assertThat(firstPage.total()).isEqualTo(3);
-        assertThat(firstPage.pages()).isEqualTo(2);
         assertThat(firstPage.list()).hasSize(2);
 
         ProductReviewPageResponse lastPage = reviewService.listProductReviews(101L, 2, 2, null);
@@ -104,7 +102,6 @@ class ReviewServiceQueryTest {
         ProductReviewPageResponse response = reviewService.listProductReviews(102L, null, null, null);
 
         assertThat(response.total()).isZero();
-        assertThat(response.pages()).isZero();
         assertThat(response.list()).isEmpty();
         assertThat(response.summary().reviewCount()).isZero();
         assertThat(response.summary().averageRating()).isNull();

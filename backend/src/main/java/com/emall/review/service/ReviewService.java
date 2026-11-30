@@ -3,6 +3,7 @@ package com.emall.review.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -45,6 +46,7 @@ public class ReviewService {
 
     private static final int DEFAULT_PAGE = 1;
     private static final int DEFAULT_PAGE_SIZE = 10;
+    private static final ZoneOffset REVIEW_OFFSET = ZoneOffset.ofHours(8);
 
     private final Optional<CurrentUserProvider> currentUserProvider;
     private final OrderReader orderReader;
@@ -97,18 +99,18 @@ public class ReviewService {
         String authorDisplayName = userReader.findDisplayName(userId)
                 .orElseThrow(ApiException::unauthorized);
 
-        // 时区口径待朱确认，先取应用本地时间。
-        LocalDateTime createdAt = LocalDateTime.now();
+        // MySQL DATETIME 按 +08:00 写入，精度与 API 响应统一到秒。
+        LocalDateTime createdAt = LocalDateTime.now(REVIEW_OFFSET).withNano(0);
         long reviewId;
         try {
             reviewId = reviewRepository.insert(new ReviewRepository.NewReview(orderItemId, rating, content, createdAt));
         } catch (DuplicateKeyException exception) {
-            // 并发重复提交由 product_review.order_item_id 唯一键兜底，同样返回 409/40901。
+            // 并发重复提交由 product_review.order_item_id 唯一键兜底，同样返回 400/40003。
             throw ApiException.duplicateReview();
         }
 
         return new ReviewDetailResponse(reviewId, orderItemId, item.orderId(), item.orderNo(),
-                item.productId(), item.productName(), userId, authorDisplayName, rating, content, createdAt);
+                item.productId(), item.productName(), userId, authorDisplayName, rating, content, createdAt.atOffset(REVIEW_OFFSET));
     }
 
     /**
@@ -134,14 +136,13 @@ public class ReviewService {
         List<ReviewListItemResponse> list = reviewRepository
                 .findByProductId(productId, rating, offset, currentPageSize).stream()
                 .map(row -> new ReviewListItemResponse(row.reviewId(), productId, row.rating(),
-                        row.content(), row.authorDisplayName(), row.createdAt()))
+                        row.content(), row.authorDisplayName(), row.createdAt().atOffset(REVIEW_OFFSET)))
                 .toList();
 
         BigDecimal averageRating = summary.averageRating() == null
                 ? null
                 : summary.averageRating().setScale(1, RoundingMode.HALF_UP);
-        int pages = (int) ((total + currentPageSize - 1) / currentPageSize);
-        return new ProductReviewPageResponse(currentPage, currentPageSize, total, pages,
+        return new ProductReviewPageResponse(currentPage, currentPageSize, total,
                 new ReviewSummaryResponse(averageRating, summary.reviewCount()), list);
     }
 }

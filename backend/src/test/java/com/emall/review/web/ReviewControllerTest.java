@@ -32,8 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 class ReviewControllerTest {
 
-    private static final String SUBMIT_URL = "/api/order-items/{orderItemId}/review";
-    private static final String LIST_URL = "/api/products/{productId}/reviews";
+    private static final String SUBMIT_URL = "/api/v1/order-items/{orderItemId}/review";
+    private static final String LIST_URL = "/api/v1/products/{productId}/reviews";
 
     private FakeCurrentUserProvider currentUser;
     private InMemoryReviewRepository reviewRepository;
@@ -60,26 +60,26 @@ class ReviewControllerTest {
     }
 
     @Test
-    void submitReturns201WithContractFields() throws Exception {
+    void submitReturns200WithContractFields() throws Exception {
         currentUser.login(2L);
 
         mvc.perform(post(SUBMIT_URL, 3L)
                         .contentType(APPLICATION_JSON)
                         .content("{\"rating\":5,\"content\":\"笔记本纸质顺滑，好评！\"}"))
-                .andExpect(status().isCreated())
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.message").value("ok"))
-                .andExpect(jsonPath("$.data.reviewId").value(1))
-                .andExpect(jsonPath("$.data.orderItemId").value(3))
-                .andExpect(jsonPath("$.data.orderId").value(2))
-                .andExpect(jsonPath("$.data.orderNo").value("EM202611210002"))
-                .andExpect(jsonPath("$.data.productId").value(2))
-                .andExpect(jsonPath("$.data.productName").value("B5 笔记本 3 本装"))
-                .andExpect(jsonPath("$.data.authorUserId").value(2))
-                .andExpect(jsonPath("$.data.authorDisplayName").value("小红"))
+                .andExpect(jsonPath("$.data.review_id").value(1))
+                .andExpect(jsonPath("$.data.order_item_id").value(3))
+                .andExpect(jsonPath("$.data.order_id").value(2))
+                .andExpect(jsonPath("$.data.order_no").value("EM202611210002"))
+                .andExpect(jsonPath("$.data.product_id").value(2))
+                .andExpect(jsonPath("$.data.product_name").value("B5 笔记本 3 本装"))
+                .andExpect(jsonPath("$.data.author_user_id").value(2))
+                .andExpect(jsonPath("$.data.author_display_name").value("小红"))
                 .andExpect(jsonPath("$.data.rating").value(5))
                 .andExpect(jsonPath("$.data.content").value("笔记本纸质顺滑，好评！"))
-                .andExpect(jsonPath("$.data.createdAt").value(matchesPattern("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}")));
+                .andExpect(jsonPath("$.data.created_at").value(matchesPattern("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+08:00")));
     }
 
     @Test
@@ -107,39 +107,39 @@ class ReviewControllerTest {
     }
 
     @Test
-    void submitPendingOrderReturns40902() throws Exception {
+    void submitPendingOrderReturns40003() throws Exception {
         currentUser.login(1L);
 
         mvc.perform(post(SUBMIT_URL, 1L).contentType(APPLICATION_JSON)
                         .content("{\"rating\":5,\"content\":\"待支付订单不能评价\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(40902))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40003))
                 .andExpect(jsonPath("$.message").value(containsString("确认收货")));
     }
 
     @Test
-    void submitDuplicateReviewReturns40901() throws Exception {
+    void submitDuplicateReviewReturns40003() throws Exception {
         currentUser.login(2L);
         mvc.perform(post(SUBMIT_URL, 3L).contentType(APPLICATION_JSON)
                         .content("{\"rating\":5,\"content\":\"第一次\"}"))
-                .andExpect(status().isCreated());
+                .andExpect(status().isOk());
 
         mvc.perform(post(SUBMIT_URL, 3L).contentType(APPLICATION_JSON)
                         .content("{\"rating\":4,\"content\":\"第二次\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(40901))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40003))
                 .andExpect(jsonPath("$.message").value(containsString("已评价过")));
     }
 
     @Test
-    void submitUniqueKeyConflictReturns40901() throws Exception {
+    void submitUniqueKeyConflictReturns40003() throws Exception {
         currentUser.login(2L);
         reviewRepository.markConflictOnNextInsert();
 
         mvc.perform(post(SUBMIT_URL, 3L).contentType(APPLICATION_JSON)
                         .content("{\"rating\":5,\"content\":\"并发兜底\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(40901));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40003));
     }
 
     @Test
@@ -167,23 +167,23 @@ class ReviewControllerTest {
         currentUser.login(2L);
         mvc.perform(post(SUBMIT_URL, 3L).contentType(APPLICATION_JSON)
                         .content("{\"rating\":5,\"content\":\"笔记本纸质顺滑，好评！\"}"))
-                .andExpect(status().isCreated());
+                .andExpect(status().isOk());
         currentUser.logout();
 
         mvc.perform(get(LIST_URL, 2L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.page").value(1))
-                .andExpect(jsonPath("$.data.pageSize").value(10))
+                .andExpect(jsonPath("$.data.page_size").value(10))
                 .andExpect(jsonPath("$.data.total").value(1))
-                .andExpect(jsonPath("$.data.pages").value(1))
-                .andExpect(jsonPath("$.data.summary.averageRating").value(5.0))
-                .andExpect(jsonPath("$.data.summary.reviewCount").value(1))
-                .andExpect(jsonPath("$.data.list[0].reviewId").value(1))
-                .andExpect(jsonPath("$.data.list[0].productId").value(2))
+                .andExpect(jsonPath("$.data.pages").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.summary.average_rating").value(5.0))
+                .andExpect(jsonPath("$.data.summary.review_count").value(1))
+                .andExpect(jsonPath("$.data.list[0].review_id").value(1))
+                .andExpect(jsonPath("$.data.list[0].product_id").value(2))
                 .andExpect(jsonPath("$.data.list[0].rating").value(5))
-                .andExpect(jsonPath("$.data.list[0].authorDisplayName").value("小红"))
-                .andExpect(jsonPath("$.data.list[0].createdAt").value(matchesPattern("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}")));
+                .andExpect(jsonPath("$.data.list[0].author_display_name").value("小红"))
+                .andExpect(jsonPath("$.data.list[0].created_at").value(matchesPattern("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+08:00")));
     }
 
     @Test
@@ -191,17 +191,19 @@ class ReviewControllerTest {
         currentUser.login(2L);
         mvc.perform(post(SUBMIT_URL, 3L).contentType(APPLICATION_JSON)
                         .content("{\"rating\":5,\"content\":\"好评\"}"))
-                .andExpect(status().isCreated());
+                .andExpect(status().isOk());
         // 补充两条 4 分评价（明细 12、13 属于商品 2 的其他订单明细）。
         reviewRepository.insert(new com.emall.review.repository.ReviewRepository.NewReview(12L, 4, "还行", java.time.LocalDateTime.of(2026, 11, 29, 12, 0)));
         reviewRepository.insert(new com.emall.review.repository.ReviewRepository.NewReview(13L, 4, "可以", java.time.LocalDateTime.of(2026, 11, 29, 13, 0)));
         currentUser.logout();
 
-        mvc.perform(get(LIST_URL, 2L).param("rating", "4"))
+        mvc.perform(get(LIST_URL, 2L).param("rating", "4").param("page_size", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(2))
-                .andExpect(jsonPath("$.data.summary.reviewCount").value(3))
-                .andExpect(jsonPath("$.data.summary.averageRating").value(4.3));
+                .andExpect(jsonPath("$.data.page_size").value(1))
+                .andExpect(jsonPath("$.data.list.length()").value(1))
+                .andExpect(jsonPath("$.data.summary.review_count").value(3))
+                .andExpect(jsonPath("$.data.summary.average_rating").value(4.3));
     }
 
     @Test
@@ -213,7 +215,7 @@ class ReviewControllerTest {
 
     @Test
     void listInvalidParamsReturn400() throws Exception {
-        mvc.perform(get(LIST_URL, 2L).param("pageSize", "51"))
+        mvc.perform(get(LIST_URL, 2L).param("page_size", "51"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001));
 

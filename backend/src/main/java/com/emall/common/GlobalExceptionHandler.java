@@ -52,6 +52,6 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception e) {
         log.error("未处理异常", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ApiResponse<>(50000, "服务器内部错误", null));
+                .body(new ApiResponse<>(50001, "服务器内部错误", null));
     }
 }
