@@ -4,9 +4,8 @@ import * as mock from '@/mock/service'
 import { CODE } from '@/config/api'
 
 /**
- * 订单和售后契约见 docs/api/user-web-order.md。创建订单已接入真实后端。
- * 详情和售后路由交付前，缺失路由的 40401 会触发演示降级；
- * 接入后需让 fetchOrderDetail 和 createAfterSale 保留后端的 NOT_FOUND。
+ * 订单和售后契约见 docs/api/user-web-order.md。创建、列表和详情已接入真实后端。
+ * 售后接口交付时，将 NOT_FOUND 加到 createAfterSale 的 keepCodes。
  */
 
 export const createOrder = (payload) =>
@@ -22,14 +21,14 @@ export const fetchOrders = (params = {}) =>
   withFallback(
     () => http.get('/orders', { params }),
     () => mock.listOrders(params),
-    { module: 'order' }
+    { module: 'order', keepCodes: [CODE.PARAM_INVALID] }
   )
 
 export const fetchOrderDetail = (id) =>
   withFallback(
     () => http.get(`/orders/${id}`),
     () => mock.getOrder(id),
-    { module: 'order' }
+    { module: 'order', keepCodes: [CODE.PARAM_INVALID, CODE.NOT_FOUND] }
   )
 
 /** 仅未支付订单可取消 */

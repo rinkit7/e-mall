@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.shop.mapper.SalesOrderItemMapper">
+    <select id="selectWithReviewByOrderIds" resultType="com.campus.shop.entity.SalesOrderItem">
+        SELECT i.id, i.order_id, i.product_id, i.sku_id, i.product_name, i.product_cover_url,
+               i.unit_price_cent, i.quantity, (r.id IS NOT NULL) AS reviewed
+        FROM sales_order_item i
+        LEFT JOIN product_review r ON r.order_item_id = i.id
+        WHERE i.order_id IN
+        <foreach collection="orderIds" item="orderId" open="(" separator="," close=")">
+            #{orderId}
+        </foreach>
+        ORDER BY i.id ASC
+    </select>
+</mapper>

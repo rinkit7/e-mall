@@ -36,19 +36,83 @@
 | `items` | 订单明细数组，每项含明细 `id`（用于提交评价）、`product_id`、`sku_id`（首版为 `null`）、`product_name`、`product_cover_url`（可空）、`unit_price_cent`、`quantity`、`reviewed` |
 | `after_sale` | 关联售后对象，无售后记录时为 `null` |
 
+## 订单列表与详情（已实现）
+
+| 方法与路径 | 参数与返回 |
+| --- | --- |
+| `GET /api/v1/orders` | 可省略 `status`、`page`、`page_size`。返回 `{list,total,page,page_size}`，每条均为完整订单对象。 |
+| `GET /api/v1/orders/{id}` | `id` 为正整数。返回本人订单详情。 |
+
+列表按 `created_at` 倒序，同一时间按订单 ID 倒序。状态省略或为空时不筛选。页码从 1 开始（默认 1），每页 1–50 条（默认 10）。超页时 `list` 为 `[]`，保留筛选后的 `total`。例如请求 `GET /api/v1/orders?status=COMPLETED&page=99&page_size=10`：
+
+```json
+{"code":0,"message":"ok","data":{"list":[],"total":1,"page":99,"page_size":10}}
+```
+
+明细以订单快照为准。存在对应评价时 `items[].reviewed` 为 `true`。无售后记录时 `after_sale` 为 `null`，如历史上有多条申请，则展示最近一条。
+
+| HTTP / 业务码 | 触发场景 |
+| --- | --- |
+| `400 / 40001` | 状态不在白名单，或分页、订单 ID 无效 |
+| `401 / 40101` | 缺少或无效的登录凭证 |
+| `404 / 40401` | 订单不存在，或不属于当前用户（消息统一为「订单不存在」） |
+
+详情响应示例：
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "id": 2,
+    "order_no": "EM202611210002",
+    "status": "COMPLETED",
+    "total_amount_cent": 899,
+    "recipient_name": "小红",
+    "recipient_phone": "13800000002",
+    "address_line": "北区宿舍 3 栋 108",
+    "carrier_name": "校园驿站",
+    "tracking_no": "SD20261122000012",
+    "created_at": "2026-11-21T12:00:00+08:00",
+    "paid_at": "2026-11-21T12:05:00+08:00",
+    "shipped_at": "2026-11-22T09:30:00+08:00",
+    "received_at": "2026-11-23T18:20:00+08:00",
+    "items": [
+      {
+        "id": 3,
+        "product_id": 2,
+        "sku_id": null,
+        "product_name": "B5 笔记本 3 本装",
+        "product_cover_url": null,
+        "unit_price_cent": 899,
+        "quantity": 1,
+        "reviewed": true
+      }
+    ],
+    "after_sale": {
+      "id": 1,
+      "order_id": 2,
+      "status": "PENDING",
+      "reason": "笔记本有一本封面压痕,申请退款。",
+      "refunded_amount_cent": null,
+      "created_at": "2026-11-25T10:00:00+08:00",
+      "resolved_at": null
+    }
+  }
+}
+```
+
 ## 待实现的订单与履约接口
 
 以下为用户端已对接调用的契约草案：
 
 | 方法与路径 | 业务规则 |
 | --- | --- |
-| `GET /api/v1/orders` | 按 `created_at` 倒序分页查询本人订单，可选 `status` 按上述五种状态筛选（非法值返回 `40001`）；列表项须包含 `items`。 |
-| `GET /api/v1/orders/{id}` | 返回本人完整订单对象；不存在或非本人订单返回 `40401`。 |
 | `POST /api/v1/orders/{id}/cancel` | 仅 `PENDING_PAYMENT` 可转为 `CANCELLED`，同步回补库存并记录 `RELEASE` 流水；已取消订单重复调用幂等返回当前对象。 |
 | `POST /api/v1/orders/{id}/pay` | 仅 `PENDING_PAYMENT` 可转为 `PENDING_SHIPMENT`，写入 `paid_at` 并累加销量；已处于 `PENDING_SHIPMENT` 时重复调用幂等返回当前对象。 |
 | `POST /api/v1/orders/{id}/receive` | 仅 `PENDING_RECEIPT` 可转为 `COMPLETED`，写入 `received_at`；已完成订单重复调用幂等返回当前对象。 |
 
-订单发货由管理端接口执行，将 `PENDING_SHIPMENT` 推进至 `PENDING_RECEIPT` 并记录 `carrier_name`、`tracking_no`、`shipped_at`，具体管理端路径随履约模块交付确认。前置状态不满足的写操作统一返回 `40003`，重试请求不得重复产生库存、销量或时间变更。查询接口中的 `items[].reviewed` 由该明细是否存在评价记录决定。
+订单发货由管理端接口执行，将 `PENDING_SHIPMENT` 推进至 `PENDING_RECEIPT` 并记录 `carrier_name`、`tracking_no`、`shipped_at`，具体管理端路径随履约模块交付确认。前置状态不满足的写操作统一返回 `40003`，重试请求不得重复产生库存、销量或时间变更。
 
 ## 待实现的售后接口
 

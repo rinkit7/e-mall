@@ -1,6 +1,7 @@
 package com.campus.shop.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -17,4 +18,6 @@ public class SalesOrderItem {
     private String productCoverUrl;
     private Integer unitPriceCent;
     private Integer quantity;
+    @TableField(exist = false)
+    private Boolean reviewed;
 }

@@ -5,6 +5,7 @@ import com.campus.shop.common.BizException;
 import com.campus.shop.common.ErrorCode;
 import com.campus.shop.dto.Dtos.AddressSnapshot;
 import com.campus.shop.dto.Dtos.StockItem;
+import com.campus.shop.dto.OrderResponse;
 import com.campus.shop.entity.CartItem;
 import com.campus.shop.entity.SalesOrder;
 import com.campus.shop.entity.SalesOrderItem;
@@ -38,7 +39,7 @@ public class OrderService {
     private final StockService stock;
 
     @Transactional(rollbackFor = Exception.class)
-    public CreatedOrder create(long userId, List<Long> cartItemIds, long addressId) {
+    public OrderResponse create(long userId, List<Long> cartItemIds, long addressId) {
         List<Long> ids = cartItemIds.stream().distinct().sorted().toList();
         List<CartItem> cart = new ArrayList<>(cartItems.selectList(selectedCart(userId, ids)
                 .orderByAsc(CartItem::getId).last("FOR UPDATE")));
@@ -98,10 +99,7 @@ public class OrderService {
         }
         cartItems.delete(selectedCart(userId, ids));
 
-        return new CreatedOrder(order.getId(), order.getOrderNo(), order.getStatus(),
-                order.getTotalAmountCent(), order.getRecipientName(), order.getRecipientPhone(),
-                order.getAddressLine(), null, null, createdAt, null, null, null,
-                items.stream().map(OrderItem::from).toList(), null);
+        return OrderResponse.from(order, items, null);
     }
 
     private static LambdaQueryWrapper<CartItem> selectedCart(long userId, List<Long> ids) {
@@ -124,21 +122,5 @@ public class OrderService {
         String date = createdAt.toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE);
         String random = HexFormat.of().toHexDigits(ThreadLocalRandom.current().nextLong());
         return "EM" + date + random;
-    }
-
-    public record CreatedOrder(Long id, String orderNo, String status, int totalAmountCent,
-                               String recipientName, String recipientPhone, String addressLine,
-                               String carrierName, String trackingNo, OffsetDateTime createdAt,
-                               OffsetDateTime paidAt, OffsetDateTime shippedAt, OffsetDateTime receivedAt,
-                               List<OrderItem> items, Object afterSale) {
-    }
-
-    public record OrderItem(Long id, Long productId, Long skuId, String productName,
-                            String productCoverUrl, Integer unitPriceCent, Integer quantity, boolean reviewed) {
-
-        private static OrderItem from(SalesOrderItem item) {
-            return new OrderItem(item.getId(), item.getProductId(), item.getSkuId(), item.getProductName(),
-                    item.getProductCoverUrl(), item.getUnitPriceCent(), item.getQuantity(), false);
-        }
     }
 }
