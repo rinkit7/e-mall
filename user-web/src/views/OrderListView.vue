@@ -19,29 +19,45 @@ const TABS = [
   { key: ORDER_STATUS.CANCELLED, label: '已取消' }
 ]
 
+const PAGE_SIZE = 20
 const activeTab = ref('')
 const orders = ref([])
 const loading = ref(false)
+const page = ref(1)
+const total = ref(0)
+const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
+let latestRequest = 0
 
 const emptyText = computed(() =>
   activeTab.value ? `暂无${ORDER_STATUS_TEXT[activeTab.value]}订单` : '还没有订单'
 )
 
-async function load() {
+async function load(nextPage = 1) {
+  const request = ++latestRequest
   loading.value = true
   try {
-    const data = await fetchOrders({ status: activeTab.value || undefined, page: 1, page_size: 20 })
+    const data = await fetchOrders({
+      status: activeTab.value || undefined,
+      page: nextPage,
+      page_size: PAGE_SIZE
+    })
+    if (request !== latestRequest) return
     orders.value = data?.list || []
+    page.value = data?.page ?? nextPage
+    total.value = data?.total ?? 0
   } catch (error) {
-    toast.error(error?.message || '订单加载失败')
+    if (request === latestRequest) toast.error(error?.message || '订单加载失败')
   } finally {
-    loading.value = false
+    if (request === latestRequest) loading.value = false
   }
 }
 
 function switchTab(key) {
   if (activeTab.value === key) return
   activeTab.value = key
+  orders.value = []
+  total.value = 0
+  page.value = 1
   load()
 }
 
@@ -104,7 +120,7 @@ onMounted(load)
       <div class="order__foot">
         <span class="muted">{{ order.created_at?.replace('T', ' ').slice(0, 19) }}</span>
         <span>
-          实付 <span class="price">¥{{ formatCent(order.total_amount_cent) }}</span>
+          {{ order.paid_at ? '实付' : '应付' }} <span class="price">¥{{ formatCent(order.total_amount_cent) }}</span>
         </span>
       </div>
 
@@ -118,6 +134,16 @@ onMounted(load)
         </button>
       </div>
     </div>
+
+    <nav v-if="pageCount > 1" class="pagination" aria-label="订单分页">
+      <button class="btn btn--plain btn--sm" type="button" :disabled="loading || page <= 1" @click="load(page - 1)">
+        上一页
+      </button>
+      <span class="muted">第 {{ page }} / {{ pageCount }} 页</span>
+      <button class="btn btn--plain btn--sm" type="button" :disabled="loading || page >= pageCount" @click="load(page + 1)">
+        下一页
+      </button>
+    </nav>
   </div>
 </template>
 
@@ -197,5 +223,13 @@ onMounted(load)
   display: flex;
   justify-content: flex-end;
   margin-top: 8px;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px;
 }
 </style>
