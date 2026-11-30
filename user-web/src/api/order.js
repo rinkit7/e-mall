@@ -36,7 +36,7 @@ export const cancelOrder = (id) =>
   withFallback(
     () => http.post(`/orders/${id}/cancel`),
     () => mock.cancelOrder(id),
-    { module: 'order', keepCodes: [CODE.RULE_REJECTED] }
+    { module: 'order', keepCodes: [CODE.PARAM_INVALID, CODE.RULE_REJECTED, CODE.NOT_FOUND] }
   )
 
 /** 模拟支付 */
@@ -44,7 +44,7 @@ export const payOrder = (id) =>
   withFallback(
     () => http.post(`/orders/${id}/pay`),
     () => mock.payOrder(id),
-    { module: 'order', keepCodes: [CODE.RULE_REJECTED] }
+    { module: 'order', keepCodes: [CODE.PARAM_INVALID, CODE.RULE_REJECTED, CODE.NOT_FOUND] }
   )
 
 export const confirmReceipt = (id) =>

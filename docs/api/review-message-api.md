@@ -21,7 +21,7 @@
 
 集成验收基于 [集成测试夹具](../testing/integration-test-cases.md#数据基线) 与用户端 Bearer JWT。在 `mysql,dev` 或 `mysql,test` 环境下，可显式配置 `emall.auth.mock.enabled=true` 并通过请求头 `X-Mock-User-Id` 进行模块级自测。
 
-[OrderMessageService](../../backend/src/main/java/com/emall/message/service/OrderMessageService.java) 提供 `notifyOrderPaid`（标题「订单已支付」）、`notifyOrderShipped`（标题「订单已发货」）、`notifyAfterSaleResolved`（标题「售后已处理」）三个通知写入方法，按同一接收人、订单与标题去重；具体调用点随支付、发货与售后接口交付接入，并在并发场景下由调用方协调幂等。
+[OrderMessageService](../../backend/src/main/java/com/emall/message/service/OrderMessageService.java) 提供 `notifyOrderPaid`（标题「订单已支付」）、`notifyOrderShipped`（标题「订单已发货」）、`notifyAfterSaleResolved`（标题「售后已处理」）三个通知写入方法，按同一接收人、订单与标题去重；模拟支付已在首次状态变更时调用 `notifyOrderPaid`。订单行锁保证并发请求只通知一次，通知与支付状态、销量同事务提交。发货与售后通知随对应接口接入。
 
 ## 4. 接口定义
 
