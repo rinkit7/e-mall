@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import ProductCard from '@/components/ProductCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { fetchProducts } from '@/api/product'
+import { PRODUCT_SORT, PRODUCT_SORT_OPTIONS } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 
 const route = useRoute()
@@ -15,8 +16,9 @@ const products = ref([])
 const total = ref(0)
 const searched = ref(false)
 const loading = ref(false)
+const sort = ref(PRODUCT_SORT.DEFAULT)
 
-async function search() {
+async function search(nextSort = sort.value) {
   const value = keyword.value.trim()
   if (!value) {
     toast.error('请输入搜索关键词')
@@ -24,7 +26,12 @@ async function search() {
   }
   loading.value = true
   try {
-    const data = await fetchProducts({ page: 1, page_size: 20, keyword: value })
+    const data = await fetchProducts({
+      page: 1,
+      page_size: 20,
+      keyword: value,
+      sort: nextSort
+    })
     products.value = data.list
     total.value = data.total
     searched.value = true
@@ -38,6 +45,17 @@ async function search() {
 }
 
 if (keyword.value) search()
+
+/** 先确认有可搜关键词再改高亮，避免清空输入后点排序出现「高亮变了但没搜索」 */
+function selectSort(value) {
+  if (sort.value === value) return
+  if (!keyword.value.trim()) {
+    toast.error('请输入搜索关键词')
+    return
+  }
+  sort.value = value
+  search(value)
+}
 </script>
 
 <template>
@@ -52,6 +70,19 @@ if (keyword.value) search()
       />
       <button class="btn btn--primary btn--sm" type="button" :disabled="loading" @click="search">
         {{ loading ? '搜索中' : '搜索' }}
+      </button>
+    </div>
+
+    <div v-if="searched" class="search-sort">
+      <button
+        v-for="option in PRODUCT_SORT_OPTIONS"
+        :key="option.value"
+        class="sort-btn"
+        :class="{ 'is-active': sort === option.value }"
+        type="button"
+        @click="selectSort(option.value)"
+      >
+        {{ option.label }}
       </button>
     </div>
 
@@ -93,5 +124,31 @@ if (keyword.value) search()
   outline: none;
   border-color: #ffb3bd;
   background: #fff;
+}
+
+.search-sort {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  background: #fff;
+  border-bottom: 1px solid #f2f3f5;
+  overflow-x: auto;
+}
+
+.sort-btn {
+  flex: none;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #646566;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sort-btn.is-active {
+  background: #fff1f0;
+  color: #ee0a24;
+  font-weight: 600;
 }
 </style>

@@ -1,6 +1,11 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { fetchCurrentUser, login as loginApi, register as registerApi } from '@/api/auth'
+import {
+  fetchCurrentUser,
+  login as loginApi,
+  register as registerApi,
+  updateProfile as updateProfileApi
+} from '@/api/auth'
 import { clearToken, getToken, setToken } from '@/api/http'
 
 /**
@@ -37,11 +42,18 @@ export const useUserStore = defineStore('user', () => {
     return profile.value
   }
 
+  /** 更新资料后以后端返回的 User 覆盖本地，避免页面自己拼状态 */
+  async function updateProfile(payload) {
+    const updated = await updateProfileApi(payload)
+    profile.value = { ...(profile.value || {}), ...updated }
+    return profile.value
+  }
+
   function logout() {
     clearToken()
     token.value = ''
     profile.value = null
   }
 
-  return { token, profile, login, register, loadProfile, logout }
+  return { token, profile, login, register, loadProfile, updateProfile, logout }
 })

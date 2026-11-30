@@ -63,6 +63,26 @@ export const PRODUCT_STATUS_TEXT = {
   [PRODUCT_STATUS.OFF_SALE]: '已下架'
 }
 
+/**
+ * 商品列表排序（朱 B2）
+ * 只下发白名单值；传非法值后端按 default 处理，不报错。
+ */
+export const PRODUCT_SORT = {
+  DEFAULT: 'default',
+  SALES_DESC: 'sales_desc',
+  PRICE_ASC: 'price_asc',
+  PRICE_DESC: 'price_desc',
+  NEWEST: 'newest'
+}
+
+export const PRODUCT_SORT_OPTIONS = [
+  { value: PRODUCT_SORT.DEFAULT, label: '综合' },
+  { value: PRODUCT_SORT.SALES_DESC, label: '销量' },
+  { value: PRODUCT_SORT.PRICE_ASC, label: '价格↑' },
+  { value: PRODUCT_SORT.PRICE_DESC, label: '价格↓' },
+  { value: PRODUCT_SORT.NEWEST, label: '最新' }
+]
+
 /** 订单状态（谢：沿用 schema 五种） */
 export const ORDER_STATUS = {
   PENDING_PAYMENT: 'PENDING_PAYMENT',
@@ -102,6 +122,13 @@ export function formatCent(cent) {
 /** 商品是否售罄（由库存判断，不是状态字段） */
 export function isSoldOut(product) {
   return Number(product?.stock_quantity) <= 0
+}
+
+/** 是否有划线价（朱 B2：没有促销时 original_price_cent 为 null） */
+export function hasOriginalPrice(product) {
+  const origin = Number(product?.original_price_cent)
+  const price = Number(product?.price_cent)
+  return Number.isFinite(origin) && origin > price
 }
 
 /** 开发环境固定验证码（朱：不真发短信） */
