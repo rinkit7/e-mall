@@ -11,7 +11,6 @@ import {
   ORDER_STATUS,
   ORDER_STATUS_TEXT
 } from '@/config/api'
-import { MOCK_FALLBACK } from '@/config/app'
 import { useToast } from '@/composables/useToast'
 
 const route = useRoute()
@@ -20,6 +19,7 @@ const toast = useToast()
 
 const orderId = Number(route.params.id)
 const order = ref(null)
+const isDemo = ref(false)
 const loading = ref(false)
 const acting = ref(false)
 /** 正在评价的明细 id；null 表示不显示评价表单 */
@@ -41,14 +41,12 @@ const timeline = computed(() => {
   return nodes.filter((node) => node.at)
 })
 
-const canCancel = computed(() => order.value?.status === ORDER_STATUS.PENDING_PAYMENT)
-const canPay = computed(() => order.value?.status === ORDER_STATUS.PENDING_PAYMENT)
-const canReceive = computed(() => order.value?.status === ORDER_STATUS.PENDING_RECEIPT)
-/** 演示专用：真实项目里发货由运营后台完成，用户端没有这个动作 */
-const canShipDemo = computed(
-  () => MOCK_FALLBACK && order.value?.status === ORDER_STATUS.PENDING_SHIPMENT
-)
-const canAfterSale = computed(() => order.value?.status === ORDER_STATUS.COMPLETED)
+const isPendingPayment = computed(() => order.value?.status === ORDER_STATUS.PENDING_PAYMENT)
+// 真实取消和支付入口随 O4、O5 接口一起开放。
+const canChangePendingOrder = computed(() => isDemo.value && isPendingPayment.value)
+const canReceive = computed(() => isDemo.value && order.value?.status === ORDER_STATUS.PENDING_RECEIPT)
+const canShipDemo = computed(() => isDemo.value && order.value?.status === ORDER_STATUS.PENDING_SHIPMENT)
+const canAfterSale = computed(() => isDemo.value && order.value?.status === ORDER_STATUS.COMPLETED)
 const canReview = computed(() => order.value?.status === ORDER_STATUS.COMPLETED)
 
 function formatTime(value) {
@@ -58,7 +56,9 @@ function formatTime(value) {
 async function load() {
   loading.value = true
   try {
-    order.value = await fetchOrderDetail(orderId)
+    const detail = await fetchOrderDetail(orderId)
+    order.value = detail.order
+    isDemo.value = detail.isDemo
   } catch (error) {
     toast.error(error?.message || '订单不存在')
   } finally {
@@ -80,10 +80,10 @@ async function run(action, successText) {
   }
 }
 
-const onCancel = () => run(() => cancelOrder(orderId), '订单已取消')
-const onPay = () => run(() => payOrder(orderId), '支付成功')
-const onReceive = () => run(() => confirmReceipt(orderId), '已确认收货')
-const onShipDemo = () => run(() => shipOrderDemo(orderId), '已模拟发货')
+const onCancel = () => run(() => cancelOrder(orderId, isDemo.value), '订单已取消')
+const onPay = () => run(() => payOrder(orderId, isDemo.value), '支付成功')
+const onReceive = () => run(() => confirmReceipt(orderId, isDemo.value), '已确认收货')
+const onShipDemo = () => run(() => shipOrderDemo(orderId, isDemo.value), '已模拟发货')
 
 function openReview(item) {
   reviewItemId.value = item.id
@@ -160,7 +160,7 @@ onMounted(load)
           <div class="price">¥{{ formatCent(item.unit_price_cent * item.quantity) }}</div>
         </div>
         <div class="section__body row">
-          <span class="muted">实付金额</span>
+          <span class="muted">{{ order.paid_at ? '实付金额' : '应付金额' }}</span>
           <span class="price total">¥{{ formatCent(order.total_amount_cent) }}</span>
         </div>
       </div>
@@ -185,9 +185,12 @@ onMounted(load)
         </div>
       </div>
 
-      <div class="actions">
+      <p v-if="isPendingPayment && !canChangePendingOrder" class="section__body muted">
+        支付和取消暂未开放
+      </p>
+      <div v-if="canChangePendingOrder || canAfterSale || canShipDemo || canReceive" class="actions">
         <button
-          v-if="canCancel"
+          v-if="canChangePendingOrder"
           class="btn btn--plain"
           type="button"
           :disabled="acting"
@@ -218,7 +221,7 @@ onMounted(load)
           确认收货
         </button>
         <button
-          v-if="canPay"
+          v-if="canChangePendingOrder"
           class="btn btn--primary"
           type="button"
           :disabled="acting"

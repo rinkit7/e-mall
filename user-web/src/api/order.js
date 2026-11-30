@@ -4,9 +4,8 @@ import * as mock from '@/mock/service'
 import { CODE } from '@/config/api'
 
 /**
- * 订单和售后契约见 docs/api/user-web-order.md。创建订单已接入真实后端。
- * 详情和售后路由交付前，缺失路由的 40401 会触发演示降级；
- * 接入后需让 fetchOrderDetail 和 createAfterSale 保留后端的 NOT_FOUND。
+ * 订单和售后契约见 docs/api/user-web-order.md。创建、列表和详情已接入真实后端。
+ * 售后接口交付时，将 NOT_FOUND 加到 createAfterSale 的 keepCodes。
  */
 
 export const createOrder = (payload) =>
@@ -22,45 +21,31 @@ export const fetchOrders = (params = {}) =>
   withFallback(
     () => http.get('/orders', { params }),
     () => mock.listOrders(params),
-    { module: 'order' }
+    { module: 'order', keepCodes: [CODE.PARAM_INVALID] }
   )
 
 export const fetchOrderDetail = (id) =>
   withFallback(
-    () => http.get(`/orders/${id}`),
-    () => mock.getOrder(id),
-    { module: 'order' }
+    async () => ({ order: await http.get(`/orders/${id}`), isDemo: false }),
+    async () => ({ order: await mock.getOrder(id), isDemo: true }),
+    { module: 'order', keepCodes: [CODE.PARAM_INVALID, CODE.NOT_FOUND] }
   )
 
-/** 仅未支付订单可取消 */
-export const cancelOrder = (id) =>
-  withFallback(
-    () => http.post(`/orders/${id}/cancel`),
-    () => mock.cancelOrder(id),
-    { module: 'order', keepCodes: [CODE.RULE_REJECTED] }
-  )
+// 写操作始终使用详情的数据源，真实请求失败时直接返回错误。
+export const cancelOrder = (id, isDemo) =>
+  isDemo ? mock.cancelOrder(id) : http.post(`/orders/${id}/cancel`)
 
-/** 模拟支付 */
-export const payOrder = (id) =>
-  withFallback(
-    () => http.post(`/orders/${id}/pay`),
-    () => mock.payOrder(id),
-    { module: 'order', keepCodes: [CODE.RULE_REJECTED] }
-  )
+export const payOrder = (id, isDemo) =>
+  isDemo ? mock.payOrder(id) : http.post(`/orders/${id}/pay`)
 
-export const confirmReceipt = (id) =>
-  withFallback(
-    () => http.post(`/orders/${id}/receive`),
-    () => mock.receiveOrder(id),
-    { module: 'order', keepCodes: [CODE.RULE_REJECTED] }
-  )
+export const confirmReceipt = (id, isDemo) =>
+  isDemo ? mock.receiveOrder(id) : http.post(`/orders/${id}/receive`)
 
 /**
  * 演示用的发货操作，只修改内存订单。真实发货由运营后台处理。
  */
-export async function shipOrderDemo(id) {
-  const { MOCK_FALLBACK } = await import('@/config/app')
-  if (!MOCK_FALLBACK) throw new Error('演示模式已关闭，发货请到运营后台操作')
+export async function shipOrderDemo(id, isDemo) {
+  if (!isDemo) throw new Error('真实订单请到运营后台发货')
   return mock.shipOrder(id)
 }
 
