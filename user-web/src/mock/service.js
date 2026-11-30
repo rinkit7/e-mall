@@ -1,15 +1,4 @@
-/**
- * Mock 服务层 —— 按真实接口的入参/出参与错误码实现，供后端未就绪时降级使用。
- *
- * 原则：
- * 1. 函数签名与 src/api/*.js 完全一致，页面只需调用 src/api/adapter.js 的 withFallback；
- * 2. 业务错误抛 ApiError，错误码与契约一致（40001/40003/40401/40101…），
- *    这样页面里的错误处理逻辑与接真接口时完全一样；
- * 3. 数据可变（内存），演示时改数量、下单、评价、已读都会真实生效，刷新页面复原。
- *
- * 依据：docs/database/sql/seed.sql、docs/api/review-message-api.md v0.3、
- *       docs/api/user-web-assumptions.md
- */
+/** 本地演示服务。通过适配器接入页面，写操作只修改内存夹具。 */
 import { ApiError } from '@/api/http'
 import { CODE, ORDER_STATUS, PAGE_SIZE_MAX } from '@/config/api'
 import { MOCK_USER_KEY } from '@/config/app'

@@ -34,7 +34,7 @@ export function clearToken() {
   localStorage.removeItem(TOKEN_KEY)
 }
 
-/** Mock 登录令牌前缀：朱的真实认证未交付前，用本地演示账号登录 */
+/** 本地演示登录使用的令牌前缀。 */
 export const MOCK_TOKEN_PREFIX = 'mock-token-'
 
 /** 当前 token 是否为 Mock 令牌 */

@@ -1,11 +1,10 @@
 /**
  * 用户端全局接口约定
  *
- * 所有接口口径集中在此，定稿变更时只改本文件与 src/api/http.js。
- * 依据：docs/api/user-web-assumptions.md
+ * 公共约定见 docs/api/README.md，模块字段见各自契约。
  */
 
-/** 基础路径（朱：/api/v1，请求只写后半段如 /auth/login） */
+/** 接口基础路径，请求传入相对子路径（如 /auth/login）。 */
 export const API_BASE = '/api/v1'
 
 /** token 在 localStorage 中的键名 */
@@ -29,7 +28,7 @@ export const CODE = {
   ACCOUNT_DISABLED: 40302,
   NOT_FOUND: 40401,
   ALREADY_REGISTERED: 40901,
-  STOCK_INSUFFICIENT: 40911, // 谢的 Mock 草案，待朱统一核对
+  STOCK_INSUFFICIENT: 40911, // 旧 Mock 兼容码，真实接口库存不足使用 40003
   TOO_MANY_REQUESTS: 42901,
   SERVER_ERROR: 50001
 }

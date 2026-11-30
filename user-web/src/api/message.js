@@ -3,10 +3,7 @@ import { withFallback } from './adapter'
 import * as mock from '@/mock/service'
 import { CODE } from '@/config/api'
 
-/**
- * 站内消息（饶负责，契约已定稿 v0.3，后端未实现，当前由 Mock 驱动）
- * 依据 docs/api/review-message-api.md 4.3 / 4.4
- */
+/** 站内消息契约见 docs/api/review-message-api.md。 */
 
 /**
  * 消息列表
@@ -20,7 +17,7 @@ export const listMessages = (params = {}) =>
     { keepCodes: [CODE.PARAM_INVALID] }
   )
 
-/** 标记已读（幂等：重复调用 read_at 不刷新）；消息接口未合入 main，40401 一律走 Mock */
+/** 标记已读，重复调用保留首次 read_at。 */
 export const markMessageRead = (messageId) =>
   withFallback(
     () => http.post(`/messages/${messageId}/read`),

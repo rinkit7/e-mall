@@ -4,11 +4,7 @@
  */
 
 /**
- * 真实接口不可用时是否降级到 Mock。
- * - main 已实现：认证、地址、商品、评价
- * - 尚未合并到 main：购物车、订单、售后、消息
- * 因此开发/联调期保持 true，页面始终可点；后端就绪后页面代码不用改。
- * 启动时通过 VITE_USE_MOCK=false 关闭。
+ * 演示数据降级开关。真实联调时在启动 Vite 前设置 VITE_USE_MOCK=false。
  */
 export const MOCK_FALLBACK = import.meta.env.VITE_USE_MOCK !== 'false'
 

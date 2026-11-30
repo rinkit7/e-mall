@@ -1,34 +1,18 @@
 -- ---------------------------------------------------------------------------
--- 智能化校园购物系统 - 数据库初始化与本地重置脚本(schema)
--- 依据 docs/database/design.md 与基础平台增量落成,共 13 张表。
--- 【警告】开头按外键依赖逆序无条件执行 DROP TABLE IF EXISTS 清空全部 13 张表,
---        仅用于空库初始化或本地开发库重置!已有数据的联调库、共享库或演示库严禁执行,
---        结构升级请按顺序执行 docs/database/sql/migrations/ 下的增量脚本。
+-- 智能化校园购物系统 - 数据库建表与本地重置脚本（schema.sql）
+-- 对应 docs/database/design.md，共 13 张业务与配置表。
+-- 【警告】开头按外键依赖逆序执行 DROP TABLE IF EXISTS 清空全部 13 张表，
+--        仅用于空库初始化或本地开发库重置；包含数据的共享联调库或演示库严禁执行，
+--        已有库结构升级请按 docs/database/design.md 执行 migrations/ 增量脚本。
 --
--- 目标环境:MySQL 8.0+(依赖 CHECK 约束生效,8.0.16 起强制执行),InnoDB,utf8mb4。
--- 口径约定:金额一律使用整数"分"(*_cent);数量与金额校验为非负,订单和购物车
---          明细的购买数量必须大于 0;时间统一 DATETIME,时区约定待团队确认。
---
--- 建库建议(库名待朱确认,确认后固化到部署说明):
---   CREATE DATABASE emall DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
--- 执行方式(在目标库中运行):
---   mysql --default-character-set=utf8mb4 -u<用户> -p <库名> < schema.sql
---
--- 验收点:
---   1. user_address/cart_item/orders 等全部外键生效;
---   2. cart_item 组合唯一键 (user_id, product_id) 阻止重复加购;
---   3. product_review.order_item_id 唯一,一条订单明细只能评价一次;
---   4. CHECK:数量 > 0,金额/库存/实退金额非负,评分 1-5。
---
--- 待确认项(对应 design.md 待确认清单,确认后需同批修订本脚本):
---   - 库名、脚本放置位置、主键生成方式(当前草案为 BIGINT AUTO_INCREMENT)——朱;
---   - 订单/商品/角色/售后状态编码(见各表注释)——谢、朱;
---   - 库存扣减与回补规则不影响表结构,只影响业务层——谢、朱。
+-- 目标环境：MySQL 8.0.16+（强制执行 CHECK 约束），InnoDB，utf8mb4。
+-- 金额统一使用整数分（*_cent）；时间使用 DATETIME，按 Asia/Shanghai 解释。
+-- 初始化步骤见根 README.md，实体关系与升级流程见 docs/database/design.md。
 -- ---------------------------------------------------------------------------
 
 SET NAMES utf8mb4;
 
--- 幂等删表:按外键依赖逆序移除全部 13 张表,支持重复导入重置环境
+-- 按外键依赖逆序删表并重置环境。
 DROP TABLE IF EXISTS
     product_review,
     user_message,
@@ -51,9 +35,9 @@ DROP TABLE IF EXISTS
 CREATE TABLE user_account (
     id            BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
     login_name    VARCHAR(64)  NOT NULL COMMENT '登录名',
-    password_hash VARCHAR(255) NOT NULL COMMENT '密码哈希(算法待朱确认)',
+    password_hash VARCHAR(255) NOT NULL COMMENT 'BCrypt 密码哈希',
     display_name  VARCHAR(64)  NOT NULL COMMENT '显示名',
-    role          VARCHAR(16)  NOT NULL COMMENT '角色,草案值:USER 用户 / ADMIN 运营,待朱确认',
+    role          VARCHAR(16)  NOT NULL COMMENT '角色:USER 用户 / ADMIN 运营',
     created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '注册时间',
     student_no VARCHAR(20) NULL COMMENT '学号或工号',
     phone VARCHAR(20) NULL COMMENT '手机号',
@@ -114,7 +98,7 @@ CREATE TABLE product (
     cover_url      VARCHAR(255) NULL COMMENT '封面图地址',
     price_cent     INT          NOT NULL COMMENT '当前售价(分)',
     stock_quantity INT          NOT NULL COMMENT '可售库存,首版按每个商品一个库存数',
-    status         VARCHAR(16)  NOT NULL COMMENT '上下架状态,草案值:ON_SALE 上架 / OFF_SALE 下架,待朱确认',
+    status         VARCHAR(16)  NOT NULL COMMENT '上下架状态:ON_SALE 上架 / OFF_SALE 下架',
     original_price_cent INT NULL COMMENT '划线价,分',
     sales_count INT NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -145,13 +129,13 @@ CREATE TABLE cart_item (
 
 -- ---------------------------------------------------------------------------
 -- 订单与履约
--- 结算口径(首版草案):无运费、无优惠,应付金额为各明细快照单价乘数量之和;
--- 库存扣减与回补时点、取消和退款规则由谢、朱确认,本脚本只保证数据完整性。
+-- 下单金额为快照单价乘数量之和，下单时扣库存。
+-- 订单与售后规则见 docs/api/user-web-order.md。
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE orders (
     id                BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
-    order_no          VARCHAR(32) NOT NULL COMMENT '订单号,对外展示,生成规则待谢确认',
+    order_no          VARCHAR(32) NOT NULL COMMENT '对外订单号，生成规则见订单契约',
     user_id           BIGINT      NOT NULL COMMENT '下单用户',
     status            VARCHAR(24) NOT NULL COMMENT '订单状态:PENDING_PAYMENT 待支付 / PENDING_SHIPMENT 待发货 / PENDING_RECEIPT 待收货 / COMPLETED 已完成 / CANCELLED 已取消',
     total_amount_cent INT         NOT NULL COMMENT '下单时应付金额(分)',
@@ -192,9 +176,9 @@ CREATE TABLE sales_order_item (
 
 CREATE TABLE after_sale_request (
     id                   BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    order_id             BIGINT       NOT NULL COMMENT '关联订单,首版按整单申请,口径待谢确认',
+    order_id             BIGINT       NOT NULL COMMENT '关联订单，首版按整单申请',
     reason               VARCHAR(500) NOT NULL COMMENT '申请理由',
-    status               VARCHAR(24)  NOT NULL COMMENT '处理状态,枚举值待谢确认,暂不加 CHECK',
+    status               VARCHAR(24)  NOT NULL COMMENT '处理状态，正式枚举定稿后补充 CHECK 约束',
     refunded_amount_cent INT          NULL COMMENT '实退金额(分),可空',
     created_at           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '申请时间',
     resolved_at          DATETIME     NULL COMMENT '处理完成时间',

@@ -3,7 +3,7 @@ import { withFallback } from './adapter'
 import * as mock from '@/mock/service'
 import { CODE } from '@/config/api'
 
-/** B 组：商品（朱提供，3 个接口）—— 后端未实现，带 Mock 降级 */
+/** 分类与商品契约见 docs/api/user-web-product.md。 */
 
 export const fetchCategories = () =>
   withFallback(
