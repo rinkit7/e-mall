@@ -20,12 +20,11 @@ export const listMessages = (params = {}) =>
     { keepCodes: [CODE.PARAM_INVALID] }
   )
 
-/** 标记已读（幂等：重复调用 read_at 不刷新） */
+/** 标记已读（幂等：重复调用 read_at 不刷新）；消息接口未合入 main，40401 一律走 Mock */
 export const markMessageRead = (messageId) =>
   withFallback(
     () => http.post(`/messages/${messageId}/read`),
-    () => mock.markMessageRead(messageId),
-    { keepCodes: [CODE.NOT_FOUND] }
+    () => mock.markMessageRead(messageId)
   )
 
 /**

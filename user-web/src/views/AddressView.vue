@@ -20,19 +20,28 @@ const editingId = ref(null)
 const showForm = ref(false)
 const saving = ref(false)
 
+/** 字段与朱 A6/A7 一致：receiver_* + 校区/楼栋/房间（各 ≤20 字），detail 可选 */
 const form = reactive({
-  recipient_name: '',
-  recipient_phone: '',
-  address_line: '',
+  receiver_name: '',
+  receiver_phone: '',
+  campus: '',
+  building: '',
+  room: '',
+  detail: '',
   is_default: false
 })
 
 function resetForm() {
   editingId.value = null
-  form.recipient_name = ''
-  form.recipient_phone = ''
-  form.address_line = ''
-  form.is_default = false
+  Object.assign(form, {
+    receiver_name: '',
+    receiver_phone: '',
+    campus: '',
+    building: '',
+    room: '',
+    detail: '',
+    is_default: false
+  })
 }
 
 function openCreate() {
@@ -41,11 +50,18 @@ function openCreate() {
 }
 
 function openEdit(address) {
+  resetForm()
   editingId.value = address.id
-  form.recipient_name = address.recipient_name
-  form.recipient_phone = address.recipient_phone
-  form.address_line = address.address_line
-  form.is_default = address.is_default
+  Object.assign(form, {
+    receiver_name: address.receiver_name ?? address.recipient_name ?? '',
+    receiver_phone: address.receiver_phone ?? address.recipient_phone ?? '',
+    // 旧夹具只有 address_line 时，把它放进校区栏，保证能通过必填校验
+    campus: address.campus || address.address_line || '',
+    building: address.building || '',
+    room: address.room || '',
+    detail: address.detail || '',
+    is_default: Boolean(address.is_default)
+  })
   showForm.value = true
 }
 
@@ -62,16 +78,23 @@ async function load() {
 
 async function save() {
   // 前端先校验，避免发必然 40001 的请求
-  if (!form.recipient_name.trim()) return toast.error('请填写收货人')
-  if (!/^1\d{10}$/.test(form.recipient_phone.trim())) return toast.error('请填写 11 位手机号')
-  if (!form.address_line.trim()) return toast.error('请填写详细地址')
+  if (!form.receiver_name.trim()) return toast.error('请填写收货人')
+  if (form.receiver_name.trim().length > 20) return toast.error('收货人不能超过 20 字')
+  if (!/^1[3-9]\d{9}$/.test(form.receiver_phone.trim())) return toast.error('请填写 11 位手机号')
+  if (!form.campus.trim()) return toast.error('请填写校区')
+  if (!form.building.trim()) return toast.error('请填写楼栋')
+  if (!form.room.trim()) return toast.error('请填写房间号')
+  if (form.detail.trim().length > 50) return toast.error('补充说明不能超过 50 字')
 
   saving.value = true
   try {
     const payload = {
-      recipient_name: form.recipient_name.trim(),
-      recipient_phone: form.recipient_phone.trim(),
-      address_line: form.address_line.trim(),
+      receiver_name: form.receiver_name.trim(),
+      receiver_phone: form.receiver_phone.trim(),
+      campus: form.campus.trim(),
+      building: form.building.trim(),
+      room: form.room.trim(),
+      detail: form.detail.trim() || null,
       is_default: form.is_default
     }
     if (editingId.value) {
@@ -128,8 +151,8 @@ onMounted(load)
 
     <div v-for="address in list" :key="address.id" class="address">
       <div class="address__head">
-        <span class="address__name">{{ address.recipient_name }}</span>
-        <span class="muted">{{ address.recipient_phone }}</span>
+        <span class="address__name">{{ address.receiver_name ?? address.recipient_name }}</span>
+        <span class="muted">{{ address.receiver_phone ?? address.recipient_phone }}</span>
         <span v-if="address.is_default" class="tag tag--info">默认</span>
       </div>
       <div class="address__line">{{ address.address_line }}</div>
@@ -147,27 +170,35 @@ onMounted(load)
         <div class="form-panel__title">{{ editingId ? '编辑地址' : '新增地址' }}</div>
         <div class="field">
           <label class="field__label">收货人</label>
-          <input v-model="form.recipient_name" class="input" maxlength="64" placeholder="姓名" />
+          <input v-model="form.receiver_name" class="input" maxlength="20" placeholder="姓名" />
         </div>
         <div class="field">
           <label class="field__label">手机号</label>
           <input
-            v-model="form.recipient_phone"
+            v-model="form.receiver_phone"
             class="input"
             maxlength="11"
             inputmode="numeric"
             placeholder="11 位手机号"
           />
         </div>
+        <div class="field-row">
+          <div class="field">
+            <label class="field__label">校区</label>
+            <input v-model="form.campus" class="input" maxlength="20" placeholder="如：南区" />
+          </div>
+          <div class="field">
+            <label class="field__label">楼栋</label>
+            <input v-model="form.building" class="input" maxlength="20" placeholder="如：6 栋" />
+          </div>
+          <div class="field">
+            <label class="field__label">房间号</label>
+            <input v-model="form.room" class="input" maxlength="20" placeholder="如：302" />
+          </div>
+        </div>
         <div class="field">
-          <label class="field__label">详细地址</label>
-          <textarea
-            v-model="form.address_line"
-            class="textarea"
-            rows="2"
-            maxlength="255"
-            placeholder="校区、楼栋、房间号"
-          />
+          <label class="field__label">补充说明（可选）</label>
+          <input v-model="form.detail" class="input" maxlength="50" placeholder="如：菜鸟驿站旁" />
         </div>
         <label class="checkbox">
           <input v-model="form.is_default" type="checkbox" />
@@ -258,6 +289,12 @@ onMounted(load)
   gap: 10px;
   justify-content: flex-end;
   margin-top: 8px;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
 }
 
 .checkbox {

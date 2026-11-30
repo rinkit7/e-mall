@@ -5,10 +5,10 @@
 
 /**
  * 真实接口不可用时是否降级到 Mock。
- * - 后端已实现：评价两个接口
- * - 后端未实现：认证、商品、地址、购物车、订单、售后、消息
+ * - main 已实现：认证、地址、商品、评价
+ * - 尚未合并到 main：购物车、订单、售后、消息
  * 因此开发/联调期保持 true，页面始终可点；后端就绪后页面代码不用改。
- * 生产构建时通过 VITE_USE_MOCK=false 关闭。
+ * 启动时通过 VITE_USE_MOCK=false 关闭。
  */
 export const MOCK_FALLBACK = import.meta.env.VITE_USE_MOCK !== 'false'
 

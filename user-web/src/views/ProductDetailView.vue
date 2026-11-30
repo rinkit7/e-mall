@@ -127,7 +127,9 @@ onMounted(async () => {
       </div>
 
       <div class="section__body">
-        <p class="detail-desc">{{ product.description || '暂无商品描述' }}</p>
+        <!-- 朱 B3：description 为后端已做 XSS 白名单过滤的 HTML 片段 -->
+        <p v-if="product.description" class="detail-desc" v-html="product.description" />
+        <p v-else class="detail-desc">暂无商品描述</p>
         <div class="row detail-buy">
           <div class="stepper">
             <button type="button" :disabled="!canBuy" @click="step(-1)">−</button>

@@ -9,6 +9,10 @@ import { CODE } from '@/config/api'
  * - 库存不足返回 HTTP 409 + code 40911
  * - 应付金额由后端计算，前端只提交选中的购物车条目 ID 与收货地址 ID
  * - 售后状态 Mock 草案：PENDING / REJECTED / REFUNDED
+ *
+ * 路由未交付期间真实后端对未知路径统一返回 code 40401（资源不存在），
+ * 与「订单不存在」无法区分，因此这里不把 40401 作为业务码抛出，统一走 Mock 降级。
+ * 谢的订单接口合入后，需要把 fetchOrderDetail / createAfterSale 的 NOT_FOUND 加回 keepCodes。
  */
 
 export const createOrder = (payload) =>
@@ -16,21 +20,22 @@ export const createOrder = (payload) =>
     () => http.post('/orders', payload),
     // 入参只有 cart_item_ids 与 address_id：金额一律由服务端计算
     () => mock.createOrder(payload),
-    { keepCodes: [CODE.STOCK_INSUFFICIENT, CODE.RULE_REJECTED, CODE.PARAM_INVALID, CODE.NOT_FOUND] }
+    { module: 'order', keepCodes: [CODE.STOCK_INSUFFICIENT, CODE.RULE_REJECTED, CODE.PARAM_INVALID] }
   )
 
 /** 响应：{ list, total, page, page_size } */
 export const fetchOrders = (params = {}) =>
   withFallback(
     () => http.get('/orders', { params }),
-    () => mock.listOrders(params)
+    () => mock.listOrders(params),
+    { module: 'order' }
   )
 
 export const fetchOrderDetail = (id) =>
   withFallback(
     () => http.get(`/orders/${id}`),
     () => mock.getOrder(id),
-    { keepCodes: [CODE.NOT_FOUND] }
+    { module: 'order' }
   )
 
 /** 仅未支付订单可取消 */
@@ -38,7 +43,7 @@ export const cancelOrder = (id) =>
   withFallback(
     () => http.post(`/orders/${id}/cancel`),
     () => mock.cancelOrder(id),
-    { keepCodes: [CODE.RULE_REJECTED, CODE.NOT_FOUND] }
+    { module: 'order', keepCodes: [CODE.RULE_REJECTED] }
   )
 
 /** 模拟支付 */
@@ -46,14 +51,14 @@ export const payOrder = (id) =>
   withFallback(
     () => http.post(`/orders/${id}/pay`),
     () => mock.payOrder(id),
-    { keepCodes: [CODE.RULE_REJECTED, CODE.NOT_FOUND] }
+    { module: 'order', keepCodes: [CODE.RULE_REJECTED] }
   )
 
 export const confirmReceipt = (id) =>
   withFallback(
     () => http.post(`/orders/${id}/receive`),
     () => mock.receiveOrder(id),
-    { keepCodes: [CODE.RULE_REJECTED, CODE.NOT_FOUND] }
+    { module: 'order', keepCodes: [CODE.RULE_REJECTED] }
   )
 
 /**
@@ -73,11 +78,12 @@ export const createAfterSale = (payload) =>
   withFallback(
     () => http.post('/after-sales', payload),
     () => mock.createAfterSale(payload),
-    { keepCodes: [CODE.RULE_REJECTED, CODE.NOT_FOUND, CODE.PARAM_INVALID] }
+    { module: 'order', keepCodes: [CODE.RULE_REJECTED, CODE.PARAM_INVALID] }
   )
 
 export const fetchAfterSales = (params = {}) =>
   withFallback(
     () => http.get('/after-sales', { params }),
-    () => mock.listAfterSales(params)
+    () => mock.listAfterSales(params),
+    { module: 'order' }
   )

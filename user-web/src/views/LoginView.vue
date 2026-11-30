@@ -3,38 +3,38 @@ import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useToast } from '@/composables/useToast'
-import { MOCK_FALLBACK } from '@/config/app'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const toast = useToast()
 
-const form = reactive({ login_name: '', password: '' })
+/** 朱 A3：account 为学号或手机号（4~20 位），不按 login_name 登录 */
+const form = reactive({ account: '', password: '' })
 const submitting = ref(false)
 
 const redirect = computed(() => String(route.query.redirect || '/'))
 
-/** 演示账号：Mock 模式下密码任意，便于切换「小明 / 小红」验证消息与订单隔离 */
+/** 与 docs/database/sql/seed.sql 保持一致；真实后端密码为 123456，Mock 模式不校验密码 */
 const demoAccounts = [
-  { label: '小明（id=1）', login_name: 'xiaoming' },
-  { label: '小红（id=2）', login_name: 'xiaohong' }
+  { label: '小明（2023001）', account: '2023001' },
+  { label: '小红（2023002）', account: '2023002' }
 ]
 
 function fill(account) {
-  form.login_name = account.login_name
+  form.account = account.account
   form.password = '123456'
 }
 
 async function submit() {
-  if (!form.login_name.trim() || !form.password) {
+  if (!form.account.trim() || !form.password) {
     toast.error('请填写账号和密码')
     return
   }
   submitting.value = true
   try {
     await userStore.login({
-      login_name: form.login_name.trim(),
+      account: form.account.trim(),
       password: form.password
     })
     toast.success('登录成功')
@@ -55,12 +55,12 @@ async function submit() {
 
     <div class="auth__card">
       <div class="field">
-        <label class="field__label">登录名</label>
+        <label class="field__label">学号 / 手机号</label>
         <input
-          v-model="form.login_name"
+          v-model="form.account"
           class="input"
           autocomplete="username"
-          placeholder="注册时填写的登录名"
+          placeholder="注册时填写的学号或手机号"
           @keyup.enter="submit"
         />
       </div>
@@ -86,12 +86,12 @@ async function submit() {
       </div>
     </div>
 
-    <div v-if="MOCK_FALLBACK" class="auth__demo">
-      <div class="muted">演示账号（认证接口未交付，当前为本地 Mock，密码任意）</div>
+    <div class="auth__demo">
+      <div class="muted">种子账号（与 seed.sql 一致，密码 123456；Mock 模式不校验密码）</div>
       <div class="auth__demo-list">
         <button
           v-for="account in demoAccounts"
-          :key="account.login_name"
+          :key="account.account"
           class="btn btn--plain btn--sm"
           type="button"
           @click="fill(account)"

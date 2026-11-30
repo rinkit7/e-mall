@@ -20,7 +20,12 @@ const loading = ref(false)
 const userId = computed(() => userStore.profile?.id ?? null)
 
 const checkedSet = computed(() => new Set(checked.value))
-const allChecked = computed(() => items.value.length > 0 && checked.value.length === items.value.length)
+/** 谢：列表保留已下架 / 库存不足条目（available=false），这些不能勾选结算 */
+const availableItems = computed(() => items.value.filter((item) => item.available !== false))
+const selectableIds = computed(() => new Set(availableItems.value.map((item) => item.id)))
+const allChecked = computed(
+  () => availableItems.value.length > 0 && checked.value.length === availableItems.value.length
+)
 
 /** 合计只算勾选项（勾选状态不入库，见 design.md） */
 const totalCent = computed(() =>
@@ -36,24 +41,25 @@ function persist(next) {
 }
 
 function toggle(id) {
+  if (!selectableIds.value.has(id)) return
   const set = new Set(checked.value)
   set.has(id) ? set.delete(id) : set.add(id)
   persist([...set])
 }
 
 function toggleAll() {
-  persist(allChecked.value ? [] : items.value.map((item) => item.id))
+  persist(allChecked.value ? [] : availableItems.value.map((item) => item.id))
 }
 
 async function load() {
   loading.value = true
   try {
     items.value = await fetchCart()
-    // 只保留仍然存在的条目，避免已删除的 id 留在勾选里
-    const valid = new Set(items.value.map((item) => item.id))
+    // 只保留仍然存在且可购买的条目，避免已删除 / 已失效的 id 留在勾选里
+    const valid = selectableIds.value
     const saved = loadSelection(userId.value).filter((id) => valid.has(id))
     // 首次进入默认全选，方便直接结算
-    checked.value = saved.length ? saved : items.value.map((item) => item.id)
+    checked.value = saved.length ? saved : [...valid]
     if (!saved.length) saveSelection(userId.value, checked.value)
   } catch (error) {
     toast.error(error?.message || '购物车加载失败')
@@ -115,20 +121,24 @@ onMounted(async () => {
       hint="去首页挑几件商品吧"
     />
 
-    <div v-for="item in items" :key="item.id" class="cart-item">
+    <div v-for="item in items" :key="item.id" class="cart-item" :class="{ 'is-unavailable': item.available === false }">
       <button
         class="check"
         :class="{ 'is-on': checkedSet.has(item.id) }"
         type="button"
+        :disabled="item.available === false"
         :aria-label="checkedSet.has(item.id) ? '取消选择' : '选择'"
         @click="toggle(item.id)"
       />
       <CoverThumb :url="item.cover_url" :size="64" />
       <div class="cart-item__body">
-        <div class="cart-item__name">{{ item.product_name }}</div>
+        <div class="cart-item__name">{{ item.product_name || '商品已失效' }}</div>
         <div class="cart-item__meta">
-          <span class="price">¥{{ formatCent(item.price_cent) }}</span>
-          <span class="muted">库存 {{ item.stock_quantity }}</span>
+          <span v-if="item.price_cent != null" class="price">¥{{ formatCent(item.price_cent) }}</span>
+          <span v-if="item.stock_quantity != null" class="muted">库存 {{ item.stock_quantity }}</span>
+          <span v-if="item.available === false" class="tag tag--off">
+            {{ item.status === 'OFF_SALE' ? '已下架' : item.status === 'UNAVAILABLE' ? '已失效' : '库存不足' }}
+          </span>
         </div>
         <div class="cart-item__actions">
           <div class="stepper">
@@ -178,6 +188,15 @@ onMounted(async () => {
   border-color: #ee0a24;
   background: #ee0a24;
   box-shadow: inset 0 0 0 3px #fff;
+}
+
+.check:disabled {
+  cursor: not-allowed;
+  background: #f2f3f5;
+}
+
+.cart-item.is-unavailable {
+  opacity: 0.65;
 }
 
 .cart-item__body {

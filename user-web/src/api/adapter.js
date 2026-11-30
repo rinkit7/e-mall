@@ -15,32 +15,54 @@ import { MOCK_FALLBACK } from '@/config/app'
 export const usingMock = ref(false)
 export const mockReason = ref('')
 
-function markMock(reason) {
+/** 当前已降级到 Mock 的模块 */
+const mockModules = new Set()
+
+function markMock(reason, module) {
   usingMock.value = true
   mockReason.value = reason
+  if (module) mockModules.add(module)
+}
+
+/**
+ * 某模块的数据是否来自 Mock。供有依赖关系的模块保持同源：
+ * 订单走 Mock 时，评价必须也走 Mock，否则真实后端查不到 Mock 订单明细（40401）。
+ */
+export function usingMockFor(module) {
+  return mockModules.has(module)
+}
+
+/** 让某模块后续调用都走 Mock（用于评价跟随订单这类依赖同源的场景） */
+export function forceMockFor(module) {
+  mockModules.add(module)
 }
 
 /**
  * @param {Function} realCall 真实接口调用
  * @param {Function} mockCall Mock 实现
- * @param {{ keepCodes?: number[] }} [options] 必须向上抛出的业务码
+ * @param {{ keepCodes?: number[], module?: string }} [options] 必须向上抛出的业务码；模块名用于 usingMockFor
  */
 export async function withFallback(realCall, mockCall, options = {}) {
   if (!MOCK_FALLBACK) return realCall()
 
   const keepCodes = new Set(options.keepCodes || [])
   try {
-    return await realCall()
+    const result = await realCall()
+    if (options.module) mockModules.delete(options.module)
+    return result
   } catch (error) {
     const code = error instanceof ApiError ? error.code : null
 
     // 业务语义明确、页面需要展示的错误：原样抛出
     if (code !== null && keepCodes.has(code)) throw error
 
-    // 朱的真实认证尚未交付，Mock token 访问受保护接口必然 40101；
+    // 权限类错误与后端是否就绪无关，降级会掩盖「无权限 / 账号被禁用」的真实状态
+    if (code === CODE.FORBIDDEN || code === CODE.ACCOUNT_DISABLED) throw error
+
+    // Mock token 访问受保护接口必然 40101；
     // 此时降级到 Mock，避免把用户踢回登录页形成死循环。
     if (code === CODE.UNAUTHORIZED && isMockToken()) {
-      markMock('登录接口未交付，使用本地演示账号')
+      markMock('登录接口不可用，使用本地演示账号', options.module)
       return mockCall()
     }
 
@@ -49,7 +71,8 @@ export async function withFallback(realCall, mockCall, options = {}) {
     markMock(
       code === null || code < 0 || code >= 50000
         ? '后端未启动，使用本地演示数据'
-        : `接口未就绪（${code}），使用本地演示数据`
+        : `接口未就绪（${code}），使用本地演示数据`,
+      options.module
     )
     return mockCall()
   }

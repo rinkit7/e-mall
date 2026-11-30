@@ -14,10 +14,9 @@ const toast = useToast()
 const form = reactive({
   student_no: '',
   phone: '',
-  sms_code: '',
-  login_name: '',
+  verify_code: '',
   password: '',
-  display_name: ''
+  nickname: ''
 })
 
 const submitting = ref(false)
@@ -29,9 +28,9 @@ const canSendCode = computed(() => /^1\d{10}$/.test(form.phone) && countdown.val
 function validate() {
   if (!/^\d{6,20}$/.test(form.student_no.trim())) return '学号需为 6-20 位数字'
   if (!/^1\d{10}$/.test(form.phone.trim())) return '请填写 11 位手机号'
-  if (!/^\d{6}$/.test(form.sms_code.trim())) return '请填写 6 位验证码'
-  if (form.login_name.trim().length < 4) return '登录名至少 4 位'
-  if (form.password.length < 6) return '密码至少 6 位'
+  if (!/^\d{6}$/.test(form.verify_code.trim())) return '请填写 6 位验证码'
+  if (form.password.length < 6 || form.password.length > 20) return '密码需为 6-20 位'
+  if (form.nickname.trim().length > 20) return '昵称不能超过 20 字'
   return ''
 }
 
@@ -42,10 +41,10 @@ async function sendCode() {
   }
   sending.value = true
   try {
-    await sendSmsCode({ phone: form.phone.trim(), scene: 'register' })
+    await sendSmsCode({ phone: form.phone.trim(), scene: 'REGISTER' })
     toast.success(MOCK_FALLBACK ? `验证码已发送（开发环境固定 ${DEV_SMS_CODE}）` : '验证码已发送')
     // 开发环境固定验证码，直接填好省一步
-    if (MOCK_FALLBACK) form.sms_code = DEV_SMS_CODE
+    if (MOCK_FALLBACK) form.verify_code = DEV_SMS_CODE
     countdown.value = 60
     const timer = setInterval(() => {
       countdown.value -= 1
@@ -69,10 +68,9 @@ async function submit() {
     const data = await userStore.register({
       student_no: form.student_no.trim(),
       phone: form.phone.trim(),
-      sms_code: form.sms_code.trim(),
-      login_name: form.login_name.trim(),
+      verify_code: form.verify_code.trim(),
       password: form.password,
-      display_name: form.display_name.trim() || form.login_name.trim()
+      nickname: form.nickname.trim() || undefined
     })
     // 注册即登录，直接进首页
     if (data?.token) router.replace('/')
@@ -106,7 +104,7 @@ async function submit() {
     <div class="field">
       <label class="field__label">验证码</label>
       <div class="code-row">
-        <input v-model="form.sms_code" class="input" inputmode="numeric" maxlength="6" placeholder="6 位验证码" />
+        <input v-model="form.verify_code" class="input" inputmode="numeric" maxlength="6" placeholder="6 位验证码" />
         <button class="btn btn--plain btn--sm" type="button" :disabled="sending || countdown > 0" @click="sendCode">
           {{ countdown > 0 ? `${countdown}s` : sending ? '发送中' : '获取验证码' }}
         </button>
@@ -114,16 +112,12 @@ async function submit() {
       <div v-if="MOCK_FALLBACK" class="field__hint">开发环境验证码固定 {{ DEV_SMS_CODE }}</div>
     </div>
     <div class="field">
-      <label class="field__label">登录名</label>
-      <input v-model="form.login_name" class="input" maxlength="32" placeholder="至少 4 位，登录时使用" />
-    </div>
-    <div class="field">
       <label class="field__label">昵称</label>
-      <input v-model="form.display_name" class="input" maxlength="32" placeholder="展示给其他用户的名称（可选）" />
+      <input v-model="form.nickname" class="input" maxlength="20" placeholder="展示给其他用户的名称（可选）" />
     </div>
     <div class="field">
       <label class="field__label">密码</label>
-      <input v-model="form.password" class="input" type="password" maxlength="32" placeholder="至少 6 位" />
+      <input v-model="form.password" class="input" type="password" maxlength="20" placeholder="6-20 位，注册后用学号或手机号登录" />
     </div>
 
     <button class="btn btn--primary btn--block" type="button" :disabled="submitting" @click="submit">

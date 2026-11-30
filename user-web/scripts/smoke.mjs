@@ -106,7 +106,7 @@ async function flowAuth() {
   await evaluate(`(() => {
     const inputs = document.querySelectorAll('input')
     const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })) }
-    set(inputs[0], 'xiaoming'); set(inputs[1], '123456')
+    set(inputs[0], '2023001'); set(inputs[1], '123456')
     const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '登录')
     btn.click()
     return true

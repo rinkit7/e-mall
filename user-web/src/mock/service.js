@@ -77,28 +77,37 @@ function pageParams(params = {}) {
 
 export async function login(payload = {}) {
   await wait()
-  const user = db.users.find((u) => u.login_name === payload.login_name)
+  const account = String(payload.account ?? payload.login_name ?? '')
+  const user = db.users.find(
+    (u) => u.student_no === account || u.phone === account || u.login_name === account
+  )
   if (!user) {
     // 朱强调：登录失败用 40002，不用 40101
-    throw new ApiError(CODE.BAD_CREDENTIALS, '账号或密码错误', 400)
+    throw new ApiError(CODE.BAD_CREDENTIALS, '学号/手机号或密码错误', 400)
   }
-  localStorage.setItem(MOCK_USER_KEY, String(user.id))
-  return { token: `mock-token-${user.id}`, expires_in: 604800, user: { ...user } }
+  return { token: `mock-token-${user.id}`, expires_in: 604800, user: { ...user, nickname: nicknameOf(user) } }
+}
+
+function nicknameOf(user) {
+  return user.nickname ?? user.display_name
 }
 
 export async function register(payload = {}) {
   await wait()
-  if (db.users.some((u) => u.student_no === payload.student_no)) {
+  if (db.users.some((u) => u.student_no === payload.student_no || u.phone === payload.phone)) {
     throw new ApiError(CODE.ALREADY_REGISTERED, '学号或手机号已注册', 409)
   }
-  if (payload.sms_code && payload.sms_code !== '123456') {
+  if (payload.verify_code && payload.verify_code !== '123456') {
     throw new ApiError(CODE.RULE_REJECTED, '验证码错误', 400)
   }
+  const nickname = payload.nickname || payload.student_no
   const user = {
     id: db.users.length + 1,
     student_no: payload.student_no,
-    login_name: payload.login_name,
-    display_name: payload.display_name || payload.login_name,
+    phone: payload.phone,
+    login_name: payload.student_no,
+    nickname,
+    display_name: nickname,
     role: 'USER',
     created_at: nowIso()
   }
@@ -109,14 +118,47 @@ export async function register(payload = {}) {
 
 export async function getProfile() {
   await wait()
-  return { ...currentUser() }
+  const user = currentUser()
+  return { ...user, nickname: nicknameOf(user) }
 }
 
 /* ---------------- 收货地址 ---------------- */
 
+/** 朱 A5~A7 的字段：receiver_* + 校区/楼栋/房间；旧夹具只有 recipient_* 与 address_line，读取时补齐 */
+function addressView(a) {
+  const receiverName = a.receiver_name ?? a.recipient_name
+  const receiverPhone = a.receiver_phone ?? a.recipient_phone
+  const campus = a.campus ?? a.address_line
+  const line = [campus, a.building, a.room, a.detail].filter(Boolean).join(' ')
+  return {
+    ...a,
+    recipient_name: receiverName,
+    recipient_phone: receiverPhone,
+    receiver_name: receiverName,
+    receiver_phone: receiverPhone,
+    campus,
+    building: a.building ?? '',
+    room: a.room ?? '',
+    detail: a.detail ?? null,
+    address_line: a.address_line ?? line
+  }
+}
+
+function addressFields(payload) {
+  return {
+    receiver_name: payload.receiver_name ?? payload.recipient_name,
+    receiver_phone: payload.receiver_phone ?? payload.recipient_phone,
+    campus: payload.campus,
+    building: payload.building,
+    room: payload.room,
+    detail: payload.detail || null,
+    is_default: Boolean(payload.is_default)
+  }
+}
+
 export async function listAddresses() {
   await wait()
-  return db.addresses.filter((a) => a.user_id === currentUserId()).map((a) => ({ ...a }))
+  return db.addresses.filter((a) => a.user_id === currentUserId()).map(addressView)
 }
 
 export async function createAddress(payload = {}) {
@@ -125,29 +167,32 @@ export async function createAddress(payload = {}) {
   if (mine.length >= 20) {
     throw new ApiError(CODE.RULE_REJECTED, '收货地址不能超过 20 条', 400)
   }
+  const fields = addressFields(payload)
   const address = {
     id: ++db.seq.address,
     user_id: currentUserId(),
-    recipient_name: payload.recipient_name,
-    recipient_phone: payload.recipient_phone,
-    address_line: payload.address_line,
-    is_default: Boolean(payload.is_default) || mine.length === 0
+    ...fields,
+    recipient_name: fields.receiver_name,
+    recipient_phone: fields.receiver_phone,
+    address_line: [fields.campus, fields.building, fields.room, fields.detail].filter(Boolean).join(' '),
+    is_default: fields.is_default || mine.length === 0
   }
   if (address.is_default) mine.forEach((a) => (a.is_default = false))
   db.addresses.push(address)
-  return { ...address }
+  return addressView(address)
 }
 
 export async function updateAddress(id, payload = {}) {
   await wait()
   const address = db.addresses.find((a) => a.id === Number(id) && a.user_id === currentUserId())
   if (!address) throw new ApiError(CODE.NOT_FOUND, '地址不存在', 404)
-  Object.assign(address, {
-    recipient_name: payload.recipient_name ?? address.recipient_name,
-    recipient_phone: payload.recipient_phone ?? address.recipient_phone,
-    address_line: payload.address_line ?? address.address_line
+  const fields = addressFields({ ...addressView(address), ...payload })
+  Object.assign(address, fields, {
+    recipient_name: fields.receiver_name,
+    recipient_phone: fields.receiver_phone,
+    address_line: [fields.campus, fields.building, fields.room, fields.detail].filter(Boolean).join(' ')
   })
-  return { ...address }
+  return addressView(address)
 }
 
 export async function removeAddress(id) {
@@ -164,7 +209,7 @@ export async function setDefaultAddress(id) {
   const target = mine.find((a) => a.id === Number(id))
   if (!target) throw new ApiError(CODE.NOT_FOUND, '地址不存在', 404)
   mine.forEach((a) => (a.is_default = a.id === target.id))
-  return { ...target }
+  return addressView(target)
 }
 
 /* ---------------- 商品 ---------------- */

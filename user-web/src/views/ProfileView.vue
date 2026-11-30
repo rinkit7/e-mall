@@ -42,14 +42,14 @@ onMounted(() => {
 <template>
   <div class="page">
     <div class="profile-head">
-      <div class="avatar">{{ (userStore.profile?.display_name || '游').slice(0, 1) }}</div>
+      <div class="avatar">{{ (userStore.profile?.nickname || userStore.profile?.display_name || '游').slice(0, 1) }}</div>
       <div class="profile-head__info">
         <div class="profile-head__name">
-          {{ userStore.profile?.display_name || '未登录' }}
+          {{ userStore.profile?.nickname || userStore.profile?.display_name || '未登录' }}
         </div>
         <div class="muted">
           <template v-if="userStore.profile">
-            学号 {{ userStore.profile.student_no }} · {{ userStore.profile.role }}
+            学号 {{ userStore.profile.student_no }}<template v-if="userStore.profile.role"> · {{ userStore.profile.role }}</template>
           </template>
           <template v-else>登录后查看个人信息</template>
         </div>

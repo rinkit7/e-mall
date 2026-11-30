@@ -41,11 +41,22 @@ export const fetchCurrentUser = () =>
 
 /* ---------------- 收货地址 ---------------- */
 
-export const fetchAddresses = () =>
-  withFallback(
+/** 朱 A5 返回 receiver_name / receiver_phone；页面沿用 recipient_* 命名，这里补齐两种写法 */
+function normalizeAddress(address) {
+  return {
+    ...address,
+    recipient_name: address.recipient_name ?? address.receiver_name,
+    recipient_phone: address.recipient_phone ?? address.receiver_phone
+  }
+}
+
+export async function fetchAddresses() {
+  const list = await withFallback(
     () => http.get('/users/me/addresses'),
     () => mock.listAddresses()
   )
+  return (Array.isArray(list) ? list : (list?.list ?? [])).map(normalizeAddress)
+}
 
 export const createAddress = (payload) =>
   withFallback(
