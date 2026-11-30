@@ -83,3 +83,10 @@ erDiagram
 | 郭、张 | 用户端和后台需要展示的订单、商品、评价和消息字段。 | 字段补充和接口响应示例。 |
 
 首版按单一商品规格、单包裹和模拟支付设计。优惠券、浏览行为采集和其他扩展表随对应功能讨论。待字段与业务规则核对后，用本稿准备 MySQL 初始化 SQL 和虚构测试数据。
+
+## 基础平台增量
+
+- `user_account` 继续承载用户和管理员，角色为 `USER`、`ADMIN`。学号和手机号各自唯一，历史账号的新增列允许为空。
+- `user_address` 保留 `recipient_name`、`recipient_phone`、`address_line`，新增校区、楼栋、房间和默认地址标识。旧地址沿用原地址文本。
+- `product_category` 新增父分类、排序和启停标识。`product` 新增划线价、销量和时间字段。商品图片、库存流水和系统配置各有独立表。
+- 空库使用更新后的初始化脚本。已有数据库在订单迁移后执行 [002_integrate_platform.sql](sql/migrations/002_integrate_platform.sql)。

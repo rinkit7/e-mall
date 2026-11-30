@@ -7,9 +7,7 @@ import java.util.Optional;
  *
  * <p>服务端只信任本接口返回的用户 ID，请求参数不接受 userId，避免伪造身份。
  *
- * <p><b>正式接口接入点：</b>朱的认证模块就绪后，由其提供从登录凭证（草案为 Authorization 请求头）
- * 解析当前用户的实现并替换 {@link MockCurrentUserProvider} Bean。本接口签名不变，
- * 消息、评价接口无需改动；替身仅在认证就绪前用于本地自测，不应部署到共享环境。
+ * <p>基础平台通过此接口提供已通过 JWT 校验的账号。认证替身用于开发和测试。
  */
 public interface CurrentUserProvider {
 

@@ -80,3 +80,7 @@ INSERT INTO user_message (id, recipient_user_id, order_id, title, content, creat
     (2, 1, NULL, '新品上架', '数码配件分类已上架新商品,欢迎选购。', '2026-11-18 09:00:00', '2026-11-19 12:00:00'),
     (3, 2, 2, '订单已完成', '您的订单 EM202611210002 已完成,欢迎评价商品。', '2026-11-23 18:20:00', '2026-11-24 09:00:00'),
     (4, 2, NULL, '售后受理', '您提交的售后申请已受理,请等待处理结果。', '2026-11-25 10:05:00', NULL);
+
+-- 开发夹具补充地址结构字段。
+UPDATE user_address SET campus='南区', building='6 栋', room='302', is_default=1 WHERE id=1;
+UPDATE user_address SET campus='北区', building='3 栋', room='108', is_default=1 WHERE id=2;

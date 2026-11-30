@@ -3,6 +3,7 @@ package com.emall.common;
 import java.util.Optional;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -12,10 +13,11 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  * 评价与消息模块共用本 Bean。
  *
  * <p>仅当显式开启 {@code emall.auth.mock.enabled=true}（环境变量 EMALL_AUTH_MOCK_ENABLED）时装配；
- * 常规 mysql 配置默认关闭，受保护接口按未登录返回 401，只接受服务端认证提供的当前用户。
- * 本地或测试环境自测时显式开启该属性。正式认证接入后删除本类（契约联调项 1）。
+ * 常规 mysql 配置使用 JWT 提供当前用户。
+ * 本地或测试环境自测时显式开启该属性。仅保留用于开发与测试。
  */
 @Component
+@Profile("dev | test")
 @ConditionalOnProperty(name = "emall.auth.mock.enabled", havingValue = "true")
 public class MockCurrentUserProvider implements CurrentUserProvider {
 
