@@ -1,0 +1,152 @@
+<script setup>
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import ProductCard from '@/components/ProductCard.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import { fetchCategories, fetchProducts } from '@/api/product'
+import { useToast } from '@/composables/useToast'
+
+const router = useRouter()
+const toast = useToast()
+
+const categories = ref([])
+const products = ref([])
+const loading = ref(false)
+const activeCategory = ref(0)
+
+async function load() {
+  loading.value = true
+  try {
+    const [cats, page] = await Promise.all([
+      fetchCategories(),
+      fetchProducts({ page: 1, page_size: 10, category_id: activeCategory.value || undefined })
+    ])
+    categories.value = cats || []
+    products.value = page?.list || []
+  } catch (error) {
+    toast.error(error?.message || '商品加载失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+function pickCategory(id) {
+  activeCategory.value = activeCategory.value === id ? 0 : id
+  load()
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div class="page">
+    <header class="home-header">
+      <div class="home-header__title">校园购物</div>
+      <button class="home-header__search" type="button" @click="router.push('/search')">
+        搜索商品
+      </button>
+    </header>
+
+    <div class="category-bar">
+      <button
+        class="category-bar__item"
+        :class="{ 'is-active': activeCategory === 0 }"
+        type="button"
+        @click="pickCategory(0)"
+      >
+        全部
+      </button>
+      <button
+        v-for="category in categories"
+        :key="category.id"
+        class="category-bar__item"
+        :class="{ 'is-active': activeCategory === category.id }"
+        type="button"
+        @click="pickCategory(category.id)"
+      >
+        {{ category.name }}
+      </button>
+    </div>
+
+    <!-- 推荐位：README 只写了「推荐展示」，位置与数据来源未定，先占位不造假数据 -->
+    <div class="section">
+      <div class="section__title">为你推荐</div>
+      <div class="section__body">
+        <div class="recommend-placeholder">
+          推荐位待定（README 未写明位置，饶的推荐接口也未定），此处按设计留白
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section__title">
+        <span>商品</span>
+        <span class="muted">共 {{ products.length }} 件</span>
+      </div>
+      <EmptyState v-if="!loading && !products.length" text="该分类下暂无商品" />
+      <ProductCard v-for="product in products" :key="product.id" :product="product" />
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.home-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #fff;
+}
+
+.home-header__title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.home-header__search {
+  flex: 1;
+  padding: 7px 12px;
+  border: 1px solid #ebedf0;
+  border-radius: 999px;
+  background: #f7f8fa;
+  color: #969799;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.category-bar {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  background: #fff;
+  border-top: 1px solid #f2f3f5;
+}
+
+.category-bar__item {
+  flex: none;
+  padding: 4px 12px;
+  border: 1px solid #ebedf0;
+  border-radius: 999px;
+  background: #fff;
+  color: #646566;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.category-bar__item.is-active {
+  border-color: #ee0a24;
+  background: #ffecee;
+  color: #ee0a24;
+}
+
+.recommend-placeholder {
+  padding: 22px 12px;
+  border: 1px dashed #dcdee0;
+  border-radius: 8px;
+  color: #c8c9cc;
+  font-size: 12px;
+  text-align: center;
+}
+</style>

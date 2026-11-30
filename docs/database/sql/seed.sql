@@ -5,8 +5,9 @@
 -- 时间均使用固定字面量,保证各环境导入后数据一致。
 --
 -- 夹具场景:
---   用户 1 小明(xiaoming)、用户 2 小红(xiaohong),密码哈希为占位值
---   (明文 password,BCrypt 示例串;认证方案待朱确认后替换为真实生成值)。
+--   用户 1 小明(学号 2023001 / 手机 13800000001)、用户 2 小红(2023002 / 13800000002),
+--   登录接口按学号或手机号(A3 account)匹配,密码统一为 123456(BCrypt 哈希)。
+--   管理员由后端 DataInitializer 按 EMALL_ADMIN_USERNAME / EMALL_ADMIN_PASSWORD 创建,不在夹具内。
 --   订单 1:小明的待支付订单,两行明细,可验证未支付取消流程。
 --   订单 2:小红的已完成订单(已支付/发货/收货),可验证评价、售后和消息。
 --   消息:每个用户各有一条已读和一条未读,其中三条关联订单、两条不关联,
@@ -16,10 +17,10 @@
 
 SET NAMES utf8mb4;
 
--- 用户(两个虚构用户)
-INSERT INTO user_account (id, login_name, password_hash, display_name, role, created_at) VALUES
-    (1, 'xiaoming', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', '小明', 'USER', '2026-11-15 09:00:00'),
-    (2, 'xiaohong', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', '小红', 'USER', '2026-11-16 14:30:00');
+-- 用户(两个虚构用户;login_name 仅作唯一标识,登录用学号或手机号)
+INSERT INTO user_account (id, login_name, password_hash, display_name, role, created_at, student_no, phone) VALUES
+    (1, 'xiaoming', '$2a$10$uk6eNND41vuLB5NVnk/3fOxf/y2YE762scMx0l6IQwwegHsI1WlIW', '小明', 'USER', '2026-11-15 09:00:00', '2023001', '13800000001'),
+    (2, 'xiaohong', '$2a$10$uk6eNND41vuLB5NVnk/3fOxf/y2YE762scMx0l6IQwwegHsI1WlIW', '小红', 'USER', '2026-11-16 14:30:00', '2023002', '13800000002');
 
 -- 收货地址
 INSERT INTO user_address (id, user_id, recipient_name, recipient_phone, address_line) VALUES
