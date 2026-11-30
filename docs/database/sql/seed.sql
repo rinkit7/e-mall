@@ -9,8 +9,12 @@
 --   登录接口按学号或手机号(A3 account)匹配,密码统一为 123456(BCrypt 哈希)。
 --   管理员由后端 DataInitializer 按 EMALL_ADMIN_USERNAME / EMALL_ADMIN_PASSWORD 创建,不在夹具内。
 --   订单 1:小明的待支付订单,两行明细,可验证未支付取消流程。
---   订单 2:小红的已完成订单(已支付/发货/收货),可验证评价、售后和消息。
---   消息:每个用户各有一条已读和一条未读,其中三条关联订单、两条不关联,
+--   订单 2:小红的已完成订单(已支付/发货/收货),明细 3 已有评价,可验证重复评价、售后和消息。
+--   订单 3:小明的已完成订单(已支付/发货/收货),含 2 条不同商品且未评价的明细(4、5),
+--         供真实环境下收货后提交评价正向验证。
+--   分类与商品:文具用品下设二级分类 11(笔类)、12(本册),商品 1/2 归属对应二级分类;
+--         商品 1/3 含划线价;商品 4 下架;商品 5 上架且库存为 1(供库存边界与防超卖测试)。
+--   消息:每个用户各有一条已读和一条未读,其中两条关联订单、两条不关联,
 --         用于验证接收人隔离、分页和已读状态。
 --   库存说明:库存为当前可售数;扣减与回补时点待谢、朱确认,夹具不做预扣。
 -- ---------------------------------------------------------------------------
@@ -27,17 +31,20 @@ INSERT INTO user_address (id, user_id, recipient_name, recipient_phone, address_
     (1, 1, '小明', '13800000001', '南区宿舍 6 栋 302'),
     (2, 2, '小红', '13800000002', '北区宿舍 3 栋 108');
 
--- 商品分类
-INSERT INTO product_category (id, name) VALUES
-    (1, '文具用品'),
-    (2, '数码配件');
+-- 商品分类(一级分类 1/2,文具用品下设二级分类 11 笔类、12 本册)
+INSERT INTO product_category (id, name, parent_id, icon_url, sort, status) VALUES
+    (1, '文具用品', 0, NULL, 1, 1),
+    (2, '数码配件', 0, NULL, 2, 1),
+    (11, '笔类', 1, NULL, 1, 1),
+    (12, '本册', 1, NULL, 2, 1);
 
--- 商品(商品 4 为下架状态,用于验证下架不可购买的场景)
-INSERT INTO product (id, category_id, name, description, cover_url, price_cent, stock_quantity, status) VALUES
-    (1, 1, '中性笔 12 支装', NULL, NULL, 1299, 100, 'ON_SALE'),
-    (2, 1, 'B5 笔记本 3 本装', '胶装笔记本,80 页,适合课堂笔记。', NULL, 899, 50, 'ON_SALE'),
-    (3, 2, '蓝牙耳机 校园版', '单次续航 6 小时,支持通话。', 'https://img.example.com/headset-campus.jpg', 12900, 20, 'ON_SALE'),
-    (4, 2, '手机支架 折叠款', '桌面折叠支架。', NULL, 1990, 30, 'OFF_SALE');
+-- 商品(商品 1/2 归属二级分类 11/12;商品 1/3 含划线价;商品 4 下架;商品 5 库存为 1)
+INSERT INTO product (id, category_id, name, description, cover_url, price_cent, original_price_cent, sales_count, stock_quantity, status) VALUES
+    (1, 11, '中性笔 12 支装', NULL, NULL, 1299, 1599, 128, 100, 'ON_SALE'),
+    (2, 12, 'B5 笔记本 3 本装', '胶装笔记本,80 页,适合课堂笔记。', NULL, 899, NULL, 64, 50, 'ON_SALE'),
+    (3, 2, '蓝牙耳机 校园版', '单次续航 6 小时,支持通话。', 'https://img.example.com/headset-campus.jpg', 12900, 15900, 9, 20, 'ON_SALE'),
+    (4, 2, '手机支架 折叠款', '桌面折叠支架。', NULL, 1990, NULL, 0, 30, 'OFF_SALE'),
+    (5, 1, '校园限定 锦鲤书签礼盒', '期末限定款,仅此一件,售完即止。', NULL, 990, NULL, 0, 1, 'ON_SALE');
 
 -- 购物车(小明加购商品 1 和 3,小红加购商品 2;组合唯一键保证同一商品一行)
 INSERT INTO cart_item (id, user_id, product_id, quantity, updated_at) VALUES
@@ -61,11 +68,21 @@ INSERT INTO orders (id, order_no, user_id, status, total_amount_cent,
      '小红', '13800000002', '北区宿舍 3 栋 108',
      '校园驿站', 'SD20261122000012', '2026-11-21 12:00:00', '2026-11-21 12:05:00', '2026-11-22 09:30:00', '2026-11-23 18:20:00');
 
--- 订单明细(名称、封面地址和单价为下单时快照)
+-- 订单 3:小明,已完成且含 2 条不同商品未评价明细(应付 = 1299*1 + 899*1 = 2198 分)
+INSERT INTO orders (id, order_no, user_id, status, total_amount_cent,
+                         recipient_name, recipient_phone, address_line,
+                         carrier_name, tracking_no, created_at, paid_at, shipped_at, received_at) VALUES
+    (3, 'EM202611240003', 1, 'COMPLETED', 2198,
+     '小明', '13800000001', '南区宿舍 6 栋 302',
+     '校园驿站', 'SD20261125000003', '2026-11-24 09:00:00', '2026-11-24 09:02:00', '2026-11-24 15:00:00', '2026-11-25 12:30:00');
+
+-- 订单明细(名称、封面地址和单价为下单时快照;明细 4、5 未评价,供正向评价验证)
 INSERT INTO sales_order_item (id, order_id, product_id, sku_id, product_name, product_cover_url, unit_price_cent, quantity) VALUES
     (1, 1, 1, NULL, '中性笔 12 支装', NULL, 1299, 2),
     (2, 1, 3, NULL, '蓝牙耳机 校园版', 'https://img.example.com/headset-campus.jpg', 12900, 1),
-    (3, 2, 2, NULL, 'B5 笔记本 3 本装', NULL, 899, 1);
+    (3, 2, 2, NULL, 'B5 笔记本 3 本装', NULL, 899, 1),
+    (4, 3, 1, NULL, '中性笔 12 支装', NULL, 1299, 1),
+    (5, 3, 2, NULL, 'B5 笔记本 3 本装', NULL, 899, 1);
 
 -- 售后申请(挂在已完成的订单 2 上;status 枚举待谢确认,PENDING 为草案占位)
 INSERT INTO after_sale_request (id, order_id, reason, status, refunded_amount_cent, created_at, resolved_at) VALUES

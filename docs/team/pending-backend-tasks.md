@@ -297,10 +297,10 @@ INSERT INTO product_category (id, name, parent_id, icon_url, sort, status) VALUE
 ```sql
 DROP TABLE IF EXISTS product_review, user_message, after_sale_request,
   stock_log, sales_order_item, orders, cart_item, product_image,
-  product_category, product, user_address, user_account, sys_config;
+  product, product_category, user_address, user_account, sys_config;
 ```
 
-（顺序按外键依赖倒序；若开了 `FOREIGN_KEY_CHECKS`，也可先 `SET FOREIGN_KEY_CHECKS=0` 再建表后恢复。）
+（顺序按外键依赖倒序，`product` 须先于 `product_category` 删除；若开了 `FOREIGN_KEY_CHECKS`，也可先 `SET FOREIGN_KEY_CHECKS=0` 再建表后恢复。）
 
 ### 4.4 消息演示数据
 
@@ -323,13 +323,13 @@ DROP TABLE IF EXISTS product_review, user_message, after_sale_request,
 
 **饶**
 
-- [ ] M1 三种 `read_state` 过滤正确，`total` 与列表长度一致
-- [ ] M2 幂等：连续两次调用 `read_at` 不变
-- [ ] 他人消息 M2 返回 `40401`
-- [ ] 未读数与 `read_state=unread` 的 `total` 一致
-- [ ] `seed.sql` 补完后：分类页出现二级标签、评价可用真实订单提交成功
-- [ ] `schema.sql` 可重复导入不报错
-- [ ] `review-message-api.md` 的状态行改为「已实现」
+- [x] M1 三种 `read_state` 过滤正确，`total` 与列表长度一致
+- [x] M2 幂等：连续两次调用 `read_at` 不变
+- [x] 他人消息 M2 返回 `40401`
+- [x] 未读数与 `read_state=unread` 的 `total` 一致
+- [x] `seed.sql` 补完后：分类页出现二级标签、评价可用真实订单提交成功
+- [x] `schema.sql` 可重复导入不报错
+- [x] `review-message-api.md` 的状态行改为「已实现」
 
 ---
 
@@ -363,8 +363,8 @@ DROP TABLE IF EXISTS product_review, user_message, after_sale_request,
 | 3 | 售后是否整单 / 是否支持部分退款 | 谢 | 待填 | |
 | 4 | 售后状态枚举是否加 `APPROVED` | 谢 | 待填 | |
 | 5 | 订单可申请售后的状态范围 | 谢 | 待填 | |
-| 6 | 消息由谁在什么时机写入 | 饶 / 谢 | 待填 | |
-| 7 | 一级分类查询是否包含子分类商品 | 朱 / 饶 | 待填 | |
+| 6 | 消息由谁在什么时机写入 | 饶 / 谢 | 已提供 `OrderMessageService`（`notifyOrderPaid` / `notifyOrderShipped` / `notifyAfterSaleResolved`，同订单同标题自动幂等去重），供谢在订单/售后动作中注入调用；同时保留 `seed.sql` 4 条演示消息 | 2026-11-30 |
+| 7 | 一级分类查询是否包含子分类商品 | 朱 / 饶 | 包含：`CategoryService.descendantIds()` 已递归展开后代分类，`/categories` 返回两级树；已补二级分类 11/12 并经真库验证 | 2026-11-30 |
 
 ## 9. 完成记录
 
@@ -376,10 +376,10 @@ DROP TABLE IF EXISTS product_review, user_message, after_sale_request,
 | 复核运营后台前端 | 谢 | 已发布复核意见，待修复复验 | [PR #16 评论](https://github.com/rinkit7/e-mall/pull/16#issuecomment-7280470783) | 2026-11-30 |
 | O2–O6 订单列表、详情、取消、支付、确认收货 | 谢 | 待实现 | | |
 | 售后 3 个接口 | 谢 | 未开始 | | |
-| 消息 2 个接口 | 饶 | 未开始 | | |
-| seed 补二级分类 | 饶 | 未开始 | | |
-| seed 补已完成未评价订单 | 饶 | 未开始 | | |
-| schema 幂等 | 饶 | 未开始 | | |
+| 消息 2 个接口 | 饶 | 已合入 `main` | [PR #15](https://github.com/rinkit7/e-mall/pull/15) / `21ed936` | 2026-11-30 |
+| seed 补二级分类 | 饶 | 已合入 `main` | [PR #15](https://github.com/rinkit7/e-mall/pull/15) / `21ed936` | 2026-11-30 |
+| seed 补已完成未评价订单 | 饶 | 已合入 `main` | [PR #15](https://github.com/rinkit7/e-mall/pull/15) / `21ed936` | 2026-11-30 |
+| schema 幂等 | 饶 | 已合入 `main` | [PR #15](https://github.com/rinkit7/e-mall/pull/15) / `21ed936` | 2026-11-30 |
 
 ### 2026-11-30 谢的任务日志
 
@@ -396,4 +396,4 @@ DROP TABLE IF EXISTS product_review, user_message, after_sale_request,
 | 版本 | 日期 | 作者 | 说明 |
 | --- | --- | --- | --- |
 | v1.0 | 2026-11-30 | 郭 | 首版：按用户端已实现的字段口径反向编写，作为谢 / 饶的交付依据 |
-| v1.1 | 2026-11-30 | 谢 | 更新购物车、创建订单及后台前端复核的完成记录。 |
+| v1.1 | 2026-11-30 | 谢 | 更新谢的任务日志，并核对 PR #15 的团队交付状态。 |
