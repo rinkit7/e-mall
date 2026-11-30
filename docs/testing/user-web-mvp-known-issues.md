@@ -1,10 +1,12 @@
+> 下方记录对应合入购物车之前的 `a1d929c` 快照。购物车已合入当前 `main`，相关历史问题与合并顺序保留供追溯。订单、售后和消息联调仍待开展，使用现有代码时应重新验证。
+
 # 用户端 MVP 已知问题与复现步骤
 
 | 项 | 内容 |
 | --- | --- |
 | 版本 | v1.0（2026-11-30） |
 | 维护 | 饶（DB / 评价消息后端 / 测试） |
-| 范围 | 分支 `fix/user-web/cart-contract`（已合入 main `a1d929c`）对接 main 后端的实际运行情况 |
+| 范围 | 分支 `fix/user-web/cart-contract`（基于当时的 main `a1d929c`，后已合入）对接 main 后端的实际运行情况 |
 | 验证 | 真实后端 + Mock 降级：`npm run test:smoke` 32/32 通过；后端关闭纯 Mock：32/32 通过；`npm run build` 通过 |
 
 ---
@@ -84,7 +86,7 @@ main 上真实可用：认证（登录 / 注册 / `users/me`）、收货地址�
 | 10 | 🟢 | 用 Git Bash 的 curl 发中文昵称注册返回 `40001`，是终端按 GBK 发送导致的客户端编码问题，不是后端 bug | 用 ASCII 昵称或 Postman 验证 | — | — |
 | 11 | 🟢 | `seed.sql` 的时间是 `yyyy-MM-dd HH:mm:ss` 字面量，接口返回按 Jackson 配置序列化（snake_case、Asia/Shanghai），两者格式不同属正常 | 不处理 | — | — |
 | 12 | 🟢 | `sales_order_item.sku_id` 可空且没有 sku 表，前端按 `product_id` 展示，`sku_id` 暂未使用 | 不处理 | 若后续引入 SKU 再补契约 | 谢 |
-| 13 | 🟢 | `docs/team/alignment.md` v1.1 多处与 main 不符（4 个字段缺口已补、后端现状、饶的接口合并状态） | 已修订为 v1.2；`user-web-assumptions.md` 第七节补了 v0.3 已消除冲突的说明 | — | 饶（已处理） |
+| 13 | 🟢 | `docs/team/alignment.md` v1.1 多处与 main 不符（4 个字段缺口已补、后端现状、饶的接口合并状态） | 已修订为 v1.2；历史接口对齐记录注明 v0.3 已消除部分冲突 | — | 饶（已处理） |
 
 ---
 

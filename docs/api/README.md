@@ -91,7 +91,7 @@
 - token：JWT（HS256），payload 至少含 `sub`（user_id）、`role`（`USER`）、`exp`；有效期 7 天（`expires_in: 604800`）。
 - 本期不做 refresh token，过期即重新登录。以后要静默续期，新增 `/auth/refresh`，不动现有登录响应。
 - 40101 覆盖三种情况：没带 token、token 非法、token 过期。前端处理完全一致，不区分。
-- 用户端与管理端 token 不通用（不同 secret，且校验 `role`）；用户 token 调管理端接口返回 `403 + 40301`。
+- 用户端与管理端 token 不通用（通过 `role` 校验区分）；用户 token 调管理端接口返回 `403 + 40301`。
 - 免登录白名单：`POST /auth/sms-code`、`POST /auth/register`、`POST /auth/login`、`GET /categories`、`GET /products`、`GET /products/{id}`。
 
 ## 5. 字段与类型约定
@@ -207,9 +207,12 @@ router.beforeEach((to) => {
 - [A 组：认证与用户](./user-web-auth-user.md)
 - [B 组：商品](./user-web-product.md)
 - [交易：用户端购物车](./user-web-cart.md)
+- [评价与消息](./review-message-api.md)，评价已实现，消息接口仍为草案
 
 ## 8. 变更记录与未纳入
 
+当前 `main` 另有 `PUT /api/v1/users/me`，资料修改的详细契约待补充。
+
 - `2026-11-30` v1 冻结：确认 `/api/v1`、`{ code, message, data }`、`Bearer` + `40101`；补齐 A 组 9 个、B 组 3 个接口。
 - 与分工文档 / 饶那份契约的差异（已同步）：`msg` → `message`；成功码定为 `0`；登录失败用 `40002` 不用 `40101`；成功统一 HTTP 200，不用 201/204。
-- 本批未纳入，后续按需补：修改资料、修改密码、学号认证、短信验证码登录、图形验证码、商品 SKU 完整选择与加购、价格区间筛选、评价数/收藏状态。
+- 本批原未纳入、后续按需补：修改密码、学号认证、短信验证码登录、图形验证码、商品 SKU 完整选择与加购、价格区间筛选、评价数/收藏状态。

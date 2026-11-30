@@ -38,7 +38,7 @@
 - **测试库**：独立 MySQL 库（建议 `emall_test`，最终库名以朱确认为准），版本 8.0.16+（CHECK 约束需强制生效）。执行独立用例或用例组前，从空库依次导入 `schema.sql`、`seed.sql`。购物主流程等连续用例在组内沿用上一用例产生的数据。
 - **被测服务**：backend 本地启动（`mvn spring-boot:run`，`SPRING_PROFILES_ACTIVE=mysql`，数据源环境变量指向测试库）或朱部署的集成环境。现有工程的启动检查为 `GET /api/health`，预期 HTTP 200。业务用例按 `/api/v1` 执行。
 - **调用方式**：HTTP 客户端直接调接口（Postman / curl / IDEA HTTP Client）；页面联调在接口用例通过后安排。
-- **认证**：受保护接口使用 `Authorization: Bearer <token>`。JWT 有效期 7 天，缺失、无效或过期均返回 HTTP 401、`code: 40101`。用户端 token 访问管理端接口返回 `403 / 40301`。朱的真实认证就绪前，可显式启用 `emall.auth.mock.enabled=true` 并使用 `X-Mock-User-Id` 做本地自测。
+- **认证**：受保护接口使用 `Authorization: Bearer <token>`。JWT 有效期 7 天，缺失、无效或过期均返回 HTTP 401、`code: 40101`。用户端 token 访问管理端接口返回 `403 / 40301`。评价模块本地自测可显式启用 `emall.auth.mock.enabled=true` 并使用 `X-Mock-User-Id` 做本地自测。
 - **口径**：业务接口使用 `/api/v1`。成功返回 HTTP 200 和 `{ code: 0, message, data }`，失败时 `data` 为 `null`。字段用 snake_case，标识用 JSON number，金额为整数分，时间使用 ISO 8601（`+08:00`）。分页核对 `list`、`total`、`page`、`page_size`，无记录时 `list` 为 `[]`。用例中的小明、小红指种子用户 id=1、id=2。
 
 ## 3. 数据基线（与 A 的 seed.sql 对齐）

@@ -91,6 +91,14 @@ mvn spring-boot:run
 
 参见 [A 组认证、用户与地址](docs/api/user-web-auth-user.md)、[B 组分类与商品](docs/api/user-web-product.md) 及 [交易模块对接约定](docs/backend/trade-conventions.md)。启动后可用 `GET /api/health` 和 `GET /api/v1/categories` 检查服务与数据库。
 
+## 项目文档
+
+- [接口总约定](docs/api/README.md)汇总公共格式并链接各模块契约。
+- [数据库设计](docs/database/design.md)说明表结构、初始化与迁移。
+- [团队技术对齐](docs/team/alignment.md)记录当前进展和待确认事项。
+- [用户端说明](user-web/README.md)记录运行、数据来源与测试入口。
+- [集成测试用例](docs/testing/integration-test-cases.md)和[用户端已知问题](docs/testing/user-web-mvp-known-issues.md)记录测试与联调事项。
+
 ## 验收重点
 
 - 用同一套固定测试数据演示上架、购买、模拟支付、发货、收货和评价。
