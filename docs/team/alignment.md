@@ -1,14 +1,13 @@
-> 当前主线基准为 `b1120bd`。下方 v1.2 保留为 `a1d929c` 时的历史快照，当前状态以本节和各模块契约为准。
+> 当前进度核对自 `main` 的 `21ed936`。下方 v1.2 是 `a1d929c` 时的历史快照。联调以本节及各模块契约为准。
 
 ## 当前进度（2026-11-30）
 
-- `main` 已包含基础平台、评价、用户端和购物车，购物车契约见[用户端购物车](../api/user-web-cart.md)。
-- 消息后端在本地 `feat/message/read-status` 分支，订单、支付、售后和物流接口待交付。用户端相关页面可能使用 Mock。
-- 库存不足在购物车接口中返回 HTTP 400、业务码 `40003`。早期 Mock 的 `40911` 是历史草案。
-- 订单主表是 `orders`，明细表是 `sales_order_item`，迁移参见[数据库设计](../database/design.md)。订单状态沿用 `PENDING_PAYMENT`、`PENDING_SHIPMENT`、`PENDING_RECEIPT`、`COMPLETED`、`CANCELLED`。售后状态单独展示，具体枚举待确认。
-- 勾选存用户端本地，购物车数量不预占库存。提交订单时的校验、金额和接口字段由谢确认。
-- 已完成且未评价的订单明细、低库存商品需按测试用例准备。评价正向测试不能直接依赖当前种子数据。
-- 公共接口规范见[接口总约定](../api/README.md)，评价与消息见[对应契约](../api/review-message-api.md)。
+- **基础平台和购物车**：`main` 已包含认证、地址、商品、评价和用户端前端。购物车后端和前端适配分别随 [PR #10](https://github.com/rinkit7/e-mall/pull/10)、[PR #11](https://github.com/rinkit7/e-mall/pull/11) 合入。[购物车契约](../api/user-web-cart.md)中，库存不足返回 HTTP `400`、业务码 `40003`。勾选存用户端本地，加购只校验库存。
+- **谢：创建订单已交付**。[PR #14](https://github.com/rinkit7/e-mall/pull/14) 已合入 `main`。用户端通过 `POST /api/v1/orders` 提交 `cart_item_ids` 和 `address_id`。后端计算 `total_amount_cent`，在同一事务内写订单与明细快照、扣减库存并移除已结算条目。订单表为 `orders`，明细为 `sales_order_item`，沿用五个订单状态。订单列表、详情、取消、模拟支付、发货、确认收货和售后仍待交付，相关用户端页面可能使用 Mock。售后状态单独展示，枚举待确认。
+- **饶：站内消息已交付**。[PR #15](https://github.com/rinkit7/e-mall/pull/15) 已合入 `main`，实现 `GET /api/v1/messages` 和 `POST /api/v1/messages/{message_id}/read`，并补了二级分类和已完成未评价的订单明细。订单通知服务已提供，支付、发货和售后动作接入通知仍待联调。[评价与消息契约](../api/review-message-api.md)
+- **张：运营后台在复核**。[PR #16](https://github.com/rinkit7/e-mall/pull/16) 已提交 `admin-web/`，尚未合入 `main`。生产构建已验证，商品编辑、库存、系统配置和看板的复核意见见 [PR 留言](https://github.com/rinkit7/e-mall/pull/16#issuecomment-7280470783)。
+- **数据库联调**：初始化或重置前查看[数据库设计](../database/design.md)。当前 `schema.sql` 会删除并重建表，只用于空库初始化或本地开发库重置；已有数据的共享库使用 `migrations/` 增量脚本。
+- 公共接口格式见[接口总约定](../api/README.md)，剩余工作和交付状态见[待交付后端任务](pending-backend-tasks.md)。
 
 ## 历史快照（`a1d929c`）
 
