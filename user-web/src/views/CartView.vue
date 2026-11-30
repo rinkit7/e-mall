@@ -48,8 +48,7 @@ function toggleAll() {
 async function load() {
   loading.value = true
   try {
-    const data = await fetchCart()
-    items.value = data?.list || []
+    items.value = await fetchCart()
     // 只保留仍然存在的条目，避免已删除的 id 留在勾选里
     const valid = new Set(items.value.map((item) => item.id))
     const saved = loadSelection(userId.value).filter((id) => valid.has(id))
@@ -67,18 +66,17 @@ async function changeQuantity(item, delta) {
   const next = item.quantity + delta
   if (next < 1) return
   try {
-    const data = await updateCartItem(item.id, { quantity: next })
-    items.value = data?.list || items.value
+    const updated = await updateCartItem(item.id, { quantity: next })
+    items.value = items.value.map((row) => row.id === item.id ? updated : row)
   } catch (error) {
-    // 库存不足走 409 + 40911
     toast.error(error?.message || '修改数量失败')
   }
 }
 
 async function remove(item) {
   try {
-    const data = await removeCartItem(item.id)
-    items.value = data?.list || []
+    await removeCartItem(item.id)
+    items.value = items.value.filter((row) => row.id !== item.id)
     persist(checked.value.filter((id) => id !== item.id))
     toast.success('已从购物车移除')
   } catch (error) {

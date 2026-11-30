@@ -38,7 +38,7 @@ async function load() {
     const [cart, list] = await Promise.all([fetchCart(), fetchAddresses()])
     const selected = new Set(loadSelection(userId.value))
     // 只结算勾选条目；勾选为空时视为异常，回购物车重选
-    items.value = (cart?.list || []).filter((item) => selected.has(item.id))
+    items.value = cart.filter((item) => selected.has(item.id))
     addresses.value = list || []
     addressId.value = addresses.value.find((address) => address.is_default)?.id ?? addresses.value[0]?.id ?? null
   } catch (error) {

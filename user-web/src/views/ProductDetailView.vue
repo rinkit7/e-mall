@@ -84,10 +84,9 @@ async function onAddToCart() {
   }
   adding.value = true
   try {
-    const data = await addToCart({ product_id: productId, quantity: quantity.value })
-    toast.success(`已加入购物车（共 ${data?.list?.length ?? 1} 种商品）`)
+    await addToCart({ product_id: productId, quantity: quantity.value })
+    toast.success('已加入购物车')
   } catch (error) {
-    // 库存不足是 409 + 40911，message 直接用后端的
     toast.error(error?.message || '加入购物车失败')
   } finally {
     adding.value = false

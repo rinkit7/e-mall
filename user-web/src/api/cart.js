@@ -3,35 +3,44 @@ import { withFallback } from './adapter'
 import * as mock from '@/mock/service'
 import { CODE } from '@/config/api'
 
-/**
- * 购物车（谢负责，路径待其契约定稿后校对）
- * 依据 docs/api/user-web-assumptions.md、docs/database/design.md
- * 后端未实现，带 Mock 降级。
- */
+const cartErrors = [CODE.STOCK_INSUFFICIENT, CODE.RULE_REJECTED, CODE.NOT_FOUND]
 
-export const fetchCart = () =>
-  withFallback(
+function normalizeItem(item) {
+  return { ...item, id: item.cart_item_id ?? item.id }
+}
+
+export async function fetchCart() {
+  const data = await withFallback(
     () => http.get('/cart/items'),
     () => mock.getCart()
   )
+  const rows = Array.isArray(data) ? data : (data?.list ?? [])
+  return rows.map(normalizeItem)
+}
 
 export const addToCart = (payload) =>
   withFallback(
     () => http.post('/cart/items', payload),
     () => mock.addToCart(payload),
-    { keepCodes: [CODE.STOCK_INSUFFICIENT, CODE.RULE_REJECTED, CODE.NOT_FOUND] }
+    { keepCodes: cartErrors }
   )
 
-export const updateCartItem = (id, payload) =>
-  withFallback(
+export async function updateCartItem(id, payload) {
+  const item = await withFallback(
     () => http.put(`/cart/items/${id}`, payload),
-    () => mock.updateCartItem(id, payload),
-    { keepCodes: [CODE.STOCK_INSUFFICIENT, CODE.NOT_FOUND] }
+    async () => {
+      const { list } = await mock.updateCartItem(id, payload)
+      return list.find((row) => row.id === Number(id))
+    },
+    { keepCodes: cartErrors }
   )
+  return normalizeItem(item)
+}
 
-export const removeCartItem = (id) =>
-  withFallback(
+export async function removeCartItem(id) {
+  await withFallback(
     () => http.delete(`/cart/items/${id}`),
     () => mock.removeCartItem(id),
     { keepCodes: [CODE.NOT_FOUND] }
   )
+}
