@@ -1,6 +1,7 @@
 -- ---------------------------------------------------------------------------
 -- 智能化校园购物系统 - 数据库初始化脚本(schema)
--- 依据 docs/database/design.md 数据字典初稿落成,10 张表,建表顺序遵循外键依赖。
+-- 依据 docs/database/design.md 与基础平台增量落成,共 13 张表。
+-- 开头按外键依赖逆序执行 DROP TABLE IF EXISTS,支持重复导入重置开发环境。
 --
 -- 目标环境:MySQL 8.0+(依赖 CHECK 约束生效,8.0.16 起强制执行),InnoDB,utf8mb4。
 -- 口径约定:金额一律使用整数"分"(*_cent);数量与金额校验为非负,订单和购物车
@@ -24,6 +25,22 @@
 -- ---------------------------------------------------------------------------
 
 SET NAMES utf8mb4;
+
+-- 幂等删表:按外键依赖逆序移除全部 13 张表,支持重复导入重置环境
+DROP TABLE IF EXISTS
+    product_review,
+    user_message,
+    after_sale_request,
+    stock_log,
+    sales_order_item,
+    orders,
+    cart_item,
+    product_image,
+    product,
+    product_category,
+    user_address,
+    user_account,
+    sys_config;
 
 -- ---------------------------------------------------------------------------
 -- 用户与收货地址
