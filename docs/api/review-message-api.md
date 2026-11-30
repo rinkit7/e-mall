@@ -2,56 +2,54 @@
 
 公共约定见 [API v1](README.md)。
 
-## 1. 接口
+## 1. 接口清单
 
-四个接口均已实现。
+本模块四个接口均已实现：
 
-| 方法与路径 | 权限 |
+| 方法与路径 | 访问权限 |
 | --- | --- |
-| `POST /api/v1/order-items/{order_item_id}/review` | 登录，仅本人订单明细 |
+| `POST /api/v1/order-items/{order_item_id}/review` | 登录用户，仅限本人订单明细 |
 | `GET /api/v1/products/{product_id}/reviews` | 公开只读 |
-| `GET /api/v1/messages` | 登录，仅本人收到的消息 |
-| `POST /api/v1/messages/{message_id}/read` | 登录，仅本人收到的消息 |
+| `GET /api/v1/messages` | 登录用户，仅限本人接收的消息 |
+| `POST /api/v1/messages/{message_id}/read` | 登录用户，仅限本人接收的消息 |
 
-## 2. 分页
+## 2. 分页规则
 
-两个列表接口均采用公共分页字段。`page < 1` 或 `page_size` 不在 1–50 时返回 `40001`，超页时返回空列表。`total` 统计筛选后的记录。
+两个列表接口均遵循公共分页结构。`page < 1` 或 `page_size` 不在 `1`–`50` 范围内时返回 `40001`；页码超出总页数时 `list` 返回 `[]`，`total` 统计当前筛选条件下的记录总数。
 
-## 3. 联调
+## 3. 联调与事件通知
 
-验收使用 [集成测试夹具](../testing/integration-test-cases.md#数据基线) 和用户 JWT。本地开发或测试环境可显式开启 `emall.auth.mock.enabled=true`，用 `X-Mock-User-Id` 测试评价与消息接口。应用需同时启用 `mysql` 和 `dev` 或 `test` profile。
+集成验收基于 [集成测试夹具](../testing/integration-test-cases.md#数据基线) 与用户端 Bearer JWT。在 `mysql,dev` 或 `mysql,test` 环境下，可显式配置 `emall.auth.mock.enabled=true` 并通过请求头 `X-Mock-User-Id` 进行模块级自测。
 
-[OrderMessageService](../../backend/src/main/java/com/emall/message/service/OrderMessageService.java) 提供支付、发货和售后处理的通知写入方法，调用点随交易动作交付。并发场景下的事件去重需在接入时验证。
+[OrderMessageService](../../backend/src/main/java/com/emall/message/service/OrderMessageService.java) 提供 `notifyOrderPaid`（标题「订单已支付」）、`notifyOrderShipped`（标题「订单已发货」）、`notifyAfterSaleResolved`（标题「售后已处理」）三个通知写入方法，按同一接收人、订单与标题去重；具体调用点随支付、发货与售后接口交付接入，并在并发场景下由调用方协调幂等。
 
 ## 4. 接口定义
 
 ### 4.1 提交评价
 
-请求示例为 `{"rating":5,"content":"包装完好，取货方便。"}`。评分为 1–5 的整数，正文须为非空白文本，长度 1–500 字符，非法值返回 `40001`。
+`POST /api/v1/order-items/{order_item_id}/review`，路径参数 `order_item_id` 为订单明细主键。请求示例为 `{"rating":5,"content":"包装完好，取货方便。"}`，其中 `rating` 为 `1`–`5` 的整数，`content` 为长度 `1`–`500` 字符的非空白字符串。
 
-`order_item_id` 为订单明细 ID。按下列顺序检查，命中即返回。
+服务端按以下顺序依次校验，命中即返回对应错误码：
 
-| 场景 | 业务码 |
-| --- | --- |
-| 1. 缺少有效凭证 | `40101` |
-| 2. 评分、正文或请求格式无效 | `40001` |
-| 3. 明细不存在或不属于当前用户 | `40401` |
-| 4. 订单状态不为 `COMPLETED` | `40003` |
-| 5. 明细已有评价 | `40003` |
+| 顺序 | 校验场景 | 业务码 |
+| --- | --- | --- |
+| 1 | 缺少有效登录凭证 | `40101` |
+| 2 | 请求体缺失、格式错误，或 `rating`、`content` 不满足约束 | `40001` |
+| 3 | 订单明细不存在，或所属订单不属于当前用户 | `40401` |
+| 4 | 所属订单状态不为 `COMPLETED` | `40003` |
+| 5 | 该订单明细已存在评价（并发重复提交由唯一索引 `uk_review_order_item` 拦截） | `40003` |
 
-并发重复提交由评价唯一键兜底。
-
-成功 `data` 包含 `review_id`、`order_item_id`、`order_id`、`order_no`、`product_id`、`product_name`、`author_user_id`、`author_display_name`、`rating`、`content`、`created_at`。订单与商品展示字段来自下单快照，提交评价后订单状态保持原值。
+成功响应 `data` 包含 `review_id`、`order_item_id`、`order_id`、`order_no`、`product_id`、`product_name`、`author_user_id`、`author_display_name`、`rating`、`content`、`created_at`。订单与商品展示字段取自下单快照，提交评价不改变订单状态。
 
 ### 4.2 查询商品评价
 
-可选参数 `rating` 为 1–5 的整数，只影响 `list` 和 `total`。列表按创建时间、ID 倒序。每条包含 `review_id`、`product_id`、`rating`、`content`、`author_display_name`、`created_at`。
+`GET /api/v1/products/{product_id}/reviews` 支持可选参数 `rating`（`1`–`5` 的整数，仅作用于 `list` 与 `total`）。列表按创建时间与主键倒序排列，单条记录包含 `review_id`、`product_id`、`rating`、`content`、`author_display_name`、`created_at`。
 
-`data.summary` 统计该商品全部评价，包含 `average_rating`（四舍五入到一位小数）和 `review_count`。无评价时均分为 `null`、评价数为 `0`。商品不存在时返回 `40401`，下架商品仍可查询评价。
+`data.summary` 始终按该商品全部评价汇总，包含 `average_rating`（四舍五入保留一位小数）与 `review_count`；无评价时 `average_rating` 为 `null`、`review_count` 为 `0`。目标商品不存在返回 `40401`；已下架商品仍可正常查询评价。
 
 ### 4.3 查询站内消息
 
-`read_state` 可选 `all`、`unread`、`read`，默认 `all`，非法值返回 `40001`。按创建时间、ID 倒序分页，`list` 元素示例如下。
+`GET /api/v1/messages` 支持可选参数 `read_state`（取值 `all`、`unread`、`read`，默认 `all`，非法值返回 `40001`）。列表按创建时间与主键倒序分页返回，单条元素示例如下：
 
 ```json
 {
@@ -65,8 +63,8 @@
 }
 ```
 
-`order_id` 可空，`read` 由 `read_at` 是否为空派生。未读总数取 `GET /api/v1/messages?read_state=unread&page=1&page_size=1` 返回的 `total`。
+`order_id` 可为 `null`，`read` 由 `read_at` 是否非空派生。未读消息角标直接读取 `GET /api/v1/messages?read_state=unread&page=1&page_size=1` 的 `total`，不单独设置统计接口。
 
 ### 4.4 标记消息已读
 
-请求体可以为空或为 `{}`。成功 `data` 包含 `message_id`、`read: true` 和 `read_at`。重复调用返回同一首次已读时间，保留消息创建时间。消息不存在或不属于当前用户时返回 `40401`。
+`POST /api/v1/messages/{message_id}/read` 允许空请求体或 `{}`。成功响应 `data` 包含 `message_id`、`read: true` 与 `read_at`。重复调用保持幂等，返回首次标记的 `read_at` 且不修改 `created_at`。消息不存在或接收人非当前用户统一返回 `40401`。

@@ -4,7 +4,7 @@
  * 公共约定见 docs/api/README.md，模块字段见各自契约。
  */
 
-/** 基础路径（朱：/api/v1，请求只写后半段如 /auth/login） */
+/** 接口基础路径，请求传入相对子路径（如 /auth/login）。 */
 export const API_BASE = '/api/v1'
 
 /** token 在 localStorage 中的键名 */

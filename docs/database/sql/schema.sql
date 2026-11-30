@@ -1,14 +1,13 @@
 -- ---------------------------------------------------------------------------
--- 智能化校园购物系统 - 数据库初始化与本地重置脚本(schema)
--- 依据 docs/database/design.md 与基础平台增量落成,共 13 张表。
--- 【警告】开头按外键依赖逆序无条件执行 DROP TABLE IF EXISTS 清空全部 13 张表,
---        仅用于空库初始化或本地开发库重置!已有数据的联调库、共享库或演示库严禁执行,
---        结构升级请按顺序执行 docs/database/sql/migrations/ 下的增量脚本。
+-- 智能化校园购物系统 - 数据库建表与本地重置脚本（schema.sql）
+-- 对应 docs/database/design.md，共 13 张业务与配置表。
+-- 【警告】开头按外键依赖逆序执行 DROP TABLE IF EXISTS 清空全部 13 张表，
+--        仅用于空库初始化或本地开发库重置；包含数据的共享联调库或演示库严禁执行，
+--        已有库结构升级请按 docs/database/design.md 执行 migrations/ 增量脚本。
 --
--- 目标环境:MySQL 8.0+(依赖 CHECK 约束生效,8.0.16 起强制执行),InnoDB,utf8mb4。
--- 金额使用整数分（*_cent）。时间使用 DATETIME，按 Asia/Shanghai 解释。
---
--- 初始化见根 README.md，表关系与已有库升级见 docs/database/design.md。
+-- 目标环境：MySQL 8.0.16+（强制执行 CHECK 约束），InnoDB，utf8mb4。
+-- 金额统一使用整数分（*_cent）；时间使用 DATETIME，按 Asia/Shanghai 解释。
+-- 初始化步骤见根 README.md，实体关系与升级流程见 docs/database/design.md。
 -- ---------------------------------------------------------------------------
 
 SET NAMES utf8mb4;
@@ -177,9 +176,9 @@ CREATE TABLE sales_order_item (
 
 CREATE TABLE after_sale_request (
     id                   BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    order_id             BIGINT       NOT NULL COMMENT '关联订单,首版按整单申请,口径待谢确认',
+    order_id             BIGINT       NOT NULL COMMENT '关联订单，首版按整单申请',
     reason               VARCHAR(500) NOT NULL COMMENT '申请理由',
-    status               VARCHAR(24)  NOT NULL COMMENT '处理状态,枚举值待谢确认,暂不加 CHECK',
+    status               VARCHAR(24)  NOT NULL COMMENT '处理状态，正式枚举定稿后补充 CHECK 约束',
     refunded_amount_cent INT          NULL COMMENT '实退金额(分),可空',
     created_at           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '申请时间',
     resolved_at          DATETIME     NULL COMMENT '处理完成时间',

@@ -1,25 +1,25 @@
 # 交易后端内部约定
 
-对外方法、路径、错误码和状态见 [购物车](../api/user-web-cart.md)、[订单与售后](../api/user-web-order.md) 和 [API v1](../api/README.md)。本文维护单体后端内部的依赖和事务边界。
+对外 HTTP 接口契约见 [购物车](../api/user-web-cart.md)、[订单与售后](../api/user-web-order.md) 与 [API v1](../api/README.md)。本文约定单体后端内跨模块调用方式与事务边界。
 
-## 调用边界
+## 模块调用边界
 
-- 用户端 Controller 从 `UserContext.getUserId()` 取得 JWT 认证的用户 ID。管理端使用 `AdminContext`。定时任务、回调和异步调用显式传业务标识。
-- Controller 做参数校验，调用 Service 后使用 `Result.ok(data)`。业务拒绝使用 `BizException`，由全局处理器转换。
-- 交易模块管理购物车、订单及履约数据。商品、地址和库存通过同应用内的 Service 获取，沿用现有 MyBatis-Plus Mapper 和事务。
+- 用户端控制器通过 `UserContext.getUserId()` 获取已认证用户 ID，管理端控制器使用 `AdminContext.getAdminId()`；定时任务、回调或异步线程须显式传递业务主键，不依赖线程上下文。
+- 控制器负责参数校验并以 `Result.ok(data)` 封装返回；业务异常统一抛出 `BizException`（继承 `ApiException`），由全局异常处理器转换为标准响应。
+- 交易模块直接维护购物车、订单及售后表；商品、收货地址与库存表统一通过进程内 Service 访问，不跨模块直接注入对应 Mapper。
 
-| 接口 | 方法和用途 |
+| 内部服务 | 方法与职责 |
 | --- | --- |
-| [ProductService](../../backend/src/main/java/com/campus/shop/service/ProductService.java) | `getForOrder(productId)` 取可售商品快照。`listForCart(productIds)` 批量读取商品，包含已下架商品。 |
-| [AddressService](../../backend/src/main/java/com/campus/shop/service/AddressService.java) | `getForOrder(userId,addressId)` 校验归属，返回可写入订单的完整地址快照。 |
-| [StockService](../../backend/src/main/java/com/campus/shop/service/StockService.java) | `deduct(orderNo,items)` 扣可售库存，`release(orderNo,items)` 回补，`increaseSales(orderNo,items)` 增销量，`adjust(productId,stockQuantity)` 管理端调整。 |
+| [ProductService](../../backend/src/main/java/com/campus/shop/service/ProductService.java) | `getForOrder(productId)` 校验上架状态并返回下单商品快照；`listForCart(productIds)` 批量查询商品快照（含已下架商品）。 |
+| [AddressService](../../backend/src/main/java/com/campus/shop/service/AddressService.java) | `getForOrder(userId,addressId)` 校验地址归属并返回完整收货快照。 |
+| [StockService](../../backend/src/main/java/com/campus/shop/service/StockService.java) | `deduct(orderNo,items)` 扣减可售库存，`release(orderNo,items)` 回补库存，`increaseSales(orderNo,items)` 累加销量，`adjust(productId,stockQuantity)` 执行后台库存调整。 |
 
-商品快照含商品 ID、名称、封面、单价、状态和库存。地址快照含地址 ID、收货人、电话、结构化地址及完整地址。库存明细使用商品 ID 和数量。
+`ProductSnapshot` 包含商品 ID、名称、封面、单价、状态与可售库存；`AddressSnapshot` 包含地址 ID、收货人、电话、结构化字段及拼接后的完整地址；`StockItem` 包含商品 ID 与变更数量。
 
-## 事务与库存
+## 事务与库存一致性
 
-- 当前下单事务锁定本人选中的购物车记录，获取价格和收货快照，写订单、扣库存、写明细、移除已结算条目。库存按商品 ID 顺序处理，扣减失败时整个事务回滚。
-- [扣库存 SQL](../../backend/src/main/java/com/campus/shop/mapper/ProductMapper.java) 同时检查上架状态和剩余数量。`stock_log` 以 `(order_no,product_id,type)` 去重，类型包含 `DEDUCT`、`RELEASE`、`SALES`、`ADJUST`。表结构见 [数据库设计](../database/design.md)。
-- `release` 只释放存在 `DEDUCT` 流水的同笔订单商品。取消或超时关闭应将订单状态变更和释放纳入同一事务，重复取消不得二次回补。
-- 支付应将状态变更、付款时间和销量增加纳入同一事务。支付、发货与售后处理的通知入口见 [评价与消息](../api/review-message-api.md#3-联调)。
-- 下单、取消、支付等写操作的事务放在 Service。库存方法默认加入外层事务。共享库结构变更按 [迁移说明](../database/design.md#已有库升级) 执行。
+- 下单事务对当前用户选中的购物车记录加行锁，读取商品与地址快照后依次写入订单主表、按商品 ID 升序扣减库存、写入订单明细并删除已结算购物车记录；任一商品库存不足或已下架则整单回滚。
+- [ProductMapper](../../backend/src/main/java/com/campus/shop/mapper/ProductMapper.java) 中的原子扣减语句同时校验 `ON_SALE` 状态与剩余库存；`stock_log` 通过唯一键 `(order_no,product_id,type)` 保障幂等，流水类型包括 `DEDUCT`、`RELEASE`、`SALES`、`ADJUST`。
+- `release` 仅在同笔订单对应商品存在 `DEDUCT` 流水时执行回补；订单取消或超时关闭须在同一事务内更新订单状态并调用 `release`，防止重复回补。
+- 支付流程须在同一事务内完成订单状态流转、`paid_at` 记录与 `increaseSales` 调用。支付、发货与售后处理的站内通知接入方式见 [评价与站内消息](../api/review-message-api.md#3-联调与事件通知)。
+- 事务注解统一声明在 Service 层，库存服务默认沿用外层事务传播；共享数据库结构变更遵循 [已有库升级](../database/design.md#已有库升级)。

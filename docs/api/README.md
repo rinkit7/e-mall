@@ -2,53 +2,53 @@
 
 ## 公共约定
 
-业务接口统一使用 `/api/v1`，成功为 HTTP 200。健康检查独立使用 `GET /api/health`。前端请求封装和代理见 [http.js](../../user-web/src/api/http.js) 与 [vite.config.js](../../user-web/vite.config.js)。
+业务接口统一挂载于 `/api/v1`（需启用 `mysql` profile），成功响应统一使用 HTTP 200。健康检查独立使用 `GET /api/health`。前端请求封装与开发代理配置见 [http.js](../../user-web/src/api/http.js) 与 [vite.config.js](../../user-web/vite.config.js)。
 
 | 项目 | 约定 |
 | --- | --- |
-| 响应 | `{"code":0,"message":"ok","data":{}}`。失败时 `data` 为 `null`，`message` 可用于用户提示。 |
-| 字段 | JSON 和查询参数用 snake_case。接口字段名由各模块契约定义。 |
-| 类型 | ID 为 JSON 数字，金额为整数分，布尔用 `true` / `false`。可空字段保留键，空数组为 `[]`。 |
-| 时间 | ISO 8601 带 `+08:00`，例如 `2026-11-30T14:49:07+08:00`。 |
-| 分页 | `page` 从 1 开始，默认 1，`page_size` 默认 10、上限 50。返回 `{list,total,page,page_size}`。越界参数的处理见模块契约。 |
-| 鉴权 | `Authorization: Bearer <token>`。用户和管理员使用各自角色的 JWT，当前默认有效期为 7 天，过期后重新登录。 |
+| 响应结构 | `{"code":0,"message":"ok","data":{}}`。失败时 `data` 为 `null`，`message` 返回可直接展示的中文说明。 |
+| 字段命名 | JSON 字段与查询参数统一采用 `snake_case`，具体字段名以各模块契约为准。 |
+| 数据类型 | 主键与关联 ID 为 JSON 数字，金额为整数分（`*_cent`），布尔值使用 `true` / `false`。可空字段值为空时保留键并返回 `null`，空列表返回 `[]`。 |
+| 时间格式 | 带 `+08:00` 偏移量的 ISO 8601 字符串，例如 `2026-11-30T14:49:07+08:00`。 |
+| 分页结构 | 查询参数 `page` 从 1 开始（默认 1），`page_size` 默认 10、上限 50；响应结构为 `{list,total,page,page_size}`。越界参数处理规则见各模块契约。 |
+| 认证鉴权 | 请求头 `Authorization: Bearer <token>`。用户端与管理端使用各自角色的 JWT（默认有效期 7 天，`604800` 秒），过期后重新登录。 |
 
 | HTTP | 业务码 | 含义 |
 | --- | --- | --- |
-| 400 | `40001` | 请求参数无效 |
+| 400 | `40001` | 请求参数或格式无效 |
 | 400 | `40002` | 登录账号或密码错误 |
-| 400 | `40003` | 业务规则拒绝 |
+| 400 | `40003` | 业务规则拒绝（如库存不足、商品下架、状态不允许、重复提交） |
 | 401 | `40101` | 缺少凭证、凭证无效或已过期 |
-| 403 | `40301` | 角色不符等权限限制 |
-| 403 | `40302` | 账号禁用 |
+| 403 | `40301` | 权限不足（如角色不匹配） |
+| 403 | `40302` | 账号已被禁用 |
 | 404 | `40401` | 资源不存在，或当前用户无权访问该资源 |
-| 409 | `40901` | 学号或手机号已注册 |
-| 429 | `42901` | 验证码发送过于频繁 |
-| 500 | `50001` | 服务端错误 |
+| 409 | `40901` | 唯一约束冲突（如学号或手机号已注册） |
+| 429 | `42901` | 请求频率超限（如验证码发送冷却中） |
+| 500 | `50001` | 服务器内部错误 |
 
-库存不足走 `400 / 40003`。客户端对 `40101` 执行会话过期处理，登录表单对 `40002` 展示错误。各接口的参数、业务规则和例外以模块契约为准。
+客户端收到 `40101` 时清理本地会话并跳转登录页；登录接口凭证错误返回 `40002`，由登录表单原地提示。各接口的参数约束与业务规则以对应模块契约为准。
 
-## 模块索引
+## 用户端模块索引
 
-| 模块 | 主线实现 |
+| 模块 | 主线交付状态 |
 | --- | --- |
-| [认证、个人资料与地址](user-web-auth-user.md) | 注册、登录、资料读写和地址管理。认证入口公开。 |
-| [分类与商品](user-web-product.md) | 分类树、商品列表、商品详情，均公开。 |
-| [购物车](user-web-cart.md) | 查询、添加、更新数量、移除。 |
-| [订单与售后](user-web-order.md) | 创建订单已实现。订单查询、后续动作、履约和售后待实现。 |
-| [评价与站内消息](review-message-api.md) | 提交评价、公开查询商品评价、查询消息、标记已读。交易动作触发消息待接入。 |
+| [认证、个人资料与收货地址](user-web-auth-user.md) | 已实现：验证码、注册、登录、个人资料读写、收货地址管理（认证接口公开）。 |
+| [分类与商品](user-web-product.md) | 已实现：分类树、商品分页检索、商品详情（均公开只读）。 |
+| [购物车](user-web-cart.md) | 已实现：列表查询、加购合并、修改数量、移除条目。 |
+| [订单与售后](user-web-order.md) | 创建订单已实现；订单查询、取消、模拟支付、确认收货及售后接口待实现。 |
+| [评价与站内消息](review-message-api.md) | 已实现：提交评价、公开查询商品评价、查询消息列表、标记已读；交易事件自动触发通知待接入。 |
 
-## 管理端
+## 管理端接口
 
-表中路径相对于 `/api/v1/admin`。登录入口公开，其余接口要求 ADMIN 凭证。首位管理员配置见 [启动说明](../../README.md#2-启动后端)。
+以下子路径均相对于 `/api/v1/admin`。登录接口公开，其余接口要求 `ADMIN` 角色凭证。初始管理员配置见 [后端启动说明](../../README.md#2-构建与启动后端)。
 
-| 模块 | 方法和子路径 | 实现 |
+| 模块 | 已实现方法与子路径 | 控制器 |
 | --- | --- | --- |
-| 登录 | `POST /auth/login`，请求 `{username,password}` | [AuthController](../../backend/src/main/java/com/campus/shop/controller/AuthController.java) |
-| 用户 | `GET /users`，支持 `keyword`、`status` 和分页。`PUT /users/{id}/status` 更新状态。 | [AdminUserController](../../backend/src/main/java/com/campus/shop/controller/AdminUserController.java) |
+| 认证 | `POST /auth/login`，请求 `{username,password}`，返回 `{token,token_type,expires_in,admin}` | [AuthController](../../backend/src/main/java/com/campus/shop/controller/AuthController.java) |
+| 用户 | `GET /users`（支持 `keyword`、`status`、分页）、`PUT /users/{id}/status` | [AdminUserController](../../backend/src/main/java/com/campus/shop/controller/AdminUserController.java) |
 | 分类 | `GET /categories`、`POST /categories`、`PUT /categories/{id}`、`DELETE /categories/{id}` | [AdminCategoryController](../../backend/src/main/java/com/campus/shop/controller/AdminCategoryController.java) |
-| 商品 | `GET /products`、`POST /products`、`GET/PUT/DELETE /products/{id}`。另有 `GET /products/low-stock`、`PUT /products/{id}/status` 和 `PUT /products/{id}/stock`。 | [AdminProductController](../../backend/src/main/java/com/campus/shop/controller/AdminProductController.java) |
+| 商品与库存 | `GET /products`、`POST /products`、`GET /products/{id}`、`PUT /products/{id}`、`DELETE /products/{id}`、`GET /products/low-stock`、`PUT /products/{id}/status`、`PUT /products/{id}/stock` | [AdminProductController](../../backend/src/main/java/com/campus/shop/controller/AdminProductController.java) |
 | 统计 | `GET /stats/overview`、`GET /stats/categories` | [AdminStatsController](../../backend/src/main/java/com/campus/shop/controller/AdminStatsController.java) |
-| 配置 | `GET /configs`、`PUT /configs/{key}`，更新请求为 `{"value":"..."}` | [AdminConfigController](../../backend/src/main/java/com/campus/shop/controller/AdminConfigController.java) |
+| 系统配置 | `GET /configs`、`PUT /configs/{key}`（请求 `{"value":"..."}`） | [AdminConfigController](../../backend/src/main/java/com/campus/shop/controller/AdminConfigController.java) |
 
-管理端请求和响应字段见 [DTO 定义](../../backend/src/main/java/com/campus/shop/dto/Dtos.java)。
+管理端请求与响应数据结构见 [Dtos.java](../../backend/src/main/java/com/campus/shop/dto/Dtos.java)。管理端订单查询与录入物流发货、售后审核等交易履约接口待交付，运营后台前端（`admin-web/`）在 PR #16 复核与联调中。

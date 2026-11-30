@@ -1,8 +1,8 @@
 # 数据库设计与迁移
 
-数据库由饶维护。以 [schema.sql](sql/schema.sql) 为当前结构，以 [seed.sql](sql/seed.sql) 为测试数据。使用 MySQL 8.0.16+、InnoDB 和 utf8mb4。主键为自增 `BIGINT`，金额用整数分，`DATETIME` 按 Asia/Shanghai 本地时间解释。
+数据库设计由饶维护，当前表结构定义见 [schema.sql](sql/schema.sql)，测试夹具见 [seed.sql](sql/seed.sql)。运行环境要求 MySQL 8.0.16+（强制执行 `CHECK` 约束），统一采用 InnoDB 引擎与 `utf8mb4` 字符集；主键使用自增 `BIGINT`，金额使用整数分（`*_cent`），`DATETIME` 字段按 `Asia/Shanghai` 时区解释。
 
-## 表关系
+## 实体关系
 
 ```mermaid
 erDiagram
@@ -25,36 +25,36 @@ erDiagram
     }
 ```
 
-分类父子和库存流水的商品关联由应用维护。`sys_config` 独立存储系统配置。
+分类层级父子关系与 `stock_log` 的商品关联由应用层维护，`sys_config` 独立存储键值配置。
 
 ## 数据字典
 
-| 表 | 字段与关键约束 |
+| 表名 | 核心字段与完整性约束 |
 | --- | --- |
-| `user_account` | `login_name` 内部唯一。学号 `student_no`、手机号 `phone` 各自唯一，旧账号可空。`password_hash` 存 BCrypt 哈希。用户和管理员共表，通过 `role` 区分。保存昵称 `display_name`、头像、性别、认证、积分、状态和时间。 |
-| `user_address` | 归属用户。`recipient_name`、`recipient_phone` 和 `address_line` 保存收货人、电话与完整地址。`campus`、`building`、`room`、`detail` 支持结构化展示，可空的旧地址沿用完整地址。默认地址由应用事务维护。 |
-| `product_category` | `parent_id=0` 为根分类，含分类名、图标、排序、启用状态和时间。 |
-| `product` | 关联分类，含名称、封面、描述、售价、划线价、销量、上下架状态和可售库存。金额、销量与库存非负。 |
-| `product_image` | 商品图片及顺序，删除商品时级联删除图片。 |
-| `cart_item` | 用户和商品联合唯一，数量大于 0。勾选由前端按账号保存在本机，购物车数量不预占库存。 |
-| `orders` | 订单号唯一。含所属用户、五种订单状态、应付金额、收货快照、承运方、运单号和流转时间。 |
-| `sales_order_item` | 关联订单和商品，保存名称、封面地址、单价和数量快照。`sku_id` 预留且可空，历史封面也可空。数量大于 0。 |
-| `after_sale_request` | 关联订单，保存理由、状态、退款金额及创建与处理时间。退款金额可空或非负，状态枚举随售后规则定稿。 |
-| `product_review` | 订单明细唯一，评分 1–5，评价正文最多 500 字。商品和作者通过订单明细关联。 |
-| `user_message` | 接收人为必填，可关联订单。保存标题、正文、创建时间和 `read_at`，已读时间为空表示未读。 |
-| `stock_log` | 记录商品库存和销量变更，`(order_no,product_id,type)` 唯一。 |
-| `sys_config` | 配置键 `config_key` 唯一，保存值、备注及时间。 |
+| `user_account` | `login_name`、`student_no`、`phone` 各自唯一（历史账号学号与手机号可空）；`password_hash` 存储 BCrypt 哈希；用户与管理员共表，通过 `role`（`USER` / `ADMIN`）区分，含 `display_name`、`avatar_url`、`gender`、`is_verified`、`points`、`status`（`ACTIVE` / `DISABLED`）及审计时间。 |
+| `user_address` | 外键关联 `user_account`；包含 `recipient_name`、`recipient_phone`、`address_line` 及结构化字段 `campus`、`building`、`room`、`detail`（历史记录可空）；默认地址标记 `is_default` 由应用事务维护。 |
+| `product_category` | `parent_id=0` 表示一级分类，含 `name`、`icon_url`、`sort`、`status` 及审计时间。 |
+| `product` | 外键关联 `product_category`；包含 `name`、`description`、`cover_url`、`price_cent`、`original_price_cent`、`sales_count`、`stock_quantity`、`status`（`ON_SALE` / `OFF_SALE`），金额、销量与库存均受非负约束。 |
+| `product_image` | 外键关联 `product` 并启用级联删除，记录图片 `url` 与展示顺序 `sort`。 |
+| `cart_item` | 外键关联用户与商品，`(user_id,product_id)` 联合唯一，`quantity > 0`；仅存储加购数量，不存储前端勾选状态。 |
+| `orders` | `order_no` 唯一，外键关联下单用户；记录五种订单状态、`total_amount_cent`、收货快照（`recipient_name`、`recipient_phone`、`address_line`）、物流信息（`carrier_name`、`tracking_no`）及下单、支付、发货、收货时间。 |
+| `sales_order_item` | 外键关联 `orders` 与 `product`；保存下单时 `product_name`、`product_cover_url`（可空）、`unit_price_cent` 与 `quantity > 0` 快照，预留可空 `sku_id`。 |
+| `after_sale_request` | 外键关联 `orders`；记录申请理由 `reason`、处理状态 `status`、`refunded_amount_cent`（可空或非负）及创建与完结时间。 |
+| `product_review` | `order_item_id` 外键关联 `sales_order_item` 且唯一；`rating` 限定 `1`–`5`，`content` 最长 500 字符，作者与商品通过订单明细关联。 |
+| `user_message` | `recipient_user_id` 外键关联接收用户，`order_id` 可空外键关联 `orders`；记录 `title`、`content`、`created_at` 与可空 `read_at`（空值表示未读）。 |
+| `stock_log` | 记录商品库存与销量变更流水，`(order_no,product_id,type)` 联合唯一。 |
+| `sys_config` | `config_key` 唯一，存储 `config_value`、`remark` 及审计时间。 |
 
-业务状态及库存扣减规则见 [订单与售后](../api/user-web-order.md) 和 [交易后端约定](../backend/trade-conventions.md)。
+订单流转、售后状态与库存扣减规则见 [订单与售后](../api/user-web-order.md) 及 [交易后端内部约定](../backend/trade-conventions.md)。
 
-## 空库初始化和本地重置
+## 空库初始化与本地重置
 
-使用 [根 README 的建库命令](../../README.md#1-准备本地开发库)。`schema.sql` 会删除并重建项目的 13 张表。`seed.sql` 向空表插入固定 ID，保留数据时按下方迁移流程操作。
+按 [初始化本地开发库](../../README.md#1-初始化本地开发库) 执行。`schema.sql` 会删除并重建全部 13 张表，`seed.sql` 按固定主键写入测试夹具；需要保留已有数据的环境严禁执行 `schema.sql`，须按下方步骤升级。
 
 ## 已有库升级
 
-1. 备份并暂停写入。先查实际表结构，确认当前版本。空库初始化得到的最新结构已经包含两次迁移的结果。
-2. 仍使用 `sales_order`，且明细还没有 `sku_id`、`product_cover_url` 时，执行 [001 订单迁移](sql/migrations/001_align_order_schema.sql)。两条 DDL 分别生效。如果加列成功、改名失败，核实列定义与新表名冲突后补执行改名。
-3. 订单表已是 `orders`，且基础平台字段与三张新增表仍缺失时，执行 [002 基础平台迁移](sql/migrations/002_integrate_platform.sql)。遇到部分已执行的库，先对照各条 DDL 核对实际结构，再处理缺失部分。
-4. 核对订单、明细、售后和消息的记录数、主键及订单外键。002 保留旧账号并允许学号、手机号为空。旧用户需要用当前接口登录时，先确认账号映射并补齐有效的学号或手机号。
-5. 已在共享环境执行的迁移通过新增脚本修订。
+1. **备份与前置核查**：升级前备份数据库并暂停应用写入，核对现有表结构与已执行的迁移记录。空库直接执行当前 `schema.sql` 后已包含全部迁移结果，无需再运行增量脚本。[001](sql/migrations/001_align_order_schema.sql) 与 [002](sql/migrations/002_integrate_platform.sql) 均以初版 10 表结构（提交 `769356f`，已含 `cart_item`、`after_sale_request`、`product_review`、`user_message`）为前提，不会新建 `cart_item` 或 `user_message`；若历史独立库缺少上述基础表，由数据库负责人核对实际表结构后补充增量迁移脚本。
+2. **执行 001 订单迁移**：若订单主表仍为 `sales_order` 且 `sales_order_item` 尚未包含 `sku_id`、`product_cover_url`，执行 [001_align_order_schema.sql](sql/migrations/001_align_order_schema.sql)。MySQL 中两条 DDL 独立提交；若新增列已生效而表重命名失败，排查表名冲突后仅补执行 `RENAME TABLE` 语句。
+3. **执行 002 基础平台迁移**：若订单表已为 `orders`，但用户、地址、分类、商品扩展列及 `product_image`、`stock_log`、`sys_config` 三张表尚未建立，执行 [002_integrate_platform.sql](sql/migrations/002_integrate_platform.sql)。对部分执行过的环境，先逐条比对 DDL 与实际表结构，再补齐缺失项。
+4. **迁移后校验**：核对订单、明细、售后与消息表的记录数、主键及指向 `orders.id` 的外键约束。`002` 允许历史账号的 `student_no`、`phone` 为空；若历史账号需通过现行认证接口登录，须先补齐唯一且合法的学号或手机号。
+5. **后续变更原则**：已在共享环境执行过的迁移脚本保持只读，后续表结构变更统一通过新增编号脚本交付。

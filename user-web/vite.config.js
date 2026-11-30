@@ -12,7 +12,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      // 朱口径：/api → http://localhost:8080，不做 rewrite
+      // 将 /api 请求原样转发至本地后端服务
       '/api': {
         target: 'http://localhost:8080',
         changeOrigin: true

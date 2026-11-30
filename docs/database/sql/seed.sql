@@ -6,7 +6,7 @@
 --
 -- 夹具场景:
 --   用户 1 小明(学号 2023001 / 手机 13800000001)、用户 2 小红(2023002 / 13800000002),
---   登录接口按学号或手机号(A3 account)匹配,密码统一为 123456(BCrypt 哈希)。
+--   登录接口按学号或手机号匹配,密码统一为 123456(BCrypt 哈希)。
 --   管理员由后端 DataInitializer 按 EMALL_ADMIN_USERNAME / EMALL_ADMIN_PASSWORD 创建,不在夹具内。
 --   订单 1:小明的待支付订单，两行明细，可验证未收货不可评价。
 --   订单 2:小红的已完成订单(已支付/发货/收货),明细 3 已有评价,可验证重复评价、售后和消息。
@@ -84,7 +84,7 @@ INSERT INTO sales_order_item (id, order_id, product_id, sku_id, product_name, pr
     (4, 3, 1, NULL, '中性笔 12 支装', NULL, 1299, 1),
     (5, 3, 2, NULL, 'B5 笔记本 3 本装', NULL, 899, 1);
 
--- 售后申请(挂在已完成的订单 2 上;status 枚举待谢确认,PENDING 为草案占位)
+-- 售后申请(挂在已完成的订单 2 上;PENDING 为初始状态)
 INSERT INTO after_sale_request (id, order_id, reason, status, refunded_amount_cent, created_at, resolved_at) VALUES
     (1, 2, '笔记本有一本封面压痕,申请退款。', 'PENDING', NULL, '2026-11-25 10:00:00', NULL);
 
