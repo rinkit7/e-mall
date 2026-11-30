@@ -64,7 +64,7 @@
    - 下架 → `40003`，文案「「商品名」已下架」
    - 库存不足 → `40003`，文案「「商品名」库存不足」（与购物车接口保持同一句式）
 4. 金额 = Σ(`product.price_cent` × `quantity`)，**按下单时的价格做快照**，前端传的金额一概不信
-5. 生成 `order_no`：`EM` + 下单日期（`yyyyMMdd`）+ 22 位随机十六进制字符，由 `uk_order_no` 兜底。前端直接展示。
+5. 生成 `order_no`：`EM` + 下单日期（`yyyyMMdd`）+ 16 位随机十六进制字符（订单号总长 26 字符），由 `uk_order_no` 兜底。前端直接展示。
 6. 写 `orders`（收货人 / 电话 / `address_line` 从地址表**快照**过来，不存地址 id）与 `sales_order_item`（写 `sku_id`、`product_name`、`product_cover_url`、`unit_price_cent` 快照）
 7. **扣库存**（默认口径，见 §1.7）：原子扣减，影响行数为 0 即视为库存不足
    ```sql
@@ -124,7 +124,7 @@
 | `address_line` | string | 完整地址快照（服务端拼好） |
 | `carrier_name` | string \| null | 承运方，发货前为 null |
 | `tracking_no` | string \| null | 运单号，发货前为 null |
-| `created_at` | string | 下单时间 |
+| `created_at` | string | 下单时间，ISO 8601，带 `+08:00` 偏移 |
 | `paid_at` | string \| null | 支付时间 |
 | `shipped_at` | string \| null | 发货时间 |
 | `received_at` | string \| null | 收货时间 |
@@ -137,7 +137,7 @@
 | --- | --- |
 | `id` | **订单明细 id**（不是商品 id）。前端提交评价用的是这个 |
 | `product_id` | 商品 id |
-| `sku_id` | 可空 |
+| `sku_id` | 首版按商品维度下单，固定为 `null` |
 | `product_name` | 下单时名称快照 |
 | `product_cover_url` | 下单时封面快照，可空 |
 | `unit_price_cent` | 下单时单价（分） |
@@ -359,7 +359,7 @@ DROP TABLE IF EXISTS product_review, user_message, after_sale_request,
 | # | 事项 | 负责人 | 结论 | 日期 |
 | --- | --- | --- | --- | --- |
 | 1 | 库存扣减在下单还是支付 | 谢 | 下单时扣；未支付取消或超时时释放。释放由后续接口实现。 | 2026-11-30 |
-| 2 | 订单号生成规则 | 谢 | `EM` + `yyyyMMdd` + 22 位随机十六进制字符，数据库唯一约束兜底。 | 2026-11-30 |
+| 2 | 订单号生成规则 | 谢 | `EM` + `yyyyMMdd` + 16 位随机十六进制字符（订单号总长 26 字符），数据库唯一约束兜底。 | 2026-11-30 |
 | 3 | 售后是否整单 / 是否支持部分退款 | 谢 | 待填 | |
 | 4 | 售后状态枚举是否加 `APPROVED` | 谢 | 待填 | |
 | 5 | 订单可申请售后的状态范围 | 谢 | 待填 | |

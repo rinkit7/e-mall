@@ -20,8 +20,9 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
-import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 @RequiredArgsConstructor
@@ -53,6 +54,7 @@ public class OrderService {
         long total = 0;
         for (CartItem row : cart) {
             var product = products.getForOrder(row.getProductId());
+            // The snapshot is for an early hint. The atomic deduction is the final inventory check.
             if (product.getStockQuantity() < row.getQuantity()) {
                 throw new BizException(ErrorCode.BUSINESS_ERROR,
                         "库存不足：" + product.getName() + "（剩余 " + product.getStockQuantity() + "）");
@@ -120,9 +122,8 @@ public class OrderService {
 
     private static String newOrderNo(OffsetDateTime createdAt) {
         String date = createdAt.toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE);
-        String random = UUID.randomUUID().toString().replace("-", "");
-        // Skip the fixed UUID version and variant digits to retain 88 random bits.
-        return "EM" + date + random.substring(0, 12) + random.substring(13, 16) + random.substring(17, 24);
+        String random = HexFormat.of().toHexDigits(ThreadLocalRandom.current().nextLong());
+        return "EM" + date + random;
     }
 
     public record CreatedOrder(Long id, String orderNo, String status, int totalAmountCent,
