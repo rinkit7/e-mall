@@ -1,11 +1,15 @@
 <template>
   <div class="page">
+    <el-alert v-if="loadFailed" type="warning" :closable="false" show-icon style="margin-bottom: 16px"
+      title="统计接口暂不可用，以下数值显示为「—」。请稍后重试或联系后端确认 /admin/stats 服务状态。" />
+
+    <!-- 核心指标：字段来自后端 OverviewVO（/admin/stats/overview） -->
     <el-row :gutter="16">
       <el-col v-for="card in cards" :key="card.title" :span="6">
         <el-card shadow="never" class="stat-card">
           <div class="stat-label">{{ card.title }}</div>
           <div class="stat-value" :style="{ color: card.color }">{{ card.value }}</div>
-          <div class="stat-foot">较昨日 {{ card.delta }}</div>
+          <div class="stat-foot">{{ card.foot }}</div>
         </el-card>
       </el-col>
     </el-row>
@@ -13,96 +17,142 @@
     <el-row :gutter="16" class="chart-row">
       <el-col :span="16">
         <el-card shadow="never">
-          <template #header>订单趋势（近 7 日）</template>
-          <div ref="orderChartRef" class="chart"></div>
+          <template #header>各分类商品数</template>
+          <div v-if="categoryStats.length" ref="categoryChartRef" class="chart"></div>
+          <el-empty v-else description="暂无数据（分类接口未返回）" :image-size="80" />
         </el-card>
       </el-col>
       <el-col :span="8">
         <el-card shadow="never">
-          <template #header>订单状态分布</template>
-          <div ref="statusChartRef" class="chart"></div>
+          <template #header>商品上下架分布</template>
+          <div v-if="hasSaleStat" ref="statusChartRef" class="chart"></div>
+          <el-empty v-else description="暂无数据" :image-size="80" />
         </el-card>
       </el-col>
     </el-row>
 
+    <!-- 后端 OverviewVO 提供的其余运营概览 -->
     <el-card shadow="never" class="todo-card">
-      <template #header>待办事项</template>
+      <template #header>运营概览</template>
       <el-descriptions :column="2" border>
-        <el-descriptions-item label="待发货订单">{{ stats.pending_shipment ?? 0 }} 笔</el-descriptions-item>
-        <el-descriptions-item label="待处理售后">{{ stats.pending_after_sale ?? 0 }} 笔</el-descriptions-item>
-        <el-descriptions-item label="低库存商品">{{ stats.low_stock ?? 0 }} 个</el-descriptions-item>
-        <el-descriptions-item label="今日新增用户">{{ stats.today_users ?? 0 }} 人</el-descriptions-item>
+        <el-descriptions-item label="商品总数">{{ show(stats.product_count, '个') }}</el-descriptions-item>
+        <el-descriptions-item label="上架商品">{{ show(stats.on_sale_count, '个') }}</el-descriptions-item>
+        <el-descriptions-item label="下架商品">{{ show(stats.off_sale_count, '个') }}</el-descriptions-item>
+        <el-descriptions-item label="分类总数">{{ show(stats.category_count, '个') }}</el-descriptions-item>
+        <el-descriptions-item label="收货地址总数">{{ show(stats.address_count, '个') }}</el-descriptions-item>
+        <el-descriptions-item label="低库存商品">{{ show(stats.low_stock_count, '个') }}</el-descriptions-item>
       </el-descriptions>
       <div class="todo-actions">
-        <el-button type="primary" @click="$router.push('/order/list')">去处理订单</el-button>
-        <el-button @click="$router.push('/order/after-sale')">查看售后</el-button>
+        <el-button type="primary" @click="$router.push('/product/stock')">查看低库存</el-button>
+        <el-button @click="$router.push('/user/list')">查看用户</el-button>
       </div>
+    </el-card>
+
+    <!-- 交易类指标后端统计尚未提供，明确标注未接入，不用 0 冒充 -->
+    <el-card shadow="never" class="todo-card pending-card">
+      <template #header>交易指标（待后端接入）</template>
+      <el-descriptions :column="2" border>
+        <el-descriptions-item label="今日销售额">未接入</el-descriptions-item>
+        <el-descriptions-item label="今日订单数">未接入</el-descriptions-item>
+        <el-descriptions-item label="待发货订单">未接入</el-descriptions-item>
+        <el-descriptions-item label="待处理售后">未接入</el-descriptions-item>
+      </el-descriptions>
     </el-card>
   </div>
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref, reactive } from 'vue'
+import { onMounted, onUnmounted, ref, reactive, computed } from 'vue'
 import * as echarts from 'echarts'
-import { getDashboard } from '@/api'
-import { formatPrice } from '@/utils/format'
+import { getDashboard, getCategoryStats } from '@/api'
 
 const stats = reactive({})
+const categoryStats = ref([])
+const loadFailed = ref(false)
+
+// value 为 null 表示未取到，展示「—」而不是 0
 const cards = reactive([
-  { title: '今日销售额', value: '¥0.00', delta: '+0%', color: '#f56c6c' },
-  { title: '今日订单数', value: 0, delta: '+0%', color: '#409eff' },
-  { title: '待发货', value: 0, delta: '-', color: '#e6a23c' },
-  { title: '用户总数', value: 0, delta: '+0%', color: '#67c23a' },
+  { title: '用户总数', value: null, foot: '累计注册用户', color: '#67c23a' },
+  { title: '今日新增用户', value: null, foot: '今日新注册', color: '#409eff' },
+  { title: '商品总数', value: null, foot: '全部商品', color: '#909399' },
+  { title: '低库存商品', value: null, foot: '需要及时补货', color: '#f56c6c' },
 ])
 
-const orderChartRef = ref()
+const categoryChartRef = ref()
 const statusChartRef = ref()
-let orderChart, statusChart
+let categoryChart, statusChart
+
+const hasSaleStat = computed(() =>
+  stats.on_sale_count != null || stats.off_sale_count != null
+)
+
+function show(v, unit = '') {
+  return v == null ? '—' : `${v}${unit}`
+}
 
 async function load() {
-  let data
-  try {
-    data = await getDashboard()
-  } catch (e) {
-    data = {} // 接口未就绪时保持占位，不影响页面渲染
-  }
-  Object.assign(stats, data)
-  cards[0].value = formatPrice(data.today_sales_cent || 0)
-  cards[1].value = data.today_orders ?? 0
-  cards[2].value = data.pending_shipment ?? 0
-  cards[3].value = data.total_users ?? 0
+  loadFailed.value = false
+  const [overviewRes, categoryRes] = await Promise.allSettled([
+    getDashboard(),
+    getCategoryStats(),
+  ])
 
-  orderChart?.setOption({
-    tooltip: { trigger: 'axis' },
-    xAxis: { type: 'category', data: (data.order_trend || []).map((i) => i.date) },
-    yAxis: { type: 'value' },
-    series: [{ type: 'line', smooth: true, data: (data.order_trend || []).map((i) => i.count) }],
-  })
-  statusChart?.setOption({
-    tooltip: { trigger: 'item' },
-    series: [
-      {
+  if (overviewRes.status === 'fulfilled') {
+    const data = overviewRes.value || {}
+    Object.assign(stats, data)
+    cards[0].value = data.user_count ?? null
+    cards[1].value = data.today_new_user_count ?? null
+    cards[2].value = data.product_count ?? null
+    cards[3].value = data.low_stock_count ?? null
+  } else {
+    loadFailed.value = true
+  }
+
+  if (categoryRes.status === 'fulfilled') {
+    categoryStats.value = categoryRes.value || []
+  }
+
+  renderCharts()
+}
+
+function renderCharts() {
+  if (categoryStats.value.length && categoryChart) {
+    categoryChart.setOption({
+      tooltip: { trigger: 'axis' },
+      xAxis: { type: 'category', data: categoryStats.value.map((i) => i.category_name) },
+      yAxis: { type: 'value', minInterval: 1 },
+      series: [{ type: 'bar', data: categoryStats.value.map((i) => i.product_count) }],
+    })
+  }
+  if (hasSaleStat.value && statusChart) {
+    statusChart.setOption({
+      tooltip: { trigger: 'item' },
+      series: [{
         type: 'pie',
         radius: '65%',
-        data: (data.order_status || []).map((i) => ({ name: i.name, value: i.value })),
-      },
-    ],
-  })
+        data: [
+          { name: '上架', value: stats.on_sale_count || 0 },
+          { name: '下架', value: stats.off_sale_count || 0 },
+        ],
+      }],
+    })
+  }
+}
+
+function resize() {
+  categoryChart?.resize()
+  statusChart?.resize()
 }
 
 onMounted(() => {
-  orderChart = echarts.init(orderChartRef.value)
-  statusChart = echarts.init(statusChartRef.value)
+  if (categoryChartRef.value) categoryChart = echarts.init(categoryChartRef.value)
+  if (statusChartRef.value) statusChart = echarts.init(statusChartRef.value)
   load()
   window.addEventListener('resize', resize)
 })
-function resize() {
-  orderChart?.resize()
-  statusChart?.resize()
-}
 onUnmounted(() => {
   window.removeEventListener('resize', resize)
-  orderChart?.dispose()
+  categoryChart?.dispose()
   statusChart?.dispose()
 })
 </script>
@@ -116,4 +166,5 @@ onUnmounted(() => {
 .chart { height: 280px; }
 .todo-card { margin-top: 16px; }
 .todo-actions { margin-top: 16px; }
+.pending-card { opacity: 0.85; }
 </style>

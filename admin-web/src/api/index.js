@@ -1,8 +1,11 @@
 import request from './request'
 
-// 看板统计
+// 看板统计（对应后端 /admin/stats/overview、/admin/stats/categories）
 export function getDashboard() {
-  return request.get('/admin/dashboard')
+  return request.get('/admin/stats/overview')
+}
+export function getCategoryStats() {
+  return request.get('/admin/stats/categories')
 }
 
 // 用户与权限
@@ -33,6 +36,10 @@ export function deleteCategory(id) {
 export function listProducts(params) {
   return request.get('/admin/products', { params })
 }
+// 商品详情：编辑时拉取完整字段（description / original_price_cent 等列表不返回）
+export function getProduct(id) {
+  return request.get(`/admin/products/${id}`)
+}
 export function saveProduct(data) {
   return data.id
     ? request.put(`/admin/products/${data.id}`, data)
@@ -44,11 +51,17 @@ export function updateProductStatus(id, status) {
 export function deleteProduct(id) {
   return request.delete(`/admin/products/${id}`)
 }
+// 库存列表复用商品分页接口；后端无独立 /admin/products/stock
 export function listStock(params) {
-  return request.get('/admin/products/stock', { params })
+  return request.get('/admin/products', { params })
 }
-export function updateStock(id, quantity) {
-  return request.put(`/admin/products/${id}/stock`, { quantity })
+// 低库存商品：后端 GET /admin/products/low-stock?threshold=
+export function listLowStock(threshold = 10) {
+  return request.get('/admin/products/low-stock', { params: { threshold } })
+}
+// 调整库存：后端 StockAdjustRequest 要求字段 stock_quantity
+export function updateStock(id, stock_quantity) {
+  return request.put(`/admin/products/${id}/stock`, { stock_quantity })
 }
 export function listStockLogs(params) {
   return request.get('/admin/stock-logs', { params })
@@ -95,15 +108,11 @@ export function sendMessage(data) {
   return request.post('/admin/messages', data)
 }
 
-// 系统配置
-export function listConfigs(params) {
-  return request.get('/admin/configs', { params })
+// 系统配置：后端仅支持列表 + 按 config_key 更新 value，无新增/删除
+export function listConfigs() {
+  return request.get('/admin/configs')
 }
-export function saveConfig(data) {
-  return data.id
-    ? request.put(`/admin/configs/${data.id}`, data)
-    : request.post('/admin/configs', data)
-}
-export function deleteConfig(id) {
-  return request.delete(`/admin/configs/${id}`)
+// key 为 config_key，请求体只传 { value }
+export function saveConfig(key, value) {
+  return request.put(`/admin/configs/${key}`, { value })
 }

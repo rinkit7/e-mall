@@ -3,16 +3,16 @@
     <el-card shadow="never">
       <div class="page-toolbar">
         <el-input v-model="query.keyword" placeholder="搜索商品名称" clearable style="width: 240px" @keyup.enter="load" />
-        <el-checkbox v-model="onlyLow">仅看低库存</el-checkbox>
+        <el-checkbox v-model="onlyLow" @change="load">仅看低库存（≤ {{ LOW_STOCK_THRESHOLD }}）</el-checkbox>
         <el-button type="primary" @click="load">查询</el-button>
       </div>
 
-      <el-table :data="filtered" v-loading="loading" border stripe>
+      <el-table :data="list" v-loading="loading" border stripe>
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="name" label="商品名称" min-width="180" />
         <el-table-column prop="stock_quantity" label="当前库存" width="120">
           <template #default="{ row }">
-            <span :style="{ color: row.stock_quantity <= 5 ? '#f56c6c' : '#303133', fontWeight: row.stock_quantity <= 5 ? 600 : 400 }">
+            <span :style="{ color: row.stock_quantity <= LOW_STOCK_THRESHOLD ? '#f56c6c' : '#303133', fontWeight: row.stock_quantity <= LOW_STOCK_THRESHOLD ? 600 : 400 }">
               {{ row.stock_quantity }}
             </span>
           </template>
@@ -61,18 +61,17 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { listStock, updateStock, listStockLogs } from '@/api'
+import { listStock, listLowStock, updateStock, listStockLogs } from '@/api'
 import { formatTime, PRODUCT_STATUS } from '@/utils/format'
+
+const LOW_STOCK_THRESHOLD = 10
 
 const loading = ref(false)
 const list = ref([])
 const onlyLow = ref(false)
 const query = reactive({ keyword: '' })
-const filtered = computed(() =>
-  onlyLow.value ? list.value.filter((i) => i.stock_quantity <= 5) : list.value
-)
 
 const dialogVisible = ref(false)
 const current = ref(null)
@@ -83,7 +82,16 @@ const logs = ref([])
 async function load() {
   loading.value = true
   try {
-    list.value = (await listStock(query)) || []
+    if (onlyLow.value) {
+      // 后端低库存接口：GET /admin/products/low-stock?threshold=
+      const low = await listLowStock(LOW_STOCK_THRESHOLD)
+      list.value = (low || []).filter((i) =>
+        !query.keyword || (i.name || '').includes(query.keyword)
+      )
+    } else {
+      const res = await listStock({ page: 1, page_size: 100, keyword: query.keyword })
+      list.value = res.list || []
+    }
   } finally {
     loading.value = false
   }

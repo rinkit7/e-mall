@@ -67,6 +67,9 @@
         <el-form-item label="售价（元）" prop="priceYuan">
           <el-input-number v-model="form.priceYuan" :min="0" :precision="2" :step="1" style="width: 100%" />
         </el-form-item>
+        <el-form-item label="划线价（元）">
+          <el-input-number v-model="form.originalPriceYuan" :min="0" :precision="2" :step="1" style="width: 100%" />
+        </el-form-item>
         <el-form-item label="库存" prop="stock_quantity">
           <el-input-number v-model="form.stock_quantity" :min="0" style="width: 100%" />
         </el-form-item>
@@ -88,7 +91,7 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listProducts, listCategories, saveProduct, updateProductStatus, deleteProduct } from '@/api'
+import { listProducts, listCategories, getProduct, saveProduct, updateProductStatus, deleteProduct } from '@/api'
 import { formatPrice, formatTime, PRODUCT_STATUS } from '@/utils/format'
 
 const loading = ref(false)
@@ -99,7 +102,12 @@ const query = reactive({ page: 1, page_size: 10, keyword: '', category_id: '', s
 
 const dialogVisible = ref(false)
 const formRef = ref()
-const emptyForm = () => ({ id: null, name: '', category_id: null, priceYuan: 0, stock_quantity: 0, cover_url: '', description: '' })
+// 保存详情接口的完整字段（status/images/skus 等列表不返回），提交时原样带回避免丢字段
+const detail = ref(null)
+const emptyForm = () => ({
+  id: null, name: '', category_id: null, priceYuan: 0, originalPriceYuan: 0,
+  stock_quantity: 0, cover_url: '', description: '',
+})
 const form = reactive(emptyForm())
 const rules = {
   name: [{ required: true, message: '请输入商品名称', trigger: 'blur' }],
@@ -117,25 +125,50 @@ async function load() {
     loading.value = false
   }
 }
-function openDialog(row) {
+async function openDialog(row) {
   Object.assign(form, emptyForm())
+  detail.value = null
   if (row) {
+    // 列表 VO 不含 description/original_price_cent/status/images/skus，
+    // 必须拉详情接口再用它初始化表单，否则保存会清空这些字段
+    const d = await getProduct(row.id)
+    detail.value = d
     Object.assign(form, {
-      id: row.id,
-      name: row.name,
-      category_id: row.category_id,
-      priceYuan: (row.price_cent || 0) / 100,
-      stock_quantity: row.stock_quantity || 0,
-      cover_url: row.cover_url || '',
-      description: row.description || '',
+      id: d.id,
+      name: d.name,
+      category_id: d.category_id,
+      priceYuan: (d.price_cent || 0) / 100,
+      originalPriceYuan: (d.original_price_cent || 0) / 100,
+      stock_quantity: d.stock_quantity || 0,
+      cover_url: d.cover_url || '',
+      description: d.description || '',
     })
   }
   dialogVisible.value = true
 }
 async function submit() {
   await formRef.value.validate()
-  // 前端元转分，后端只认整数分
-  await saveProduct({ ...form, price_cent: Math.round(form.priceYuan * 100) })
+  // 前端元转分，后端只认整数分；展开详情保留 status/images/skus 等未展示字段
+  const payload = {
+    ...(detail.value || {}),
+    name: form.name,
+    category_id: form.category_id,
+    price_cent: Math.round(form.priceYuan * 100),
+    original_price_cent: form.originalPriceYuan ? Math.round(form.originalPriceYuan * 100) : null,
+    stock_quantity: form.stock_quantity,
+    cover_url: form.cover_url,
+    description: form.description,
+  }
+  // 只保留后端 ProductSaveRequest 接受的字段，避免把 VO 只读字段回传；
+  // id 仅用于 saveProduct 判断走 PUT（编辑）还是 POST（新增），不参与业务字段
+  const {
+    id, name, category_id, cover_url, price_cent, original_price_cent,
+    stock_quantity, status, description, images,
+  } = payload
+  await saveProduct({
+    id, name, category_id, cover_url, price_cent, original_price_cent,
+    stock_quantity, status, description, images,
+  })
   ElMessage.success('保存成功')
   dialogVisible.value = false
   load()
