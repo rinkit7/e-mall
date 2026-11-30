@@ -96,6 +96,7 @@ mvn spring-boot:run
 - [接口总约定](docs/api/README.md)汇总公共格式并链接各模块契约。
 - [数据库设计](docs/database/design.md)说明表结构、初始化与迁移。
 - [团队技术对齐](docs/team/alignment.md)记录当前进展和待确认事项。
+- **[待交付后端任务（谢 / 饶）](docs/team/pending-backend-tasks.md)**：订单、售后、消息接口与种子数据的逐字段交付依据，以及验收清单。
 - [用户端说明](user-web/README.md)记录运行、数据来源与测试入口。
 - [集成测试用例](docs/testing/integration-test-cases.md)和[用户端已知问题](docs/testing/user-web-mvp-known-issues.md)记录测试与联调事项。
 
