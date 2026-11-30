@@ -206,6 +206,7 @@ router.beforeEach((to) => {
 
 - [A 组：认证与用户](./user-web-auth-user.md)
 - [B 组：商品](./user-web-product.md)
+- [交易：用户端购物车](./user-web-cart.md)
 
 ## 8. 变更记录与未纳入
 
