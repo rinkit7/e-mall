@@ -1,0 +1,627 @@
+/**
+ * Mock 服务层 —— 按真实接口的入参/出参与错误码实现，供后端未就绪时降级使用。
+ *
+ * 原则：
+ * 1. 函数签名与 src/api/*.js 完全一致，页面只需调用 src/api/adapter.js 的 withFallback；
+ * 2. 业务错误抛 ApiError，错误码与契约一致（40001/40003/40401/40101…），
+ *    这样页面里的错误处理逻辑与接真接口时完全一样；
+ * 3. 数据可变（内存），演示时改数量、下单、评价、已读都会真实生效，刷新页面复原。
+ *
+ * 依据：docs/database/sql/seed.sql、docs/api/review-message-api.md v0.3、
+ *       docs/api/user-web-assumptions.md
+ */
+import { ApiError } from '@/api/http'
+import { CODE, ORDER_STATUS, PAGE_SIZE_MAX } from '@/config/api'
+import { MOCK_USER_KEY } from '@/config/app'
+import {
+  addresses,
+  afterSales,
+  cartItems,
+  categories,
+  messages,
+  orderItems,
+  orders,
+  paginate,
+  products,
+  reviews,
+  users
+} from './index'
+
+/* ---------------- 内存状态（可写） ---------------- */
+
+const db = {
+  users: users.map((u) => ({ ...u })),
+  addresses: addresses.map((a) => ({ ...a })),
+  cartItems: cartItems.map((c) => ({ ...c })),
+  orders: orders.map((o) => ({ ...o })),
+  orderItems: orderItems.map((i) => ({ ...i })),
+  afterSales: afterSales.map((a) => ({ ...a })),
+  reviews: reviews.map((r) => ({ ...r })),
+  messages: messages.map((m) => ({ ...m })),
+  seq: { address: 100, cart: 100, order: 100, orderItem: 1000, review: 90000, afterSale: 100 }
+}
+
+/** 网络延迟，避免页面一闪而过看不出 loading */
+const wait = (ms = 180) => new Promise((resolve) => setTimeout(resolve, ms))
+
+function currentUserId() {
+  const raw = localStorage.getItem(MOCK_USER_KEY)
+  const id = Number(raw)
+  return Number.isFinite(id) && id > 0 ? id : 1
+}
+
+function currentUser() {
+  return db.users.find((u) => u.id === currentUserId()) || db.users[0]
+}
+
+function nowIso() {
+  // 与契约一致：ISO 8601 带 +08:00
+  const d = new Date(Date.now() + 8 * 3600 * 1000)
+  return d.toISOString().replace('Z', '+08:00')
+}
+
+function findOrder(orderId) {
+  const order = db.orders.find((o) => o.id === Number(orderId))
+  if (!order) throw new ApiError(CODE.NOT_FOUND, '订单不存在', 404)
+  if (order.user_id !== currentUserId()) throw new ApiError(CODE.NOT_FOUND, '订单不存在', 404)
+  return order
+}
+
+function pageParams(params = {}) {
+  const page = Math.max(1, Number(params.page) || 1)
+  const pageSize = Math.min(Number(params.page_size) || 10, PAGE_SIZE_MAX)
+  return { page, pageSize }
+}
+
+/* ---------------- 认证与用户 ---------------- */
+
+export async function login(payload = {}) {
+  await wait()
+  const user = db.users.find((u) => u.login_name === payload.login_name)
+  if (!user) {
+    // 朱强调：登录失败用 40002，不用 40101
+    throw new ApiError(CODE.BAD_CREDENTIALS, '账号或密码错误', 400)
+  }
+  localStorage.setItem(MOCK_USER_KEY, String(user.id))
+  return { token: `mock-token-${user.id}`, expires_in: 604800, user: { ...user } }
+}
+
+export async function register(payload = {}) {
+  await wait()
+  if (db.users.some((u) => u.student_no === payload.student_no)) {
+    throw new ApiError(CODE.ALREADY_REGISTERED, '学号或手机号已注册', 409)
+  }
+  if (payload.sms_code && payload.sms_code !== '123456') {
+    throw new ApiError(CODE.RULE_REJECTED, '验证码错误', 400)
+  }
+  const user = {
+    id: db.users.length + 1,
+    student_no: payload.student_no,
+    login_name: payload.login_name,
+    display_name: payload.display_name || payload.login_name,
+    role: 'USER',
+    created_at: nowIso()
+  }
+  db.users.push(user)
+  localStorage.setItem(MOCK_USER_KEY, String(user.id))
+  return { token: `mock-token-${user.id}`, expires_in: 604800, user: { ...user } }
+}
+
+export async function getProfile() {
+  await wait()
+  return { ...currentUser() }
+}
+
+/* ---------------- 收货地址 ---------------- */
+
+export async function listAddresses() {
+  await wait()
+  return db.addresses.filter((a) => a.user_id === currentUserId()).map((a) => ({ ...a }))
+}
+
+export async function createAddress(payload = {}) {
+  await wait()
+  const mine = db.addresses.filter((a) => a.user_id === currentUserId())
+  if (mine.length >= 20) {
+    throw new ApiError(CODE.RULE_REJECTED, '收货地址不能超过 20 条', 400)
+  }
+  const address = {
+    id: ++db.seq.address,
+    user_id: currentUserId(),
+    recipient_name: payload.recipient_name,
+    recipient_phone: payload.recipient_phone,
+    address_line: payload.address_line,
+    is_default: Boolean(payload.is_default) || mine.length === 0
+  }
+  if (address.is_default) mine.forEach((a) => (a.is_default = false))
+  db.addresses.push(address)
+  return { ...address }
+}
+
+export async function updateAddress(id, payload = {}) {
+  await wait()
+  const address = db.addresses.find((a) => a.id === Number(id) && a.user_id === currentUserId())
+  if (!address) throw new ApiError(CODE.NOT_FOUND, '地址不存在', 404)
+  Object.assign(address, {
+    recipient_name: payload.recipient_name ?? address.recipient_name,
+    recipient_phone: payload.recipient_phone ?? address.recipient_phone,
+    address_line: payload.address_line ?? address.address_line
+  })
+  return { ...address }
+}
+
+export async function removeAddress(id) {
+  await wait()
+  const index = db.addresses.findIndex((a) => a.id === Number(id) && a.user_id === currentUserId())
+  if (index < 0) throw new ApiError(CODE.NOT_FOUND, '地址不存在', 404)
+  db.addresses.splice(index, 1)
+  return null
+}
+
+export async function setDefaultAddress(id) {
+  await wait()
+  const mine = db.addresses.filter((a) => a.user_id === currentUserId())
+  const target = mine.find((a) => a.id === Number(id))
+  if (!target) throw new ApiError(CODE.NOT_FOUND, '地址不存在', 404)
+  mine.forEach((a) => (a.is_default = a.id === target.id))
+  return { ...target }
+}
+
+/* ---------------- 商品 ---------------- */
+
+export async function listCategories() {
+  await wait()
+  return categories.map((c) => ({ ...c }))
+}
+
+function productWithCategory(product) {
+  return {
+    ...product,
+    category_name: categories.find((c) => c.id === product.category_id)?.name || ''
+  }
+}
+
+export async function listProducts(params = {}) {
+  await wait()
+  const keyword = (params.keyword || '').trim()
+  const rows = products
+    .filter((p) => (params.category_id ? p.category_id === Number(params.category_id) : true))
+    .filter((p) => (params.status ? p.status === params.status : true))
+    .filter((p) => (keyword ? p.name.includes(keyword) : true))
+    .map(productWithCategory)
+  const { page, pageSize } = pageParams(params)
+  return paginate(rows, page, pageSize)
+}
+
+export async function getProduct(id) {
+  await wait()
+  const product = products.find((p) => p.id === Number(id))
+  if (!product) throw new ApiError(CODE.NOT_FOUND, '商品不存在', 404)
+  return productWithCategory(product)
+}
+
+/* ---------------- 购物车 ---------------- */
+
+function cartRows() {
+  return db.cartItems
+    .filter((c) => c.user_id === currentUserId())
+    .map((c) => {
+      const product = products.find((p) => p.id === c.product_id)
+      return {
+        id: c.id,
+        product_id: c.product_id,
+        quantity: c.quantity,
+        updated_at: c.updated_at,
+        product_name: product?.name || '',
+        cover_url: product?.cover_url || null,
+        price_cent: product?.price_cent || 0,
+        stock_quantity: product?.stock_quantity || 0,
+        status: product?.status || 'OFF_SALE'
+      }
+    })
+}
+
+export async function getCart() {
+  await wait()
+  return { list: cartRows(), total: cartRows().length }
+}
+
+export async function addToCart(payload = {}) {
+  await wait()
+  const product = products.find((p) => p.id === Number(payload.product_id))
+  if (!product) throw new ApiError(CODE.NOT_FOUND, '商品不存在', 404)
+  const quantity = Number(payload.quantity) || 1
+  if (product.status !== 'ON_SALE') {
+    throw new ApiError(CODE.RULE_REJECTED, '商品已下架', 400)
+  }
+  const exist = db.cartItems.find(
+    (c) => c.user_id === currentUserId() && c.product_id === product.id
+  )
+  const nextQuantity = (exist?.quantity || 0) + quantity
+  if (nextQuantity > product.stock_quantity) {
+    // 谢的草案：库存不足 409 + 40911
+    throw new ApiError(CODE.STOCK_INSUFFICIENT, '库存不足', 409)
+  }
+  if (exist) {
+    exist.quantity = nextQuantity
+    exist.updated_at = nowIso()
+  } else {
+    db.cartItems.push({
+      id: ++db.seq.cart,
+      user_id: currentUserId(),
+      product_id: product.id,
+      quantity,
+      updated_at: nowIso()
+    })
+  }
+  return { list: cartRows() }
+}
+
+export async function updateCartItem(id, payload = {}) {
+  await wait()
+  const item = db.cartItems.find((c) => c.id === Number(id) && c.user_id === currentUserId())
+  if (!item) throw new ApiError(CODE.NOT_FOUND, '购物车条目不存在', 404)
+  const product = products.find((p) => p.id === item.product_id)
+  const quantity = Math.max(1, Number(payload.quantity) || 1)
+  if (quantity > (product?.stock_quantity ?? 0)) {
+    throw new ApiError(CODE.STOCK_INSUFFICIENT, '库存不足', 409)
+  }
+  item.quantity = quantity
+  item.updated_at = nowIso()
+  return { list: cartRows() }
+}
+
+export async function removeCartItem(id) {
+  await wait()
+  const index = db.cartItems.findIndex(
+    (c) => c.id === Number(id) && c.user_id === currentUserId()
+  )
+  if (index < 0) throw new ApiError(CODE.NOT_FOUND, '购物车条目不存在', 404)
+  db.cartItems.splice(index, 1)
+  return { list: cartRows() }
+}
+
+/* ---------------- 订单 ---------------- */
+
+function orderView(order) {
+  const items = db.orderItems.filter((i) => i.order_id === order.id)
+  const reviewedIds = new Set(db.reviews.map((r) => r.order_item_id))
+  return {
+    ...order,
+    items: items.map((i) => ({
+      ...i,
+      reviewed: reviewedIds.has(i.id)
+    })),
+    after_sale: db.afterSales.find((a) => a.order_id === order.id) || null
+  }
+}
+
+export async function listOrders(params = {}) {
+  await wait()
+  const rows = db.orders
+    .filter((o) => o.user_id === currentUserId())
+    .filter((o) => (params.status ? o.status === params.status : true))
+    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+    .map(orderView)
+  const { page, pageSize } = pageParams(params)
+  return paginate(rows, page, pageSize)
+}
+
+export async function getOrder(id) {
+  await wait()
+  return orderView(findOrder(id))
+}
+
+/**
+ * 下单：入参只有选中的购物车条目 id 与收货地址 id（谢的口径）。
+ * 金额由后端按快照单价 × 数量计算，前端不传金额。
+ */
+export async function createOrder(payload = {}) {
+  await wait()
+  const itemIds = (payload.cart_item_ids || []).map(Number)
+  if (!itemIds.length) throw new ApiError(CODE.PARAM_INVALID, '请先选择要结算的商品', 400)
+
+  const picked = db.cartItems.filter(
+    (c) => itemIds.includes(c.id) && c.user_id === currentUserId()
+  )
+  if (!picked.length) throw new ApiError(CODE.NOT_FOUND, '购物车条目不存在', 404)
+
+  const address = db.addresses.find(
+    (a) => a.id === Number(payload.address_id) && a.user_id === currentUserId()
+  )
+  if (!address) throw new ApiError(CODE.PARAM_INVALID, '请选择收货地址', 400)
+
+  // 库存校验：契约要求提交订单时必须再校验一次
+  const rows = picked.map((c) => {
+    const product = products.find((p) => p.id === c.product_id)
+    if (!product) throw new ApiError(CODE.NOT_FOUND, '商品不存在', 404)
+    if (product.status !== 'ON_SALE') {
+      throw new ApiError(CODE.RULE_REJECTED, `「${product.name}」已下架`, 400)
+    }
+    if (c.quantity > product.stock_quantity) {
+      throw new ApiError(CODE.STOCK_INSUFFICIENT, `「${product.name}」库存不足`, 409)
+    }
+    return { cart: c, product }
+  })
+
+  const totalCent = rows.reduce((sum, r) => sum + r.product.price_cent * r.cart.quantity, 0)
+  const orderId = ++db.seq.order
+  const order = {
+    id: orderId,
+    order_no: `EM${new Date().toISOString().slice(0, 10).replace(/-/g, '')}${String(orderId).padStart(4, '0')}`,
+    user_id: currentUserId(),
+    status: ORDER_STATUS.PENDING_PAYMENT,
+    total_amount_cent: totalCent,
+    recipient_name: address.recipient_name,
+    recipient_phone: address.recipient_phone,
+    address_line: address.address_line,
+    carrier_name: null,
+    tracking_no: null,
+    created_at: nowIso(),
+    paid_at: null,
+    shipped_at: null,
+    received_at: null
+  }
+  db.orders.push(order)
+
+  rows.forEach(({ cart, product }) => {
+    db.orderItems.push({
+      id: ++db.seq.orderItem,
+      order_id: orderId,
+      product_id: product.id,
+      sku_id: null,
+      product_name: product.name,
+      // 下单时保存封面快照，之后商品换图不影响历史订单
+      product_cover_url: product.cover_url,
+      unit_price_cent: product.price_cent,
+      quantity: cart.quantity
+    })
+  })
+
+  // 下单成功后移出购物车（与 design.md「已下单条目离开购物车」一致）
+  db.cartItems = db.cartItems.filter((c) => !itemIds.includes(c.id))
+
+  return orderView(order)
+}
+
+export async function cancelOrder(id) {
+  await wait()
+  const order = findOrder(id)
+  if (order.status !== ORDER_STATUS.PENDING_PAYMENT) {
+    throw new ApiError(CODE.RULE_REJECTED, '只有待支付订单可以取消', 400)
+  }
+  order.status = ORDER_STATUS.CANCELLED
+  return orderView(order)
+}
+
+export async function payOrder(id) {
+  await wait()
+  const order = findOrder(id)
+  if (order.status === ORDER_STATUS.PENDING_SHIPMENT) {
+    // 重复支付按幂等处理，返回当前状态而不是报错
+    return orderView(order)
+  }
+  if (order.status !== ORDER_STATUS.PENDING_PAYMENT) {
+    throw new ApiError(CODE.RULE_REJECTED, '当前订单状态不可支付', 400)
+  }
+  order.status = ORDER_STATUS.PENDING_SHIPMENT
+  order.paid_at = nowIso()
+  return orderView(order)
+}
+
+/**
+ * 仅演示用的「模拟发货」。
+ * 真实项目里发货属于运营后台（张）的动作，用户端不应有这个按钮；
+ * 但若没有它，用户端永远到不了「已收货 → 已完成 → 评价」，
+ * 评价功能在演示和自测时都无法走通，因此演示模式下保留本入口。
+ */
+export async function shipOrder(id) {
+  await wait()
+  const order = findOrder(id)
+  if (order.status === ORDER_STATUS.PENDING_RECEIPT || order.status === ORDER_STATUS.COMPLETED) {
+    return orderView(order)
+  }
+  if (order.status !== ORDER_STATUS.PENDING_SHIPMENT) {
+    throw new ApiError(CODE.RULE_REJECTED, '当前订单状态不可发货', 400)
+  }
+  order.status = ORDER_STATUS.PENDING_RECEIPT
+  order.shipped_at = nowIso()
+  order.carrier_name = order.carrier_name || '校园驿站'
+  order.tracking_no = order.tracking_no || `SD${Date.now()}`
+  return orderView(order)
+}
+
+export async function receiveOrder(id) {
+  await wait()
+  const order = findOrder(id)
+  if (order.status === ORDER_STATUS.COMPLETED) return orderView(order)
+  if (order.status !== ORDER_STATUS.PENDING_RECEIPT) {
+    throw new ApiError(CODE.RULE_REJECTED, '当前订单状态不可确认收货', 400)
+  }
+  order.status = ORDER_STATUS.COMPLETED
+  order.received_at = nowIso()
+  return orderView(order)
+}
+
+/* ---------------- 售后 ---------------- */
+
+export async function createAfterSale(payload = {}) {
+  await wait()
+  const order = findOrder(payload.order_id)
+  if (db.afterSales.some((a) => a.order_id === order.id)) {
+    throw new ApiError(CODE.RULE_REJECTED, '该订单已有售后申请', 400)
+  }
+  const record = {
+    id: ++db.seq.afterSale,
+    order_id: order.id,
+    reason: payload.reason,
+    status: 'PENDING',
+    refunded_amount_cent: null,
+    created_at: nowIso(),
+    resolved_at: null
+  }
+  db.afterSales.push(record)
+  return { ...record }
+}
+
+export async function listAfterSales(params = {}) {
+  await wait()
+  const mineIds = new Set(
+    db.orders.filter((o) => o.user_id === currentUserId()).map((o) => o.id)
+  )
+  const rows = db.afterSales
+    .filter((a) => mineIds.has(a.order_id))
+    .map((a) => ({ ...a, order_no: db.orders.find((o) => o.id === a.order_id)?.order_no }))
+  const { page, pageSize } = pageParams(params)
+  return paginate(rows, page, pageSize)
+}
+
+/* ---------------- 评价（对应契约 4.1 / 4.2） ---------------- */
+
+function reviewSummary(productId) {
+  const rows = db.reviews.filter((r) => reviewProductId(r) === Number(productId))
+  const count = rows.length
+  const sum = rows.reduce((acc, r) => acc + r.rating, 0)
+  return {
+    // 一位小数，按该商品全部评价计算，与分页和 rating 过滤无关
+    average_rating: count ? Number((sum / count).toFixed(1)) : 0,
+    review_count: count
+  }
+}
+
+function reviewProductId(review) {
+  return db.orderItems.find((i) => i.id === review.order_item_id)?.product_id
+}
+
+export async function listProductReviews(productId, params = {}) {
+  await wait()
+  const product = products.find((p) => p.id === Number(productId))
+  if (!product) throw new ApiError(CODE.NOT_FOUND, '商品不存在', 404)
+
+  const rating = params.rating ? Number(params.rating) : null
+  if (rating !== null && (rating < 1 || rating > 5)) {
+    throw new ApiError(CODE.PARAM_INVALID, '评分取值不合法', 400)
+  }
+
+  const all = db.reviews
+    .filter((r) => reviewProductId(r) === Number(productId))
+    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+
+  // total 只统计过滤结果，summary 保持全量口径（契约 2.4 + 4.2）
+  const filtered = rating ? all.filter((r) => r.rating === rating) : all
+  const { page, pageSize } = pageParams(params)
+
+  return {
+    page,
+    page_size: pageSize,
+    total: filtered.length,
+    summary: reviewSummary(productId),
+    list: paginate(filtered, page, pageSize).list.map((r) => {
+      const order = db.orders.find((o) =>
+        db.orderItems.some((i) => i.id === r.order_item_id && i.order_id === o.id)
+      )
+      const author = db.users.find((u) => u.id === order?.user_id)
+      return {
+        review_id: r.id,
+        product_id: Number(productId),
+        rating: r.rating,
+        content: r.content,
+        author_display_name: author?.display_name || '匿名用户',
+        created_at: r.created_at
+      }
+    })
+  }
+}
+
+export async function submitReview(orderItemId, payload = {}) {
+  await wait()
+  const rating = Number(payload.rating)
+  const content = (payload.content || '').trim()
+
+  // 契约 4.1 的校验顺序：先参数，再归属，再状态，最后重复
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5 || !content || content.length > 500) {
+    throw new ApiError(CODE.PARAM_INVALID, '评分需为 1-5 且正文为 1-500 字符', 400)
+  }
+
+  const item = db.orderItems.find((i) => i.id === Number(orderItemId))
+  const order = item ? db.orders.find((o) => o.id === item.order_id) : null
+  if (!item || !order || order.user_id !== currentUserId()) {
+    throw new ApiError(CODE.NOT_FOUND, '订单明细不存在', 404)
+  }
+  if (order.status !== ORDER_STATUS.COMPLETED) {
+    throw new ApiError(CODE.RULE_REJECTED, '订单确认收货后才能评价', 400)
+  }
+  if (db.reviews.some((r) => r.order_item_id === item.id)) {
+    throw new ApiError(CODE.RULE_REJECTED, '该商品已评价', 400)
+  }
+
+  const review = {
+    id: ++db.seq.review,
+    order_item_id: item.id,
+    rating,
+    content,
+    created_at: nowIso()
+  }
+  db.reviews.push(review)
+
+  return {
+    review_id: review.id,
+    order_item_id: item.id,
+    order_id: order.id,
+    order_no: order.order_no,
+    product_id: item.product_id,
+    product_name: item.product_name,
+    author_user_id: currentUserId(),
+    author_display_name: currentUser().display_name,
+    rating,
+    content,
+    created_at: review.created_at
+  }
+}
+
+/* ---------------- 消息（对应契约 4.3 / 4.4） ---------------- */
+
+function messageView(message) {
+  return {
+    message_id: message.id,
+    title: message.title,
+    content: message.content,
+    order_id: message.order_id,
+    read: Boolean(message.read_at),
+    read_at: message.read_at,
+    created_at: message.created_at
+  }
+}
+
+export async function listMessages(params = {}) {
+  await wait()
+  const readState = params.read_state || 'all'
+  if (!['all', 'unread', 'read'].includes(readState)) {
+    throw new ApiError(CODE.PARAM_INVALID, 'read_state 取值不合法', 400)
+  }
+  const rows = db.messages
+    .filter((m) => m.recipient_user_id === currentUserId())
+    .filter((m) => (readState === 'all' ? true : readState === 'read' ? !!m.read_at : !m.read_at))
+    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+  const { page, pageSize } = pageParams(params)
+  const paged = paginate(rows, page, pageSize)
+  return { ...paged, list: paged.list.map(messageView) }
+}
+
+export async function markMessageRead(messageId) {
+  await wait()
+  const message = db.messages.find((m) => m.id === Number(messageId))
+  // 非接收人按不存在处理（契约 4.4）
+  if (!message || message.recipient_user_id !== currentUserId()) {
+    throw new ApiError(CODE.NOT_FOUND, '消息不存在', 404)
+  }
+  // 幂等：重复标记不刷新 read_at
+  if (!message.read_at) message.read_at = nowIso()
+  return { message_id: message.id, read: true, read_at: message.read_at }
+}
+
+/** 未读数：契约 4.3 明确不单独提供接口，用 read_state=unread 的 total */
+export async function unreadCount() {
+  const data = await listMessages({ read_state: 'unread', page: 1, page_size: 1 })
+  return data.total
+}

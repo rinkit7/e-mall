@@ -34,6 +34,14 @@ export function clearToken() {
   localStorage.removeItem(TOKEN_KEY)
 }
 
+/** Mock 登录令牌前缀：朱的真实认证未交付前，用本地演示账号登录 */
+export const MOCK_TOKEN_PREFIX = 'mock-token-'
+
+/** 当前 token 是否为 Mock 令牌 */
+export function isMockToken(token = getToken()) {
+  return typeof token === 'string' && token.startsWith(MOCK_TOKEN_PREFIX)
+}
+
 /**
  * 40101 统一处理：清 token 并跳登录页，带回跳地址。
  * 已经在登录页时不再跳，避免死循环（朱强调的坑：登录失败走 40002，不会进这里）。
@@ -56,7 +64,14 @@ const http = axios.create({
 
 http.interceptors.request.use((config) => {
   const token = getToken()
-  if (token) {
+  if (!token) return config
+
+  if (isMockToken(token)) {
+    // 后端提供的开发替身（backend: MockCurrentUserProvider）：
+    // 启动时设 EMALL_AUTH_MOCK_ENABLED=true，请求头带 X-Mock-User-Id 即等同登录。
+    // 注意不要同时发 Authorization，否则会被真实鉴权链路判为非法 token。
+    config.headers['X-Mock-User-Id'] = token.slice(MOCK_TOKEN_PREFIX.length)
+  } else {
     config.headers.Authorization = `${TOKEN_PREFIX}${token}`
   }
   return config

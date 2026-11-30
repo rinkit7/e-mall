@@ -1,11 +1,201 @@
 <script setup>
-import PagePlaceholder from '@/components/PagePlaceholder.vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import EmptyState from '@/components/EmptyState.vue'
+import CoverThumb from '@/components/CoverThumb.vue'
+import { fetchOrders } from '@/api/order'
+import { formatCent, ORDER_STATUS, ORDER_STATUS_TEXT } from '@/config/api'
+import { useToast } from '@/composables/useToast'
+
+const router = useRouter()
+const toast = useToast()
+
+const TABS = [
+  { key: '', label: '全部' },
+  { key: ORDER_STATUS.PENDING_PAYMENT, label: '待支付' },
+  { key: ORDER_STATUS.PENDING_SHIPMENT, label: '待发货' },
+  { key: ORDER_STATUS.PENDING_RECEIPT, label: '待收货' },
+  { key: ORDER_STATUS.COMPLETED, label: '已完成' },
+  { key: ORDER_STATUS.CANCELLED, label: '已取消' }
+]
+
+const activeTab = ref('')
+const orders = ref([])
+const loading = ref(false)
+
+const emptyText = computed(() =>
+  activeTab.value ? `暂无${ORDER_STATUS_TEXT[activeTab.value]}订单` : '还没有订单'
+)
+
+async function load() {
+  loading.value = true
+  try {
+    const data = await fetchOrders({ status: activeTab.value || undefined, page: 1, page_size: 20 })
+    orders.value = data?.list || []
+  } catch (error) {
+    toast.error(error?.message || '订单加载失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+function switchTab(key) {
+  if (activeTab.value === key) return
+  activeTab.value = key
+  load()
+}
+
+/** 已完成且有未评价明细 → 显示「去评价」 */
+function needReview(order) {
+  return order.status === ORDER_STATUS.COMPLETED && (order.items || []).some((item) => !item.reviewed)
+}
+
+onMounted(load)
 </script>
 
 <template>
-  <PagePlaceholder
-    title="我的订单"
-    stage="阶段 3"
-    note="按状态筛选 + 分页，响应结构 { list, total, page, page_size }。状态：待支付 / 待发货 / 待收货 / 已完成 / 已取消。"
-  />
+  <div class="page">
+    <div class="page-header">
+      <div class="page-header__title">我的订单</div>
+    </div>
+
+    <div class="tabs">
+      <button
+        v-for="tab in TABS"
+        :key="tab.key"
+        class="tabs__item"
+        :class="{ 'is-active': activeTab === tab.key }"
+        type="button"
+        @click="switchTab(tab.key)"
+      >
+        {{ tab.label }}
+      </button>
+    </div>
+
+    <EmptyState v-if="!loading && !orders.length" :text="emptyText" />
+
+    <div
+      v-for="order in orders"
+      :key="order.id"
+      class="order"
+      @click="router.push(`/orders/${order.id}`)"
+    >
+      <div class="order__head">
+        <span class="muted">{{ order.order_no }}</span>
+        <span class="tag" :class="`tag--${
+          order.status === 'CANCELLED' ? 'off'
+          : order.status === 'COMPLETED' ? 'on'
+          : order.status === 'PENDING_PAYMENT' ? 'danger'
+          : 'info'
+        }`">{{ ORDER_STATUS_TEXT[order.status] }}</span>
+      </div>
+
+      <div class="order__items">
+        <div v-for="item in order.items" :key="item.id" class="order__item">
+          <CoverThumb :url="item.product_cover_url" :size="44" />
+          <div class="order__item-body">
+            <div class="order__item-name">{{ item.product_name }}</div>
+            <div class="muted">¥{{ formatCent(item.unit_price_cent) }} × {{ item.quantity }}</div>
+          </div>
+          <span v-if="item.reviewed" class="tag tag--on">已评价</span>
+        </div>
+      </div>
+
+      <div class="order__foot">
+        <span class="muted">{{ order.created_at?.replace('T', ' ').slice(0, 19) }}</span>
+        <span>
+          实付 <span class="price">¥{{ formatCent(order.total_amount_cent) }}</span>
+        </span>
+      </div>
+
+      <div v-if="needReview(order)" class="order__actions">
+        <button
+          class="btn btn--primary btn--sm"
+          type="button"
+          @click.stop="router.push(`/orders/${order.id}`)"
+        >
+          去评价
+        </button>
+      </div>
+    </div>
+  </div>
 </template>
+
+<style scoped>
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  background: #fff;
+  border-bottom: 1px solid #ebedf0;
+}
+
+.tabs__item {
+  flex: none;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #646566;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tabs__item.is-active {
+  background: #ffecee;
+  color: #ee0a24;
+  font-weight: 600;
+}
+
+.order {
+  margin-top: 10px;
+  padding: 12px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.order__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.order__items {
+  margin: 8px 0;
+}
+
+.order__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.order__item-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.order__item-name {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.order__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid #f2f3f5;
+  font-size: 12px;
+}
+
+.order__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+</style>

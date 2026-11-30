@@ -34,3 +34,200 @@ a {
 button {
   font-family: inherit;
 }
+
+/* ---------------- 通用布局 ---------------- */
+
+.page {
+  min-height: 100vh;
+  background: var(--color-bg);
+}
+
+.page-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  background: #fff;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.page-header__title {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.section {
+  margin-top: 10px;
+  background: #fff;
+}
+
+.section__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 12px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.section__body {
+  padding: 12px;
+}
+
+/* ---------------- 按钮 ---------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn--primary {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.btn--plain {
+  border-color: var(--color-border);
+}
+
+.btn--block {
+  display: flex;
+  width: 100%;
+}
+
+.btn--sm {
+  padding: 5px 12px;
+  font-size: 12px;
+}
+
+/* ---------------- 表单 ---------------- */
+
+.field {
+  margin-bottom: 12px;
+}
+
+.field__label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.input,
+.textarea {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.input:focus,
+.textarea:focus {
+  outline: none;
+  border-color: #ffb3bd;
+}
+
+.textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.field__hint {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #969799;
+}
+
+.field__error {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--color-primary);
+}
+
+/* ---------------- 标签 ---------------- */
+
+.tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.tag--on {
+  background: #e8f7ef;
+  color: #07c160;
+}
+
+.tag--off {
+  background: #f2f3f5;
+  color: #969799;
+}
+
+.tag--warn {
+  background: #fff1e8;
+  color: #ff976a;
+}
+
+.tag--info {
+  background: #eef3ff;
+  color: #4b7bec;
+}
+
+.tag--danger {
+  background: #ffecee;
+  color: var(--color-primary);
+}
+
+/* ---------------- 其它 ---------------- */
+
+.muted {
+  color: #969799;
+  font-size: 12px;
+}
+
+.price {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.divider {
+  height: 1px;
+  background: var(--color-border);
+}

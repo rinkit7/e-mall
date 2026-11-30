@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { fetchCurrentUser, login as loginApi } from '@/api/auth'
+import { fetchCurrentUser, login as loginApi, register as registerApi } from '@/api/auth'
 import { clearToken, getToken, setToken } from '@/api/http'
 
 /**
@@ -12,12 +12,22 @@ export const useUserStore = defineStore('user', () => {
   const token = ref(getToken())
   const profile = ref(null)
 
-  async function login(payload) {
-    const data = await loginApi(payload)
+  function applySession(data) {
     // 朱的口径：成功返回 token 与 expires_in（604800 秒）
     token.value = data?.token || ''
     setToken(token.value)
     profile.value = data?.user ?? null
+  }
+
+  async function login(payload) {
+    const data = await loginApi(payload)
+    applySession(data)
+    return data
+  }
+
+  async function register(payload) {
+    const data = await registerApi(payload)
+    if (data?.token) applySession(data)
     return data
   }
 
@@ -33,5 +43,5 @@ export const useUserStore = defineStore('user', () => {
     profile.value = null
   }
 
-  return { token, profile, login, loadProfile, logout }
+  return { token, profile, login, register, loadProfile, logout }
 })

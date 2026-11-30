@@ -134,13 +134,73 @@ export const orders = [
     paid_at: '2026-11-21T12:05:00+08:00',
     shipped_at: '2026-11-22T09:30:00+08:00',
     received_at: '2026-11-23T18:20:00+08:00'
+  },
+  {
+    // 演示补充（同 orderItems 第 4 条的说明）：给小明一笔「已完成且未评价」的订单，
+    // 用于演示 IT-MAIN-09 收货后提交评价的正例。seed.sql 补齐后可删。
+    id: 3,
+    order_no: 'EM202611240003',
+    user_id: 1,
+    status: 'COMPLETED',
+    total_amount_cent: 1299,
+    recipient_name: '小明',
+    recipient_phone: '13800000001',
+    address_line: '南区宿舍 6 栋 302',
+    carrier_name: '校园驿站',
+    tracking_no: 'SD20261125000003',
+    created_at: '2026-11-24T09:00:00+08:00',
+    paid_at: '2026-11-24T09:02:00+08:00',
+    shipped_at: '2026-11-24T15:00:00+08:00',
+    received_at: '2026-11-25T12:30:00+08:00'
   }
 ]
 
 export const orderItems = [
-  { id: 1, order_id: 1, product_id: 1, product_name: '中性笔 12 支装', unit_price_cent: 1299, quantity: 2 },
-  { id: 2, order_id: 1, product_id: 3, product_name: '蓝牙耳机 校园版', unit_price_cent: 12900, quantity: 1 },
-  { id: 3, order_id: 2, product_id: 2, product_name: 'B5 笔记本 3 本装', unit_price_cent: 899, quantity: 1 }
+  {
+    id: 1,
+    order_id: 1,
+    product_id: 1,
+    sku_id: null,
+    product_name: '中性笔 12 支装',
+    // seed.sql 里这条为 NULL：历史明细无封面，前端必须留占位图兜底
+    product_cover_url: null,
+    unit_price_cent: 1299,
+    quantity: 2
+  },
+  {
+    id: 2,
+    order_id: 1,
+    product_id: 3,
+    sku_id: null,
+    product_name: '蓝牙耳机 校园版',
+    product_cover_url: 'https://img.example.com/headset-campus.jpg',
+    unit_price_cent: 12900,
+    quantity: 1
+  },
+  {
+    id: 3,
+    order_id: 2,
+    product_id: 2,
+    sku_id: null,
+    product_name: 'B5 笔记本 3 本装',
+    // seed.sql 里这条为 NULL
+    product_cover_url: null,
+    unit_price_cent: 899,
+    quantity: 1
+  },
+  {
+    // 演示补充：对应 integration-test-cases.md 第 3 节「数据缺口 1」——
+    // 种子数据缺「已完成订单含未评价明细」，没有它无法演示收货后评价的正例。
+    // 该缺口已由饶在测试用例中提请 A 补充，seed.sql 补上后可删掉本条。
+    id: 4,
+    order_id: 3,
+    product_id: 1,
+    sku_id: null,
+    product_name: '中性笔 12 支装',
+    product_cover_url: null,
+    unit_price_cent: 1299,
+    quantity: 1
+  }
 ]
 
 export const afterSales = [
