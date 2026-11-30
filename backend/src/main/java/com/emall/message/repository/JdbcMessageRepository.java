@@ -1,6 +1,5 @@
 package com.emall.message.repository;
 
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -19,23 +18,26 @@ import com.emall.message.service.ReadState;
 
 /**
  * 基于 JDBC 的 {@code user_message} 表实现（契约 4.3 / 4.4）。
+ * <p>读写 {@code DATETIME} 列统一走 JDBC 4.2 {@link LocalDateTime} 直传直读，
+ * 避免经由 {@code java.sql.Timestamp} 按 JVM 默认时区二次换算导致跨时区偏移。
  */
 @Repository
 @Profile("mysql")
 public class JdbcMessageRepository implements MessageRepository {
 
-    private static final RowMapper<MessageRow> ROW_MAPPER = (rs, rowNum) -> {
-        Timestamp readAt = rs.getTimestamp("read_at");
-        Timestamp createdAt = rs.getTimestamp("created_at");
-        Object rawOrderId = rs.getObject("order_id");
+    static final RowMapper<MessageRow> ROW_MAPPER = (rs, rowNum) -> {
+        LocalDateTime readAt = rs.getObject("read_at", LocalDateTime.class);
+        LocalDateTime createdAt = Objects.requireNonNull(
+                rs.getObject("created_at", LocalDateTime.class), "created_at 不能为空");
+        Long orderId = rs.getObject("order_id", Long.class);
         return new MessageRow(
                 rs.getLong("id"),
                 rs.getLong("recipient_user_id"),
-                rawOrderId == null ? null : rs.getLong("order_id"),
+                orderId,
                 rs.getString("title"),
                 rs.getString("content"),
-                createdAt.toLocalDateTime(),
-                readAt == null ? null : readAt.toLocalDateTime());
+                createdAt,
+                readAt);
     };
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -70,7 +72,7 @@ public class JdbcMessageRepository implements MessageRepository {
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("messageId", messageId)
                 .addValue("userId", recipientUserId)
-                .addValue("readAt", Timestamp.valueOf(readAt));
+                .addValue("readAt", readAt);
         int updated = jdbc.update(
                 "UPDATE user_message SET read_at = :readAt"
                         + " WHERE id = :messageId AND recipient_user_id = :userId AND read_at IS NULL",
@@ -106,7 +108,7 @@ public class JdbcMessageRepository implements MessageRepository {
                 .addValue("orderId", message.orderId())
                 .addValue("title", message.title())
                 .addValue("content", message.content())
-                .addValue("createdAt", Timestamp.valueOf(message.createdAt()));
+                .addValue("createdAt", message.createdAt());
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.update(
                 "INSERT INTO user_message (recipient_user_id, order_id, title, content, created_at)"
