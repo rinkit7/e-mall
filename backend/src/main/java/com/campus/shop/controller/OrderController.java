@@ -4,6 +4,7 @@ import com.campus.shop.common.PageResult;
 import com.campus.shop.common.Result;
 import com.campus.shop.dto.OrderResponse;
 import com.campus.shop.security.UserContext;
+import com.campus.shop.service.OrderActionService;
 import com.campus.shop.service.OrderQueryService;
 import com.campus.shop.service.OrderService;
 import jakarta.validation.Valid;
@@ -28,6 +29,7 @@ public class OrderController {
 
     private final OrderService orders;
     private final OrderQueryService queries;
+    private final OrderActionService actions;
 
     @GetMapping
     public Result<PageResult<OrderResponse>> list(@RequestParam(required = false) String status,
@@ -44,6 +46,16 @@ public class OrderController {
     @PostMapping
     public Result<OrderResponse> create(@Valid @RequestBody CreateOrder request) {
         return Result.ok(orders.create(UserContext.getUserId(), request.cartItemIds(), request.addressId()));
+    }
+
+    @PostMapping("/{id}/cancel")
+    public Result<OrderResponse> cancel(@PathVariable long id) {
+        return Result.ok(actions.cancel(UserContext.getUserId(), id));
+    }
+
+    @PostMapping("/{id}/pay")
+    public Result<OrderResponse> pay(@PathVariable long id) {
+        return Result.ok(actions.pay(UserContext.getUserId(), id));
     }
 
     public record CreateOrder(

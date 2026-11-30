@@ -41,9 +41,7 @@ const timeline = computed(() => {
   return nodes.filter((node) => node.at)
 })
 
-const isPendingPayment = computed(() => order.value?.status === ORDER_STATUS.PENDING_PAYMENT)
-// 真实取消和支付入口随 O4、O5 接口一起开放。
-const canChangePendingOrder = computed(() => isDemo.value && isPendingPayment.value)
+const canChangePendingOrder = computed(() => order.value?.status === ORDER_STATUS.PENDING_PAYMENT)
 const canReceive = computed(() => isDemo.value && order.value?.status === ORDER_STATUS.PENDING_RECEIPT)
 const canShipDemo = computed(() => isDemo.value && order.value?.status === ORDER_STATUS.PENDING_SHIPMENT)
 const canAfterSale = computed(() => isDemo.value && order.value?.status === ORDER_STATUS.COMPLETED)
@@ -185,9 +183,6 @@ onMounted(load)
         </div>
       </div>
 
-      <p v-if="isPendingPayment && !canChangePendingOrder" class="section__body muted">
-        支付和取消暂未开放
-      </p>
       <div v-if="canChangePendingOrder || canAfterSale || canShipDemo || canReceive" class="actions">
         <button
           v-if="canChangePendingOrder"

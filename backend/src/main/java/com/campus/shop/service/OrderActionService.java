@@ -1,0 +1,97 @@
+package com.campus.shop.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.campus.shop.common.BizException;
+import com.campus.shop.common.ErrorCode;
+import com.campus.shop.dto.Dtos.StockItem;
+import com.campus.shop.dto.OrderResponse;
+import com.campus.shop.entity.SalesOrder;
+import com.campus.shop.entity.SalesOrderItem;
+import com.campus.shop.mapper.SalesOrderItemMapper;
+import com.campus.shop.mapper.SalesOrderMapper;
+import com.emall.message.service.OrderMessageService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class OrderActionService {
+
+    private static final String PENDING_PAYMENT = "PENDING_PAYMENT";
+    private static final String PENDING_SHIPMENT = "PENDING_SHIPMENT";
+    private static final String CANCELLED = "CANCELLED";
+
+    private final SalesOrderMapper orders;
+    private final SalesOrderItemMapper orderItems;
+    private final StockService stock;
+    private final OrderMessageService messages;
+    private final OrderQueryService queries;
+
+    @Transactional(rollbackFor = Exception.class)
+    public OrderResponse cancel(long userId, long id) {
+        SalesOrder order = lockOwnedOrder(userId, id);
+        if (!CANCELLED.equals(order.getStatus())) {
+            if (!PENDING_PAYMENT.equals(order.getStatus())) {
+                throw new BizException(ErrorCode.BUSINESS_ERROR, "只有待支付订单可以取消");
+            }
+            updateStatus(order, CANCELLED, null);
+            stock.release(order.getOrderNo(), stockItems(id));
+        }
+        return queries.detail(userId, id);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public OrderResponse pay(long userId, long id) {
+        SalesOrder order = lockOwnedOrder(userId, id);
+        if (!PENDING_SHIPMENT.equals(order.getStatus())) {
+            if (!PENDING_PAYMENT.equals(order.getStatus())) {
+                throw new BizException(ErrorCode.BUSINESS_ERROR, "当前订单状态不可支付");
+            }
+            LocalDateTime paidAt = LocalDateTime.now(ZoneOffset.ofHours(8)).withNano(0);
+            updateStatus(order, PENDING_SHIPMENT, paidAt);
+            stock.increaseSales(order.getOrderNo(), stockItems(id));
+            messages.notifyOrderPaid(userId, id, order.getOrderNo());
+        }
+        return queries.detail(userId, id);
+    }
+
+    private SalesOrder lockOwnedOrder(long userId, long id) {
+        if (id < 1) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "订单 ID 必须是正整数");
+        }
+        // A concurrent pay or cancel must read the state left by the first transaction.
+        SalesOrder order = orders.selectOne(new LambdaQueryWrapper<SalesOrder>()
+                .eq(SalesOrder::getId, id)
+                .eq(SalesOrder::getUserId, userId)
+                .last("FOR UPDATE"));
+        if (order == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "订单不存在");
+        }
+        return order;
+    }
+
+    private void updateStatus(SalesOrder order, String status, LocalDateTime paidAt) {
+        orders.update(null, new LambdaUpdateWrapper<SalesOrder>()
+                .eq(SalesOrder::getId, order.getId())
+                .set(SalesOrder::getStatus, status)
+                .set(paidAt != null, SalesOrder::getPaidAt, paidAt));
+    }
+
+    private List<StockItem> stockItems(long orderId) {
+        return orderItems.selectList(new LambdaQueryWrapper<SalesOrderItem>()
+                        .eq(SalesOrderItem::getOrderId, orderId)
+                        .orderByAsc(SalesOrderItem::getProductId))
+                .stream().map(item -> {
+                    var stockItem = new StockItem();
+                    stockItem.setProductId(item.getProductId());
+                    stockItem.setQuantity(item.getQuantity());
+                    return stockItem;
+                }).toList();
+    }
+}
