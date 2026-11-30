@@ -1,0 +1,217 @@
+/**
+ * Mock 数据 —— 直接对齐 docs/database/sql/seed.sql
+ *
+ * 字段名、状态枚举、金额单位（分）、时间格式（ISO 8601 +08:00）
+ * 全部遵循 docs/api/user-web-assumptions.md 的口径。
+ * 真实接口就绪后删除本目录。
+ */
+
+export const users = [
+  {
+    id: 1,
+    student_no: '2023001',
+    login_name: 'xiaoming',
+    display_name: '小明',
+    role: 'USER',
+    created_at: '2026-11-15T09:00:00+08:00'
+  },
+  {
+    id: 2,
+    student_no: '2023002',
+    login_name: 'xiaohong',
+    display_name: '小红',
+    role: 'USER',
+    created_at: '2026-11-16T14:30:00+08:00'
+  }
+]
+
+export const addresses = [
+  {
+    id: 1,
+    user_id: 1,
+    recipient_name: '小明',
+    recipient_phone: '13800000001',
+    address_line: '南区宿舍 6 栋 302',
+    is_default: true
+  },
+  {
+    id: 2,
+    user_id: 2,
+    recipient_name: '小红',
+    recipient_phone: '13800000002',
+    address_line: '北区宿舍 3 栋 108',
+    is_default: true
+  }
+]
+
+export const categories = [
+  { id: 1, name: '文具用品' },
+  { id: 2, name: '数码配件' }
+]
+
+export const products = [
+  {
+    id: 1,
+    category_id: 1,
+    name: '中性笔 12 支装',
+    description: null,
+    cover_url: null,
+    price_cent: 1299,
+    original_price_cent: null,
+    stock_quantity: 100,
+    status: 'ON_SALE'
+  },
+  {
+    id: 2,
+    category_id: 1,
+    name: 'B5 笔记本 3 本装',
+    description: '胶装笔记本，80 页，适合课堂笔记。',
+    cover_url: null,
+    price_cent: 899,
+    original_price_cent: null,
+    stock_quantity: 50,
+    status: 'ON_SALE'
+  },
+  {
+    id: 3,
+    category_id: 2,
+    name: '蓝牙耳机 校园版',
+    description: '单次续航 6 小时，支持通话。',
+    cover_url: 'https://img.example.com/headset-campus.jpg',
+    price_cent: 12900,
+    original_price_cent: null,
+    stock_quantity: 20,
+    status: 'ON_SALE'
+  },
+  {
+    id: 4,
+    category_id: 2,
+    name: '手机支架 折叠款',
+    description: '桌面折叠支架。',
+    cover_url: null,
+    price_cent: 1990,
+    original_price_cent: null,
+    stock_quantity: 30,
+    status: 'OFF_SALE'
+  }
+]
+
+export const cartItems = [
+  { id: 1, user_id: 1, product_id: 1, quantity: 2, updated_at: '2026-11-19T20:00:00+08:00' },
+  { id: 2, user_id: 1, product_id: 3, quantity: 1, updated_at: '2026-11-19T20:05:00+08:00' },
+  { id: 3, user_id: 2, product_id: 2, quantity: 1, updated_at: '2026-11-21T09:00:00+08:00' }
+]
+
+export const orders = [
+  {
+    id: 1,
+    order_no: 'EM202611200001',
+    user_id: 1,
+    status: 'PENDING_PAYMENT',
+    total_amount_cent: 15498,
+    recipient_name: '小明',
+    recipient_phone: '13800000001',
+    address_line: '南区宿舍 6 栋 302',
+    carrier_name: null,
+    tracking_no: null,
+    created_at: '2026-11-20T10:00:00+08:00',
+    paid_at: null,
+    shipped_at: null,
+    received_at: null
+  },
+  {
+    id: 2,
+    order_no: 'EM202611210002',
+    user_id: 2,
+    status: 'COMPLETED',
+    total_amount_cent: 899,
+    recipient_name: '小红',
+    recipient_phone: '13800000002',
+    address_line: '北区宿舍 3 栋 108',
+    carrier_name: '校园驿站',
+    tracking_no: 'SD20261122000012',
+    created_at: '2026-11-21T12:00:00+08:00',
+    paid_at: '2026-11-21T12:05:00+08:00',
+    shipped_at: '2026-11-22T09:30:00+08:00',
+    received_at: '2026-11-23T18:20:00+08:00'
+  }
+]
+
+export const orderItems = [
+  { id: 1, order_id: 1, product_id: 1, product_name: '中性笔 12 支装', unit_price_cent: 1299, quantity: 2 },
+  { id: 2, order_id: 1, product_id: 3, product_name: '蓝牙耳机 校园版', unit_price_cent: 12900, quantity: 1 },
+  { id: 3, order_id: 2, product_id: 2, product_name: 'B5 笔记本 3 本装', unit_price_cent: 899, quantity: 1 }
+]
+
+export const afterSales = [
+  {
+    id: 1,
+    order_id: 2,
+    reason: '笔记本有一本封面压痕，申请退款。',
+    status: 'PENDING',
+    refunded_amount_cent: null,
+    created_at: '2026-11-25T10:00:00+08:00',
+    resolved_at: null
+  }
+]
+
+export const reviews = [
+  {
+    id: 1,
+    order_item_id: 3,
+    rating: 5,
+    content: '笔记本纸质顺滑，发货也快，好评！',
+    created_at: '2026-11-24T20:00:00+08:00'
+  }
+]
+
+export const messages = [
+  {
+    id: 1,
+    recipient_user_id: 1,
+    order_id: 1,
+    title: '订单已创建',
+    content: '您的订单 EM202611200001 已提交，请尽快完成支付。',
+    created_at: '2026-11-20T10:00:00+08:00',
+    read_at: null
+  },
+  {
+    id: 2,
+    recipient_user_id: 1,
+    order_id: null,
+    title: '新品上架',
+    content: '数码配件分类已上架新商品，欢迎选购。',
+    created_at: '2026-11-18T09:00:00+08:00',
+    read_at: '2026-11-19T12:00:00+08:00'
+  },
+  {
+    id: 3,
+    recipient_user_id: 2,
+    order_id: 2,
+    title: '订单已完成',
+    content: '您的订单 EM202611210002 已完成，欢迎评价商品。',
+    created_at: '2026-11-23T18:20:00+08:00',
+    read_at: '2026-11-24T09:00:00+08:00'
+  },
+  {
+    id: 4,
+    recipient_user_id: 2,
+    order_id: null,
+    title: '售后受理',
+    content: '您提交的售后申请已受理，请等待处理结果。',
+    created_at: '2026-11-25T10:05:00+08:00',
+    read_at: null
+  }
+]
+
+/** 分页返回包装，与朱的 { list, total, page, page_size } 一致 */
+export function paginate(list, page = 1, pageSize = 10) {
+  const size = Math.min(pageSize, 50)
+  const start = (page - 1) * size
+  return {
+    list: list.slice(start, start + size),
+    total: list.length,
+    page,
+    page_size: size
+  }
+}
