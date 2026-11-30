@@ -12,7 +12,7 @@
 --   mysql --default-character-set=utf8mb4 -u<用户> -p <库名> < schema.sql
 --
 -- 验收点:
---   1. user_address/cart_item/sales_order 等全部外键生效;
+--   1. user_address/cart_item/orders 等全部外键生效;
 --   2. cart_item 组合唯一键 (user_id, product_id) 阻止重复加购;
 --   3. product_review.order_item_id 唯一,一条订单明细只能评价一次;
 --   4. CHECK:数量 > 0,金额/库存/实退金额非负,评分 1-5。
@@ -99,11 +99,11 @@ CREATE TABLE cart_item (
 -- 库存扣减与回补时点、取消和退款规则由谢、朱确认,本脚本只保证数据完整性。
 -- ---------------------------------------------------------------------------
 
-CREATE TABLE sales_order (
+CREATE TABLE orders (
     id                BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
     order_no          VARCHAR(32) NOT NULL COMMENT '订单号,对外展示,生成规则待谢确认',
     user_id           BIGINT      NOT NULL COMMENT '下单用户',
-    status            VARCHAR(24) NOT NULL COMMENT '订单状态,草案值:PENDING_PAYMENT 待支付 / PENDING_SHIPMENT 待发货 / PENDING_RECEIPT 待收货 / COMPLETED 已完成 / CANCELLED 已取消,待谢确认',
+    status            VARCHAR(24) NOT NULL COMMENT '订单状态:PENDING_PAYMENT 待支付 / PENDING_SHIPMENT 待发货 / PENDING_RECEIPT 待收货 / COMPLETED 已完成 / CANCELLED 已取消',
     total_amount_cent INT         NOT NULL COMMENT '下单时应付金额(分)',
     recipient_name    VARCHAR(64) NOT NULL COMMENT '收货人快照',
     recipient_phone   VARCHAR(32) NOT NULL COMMENT '联系号码快照',
@@ -126,13 +126,15 @@ CREATE TABLE sales_order_item (
     id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
     order_id        BIGINT       NOT NULL COMMENT '所属订单',
     product_id      BIGINT       NOT NULL COMMENT '商品',
+    sku_id          BIGINT       NULL COMMENT '下单SKU标识,可空',
     product_name    VARCHAR(128) NOT NULL COMMENT '下单时商品名称快照',
+    product_cover_url VARCHAR(255) NULL COMMENT '下单时商品封面图地址快照',
     unit_price_cent INT          NOT NULL COMMENT '下单时单价快照(分)',
     quantity        INT          NOT NULL COMMENT '购买数量,必须大于 0',
     PRIMARY KEY (id),
     KEY idx_item_order (order_id),
     KEY idx_item_product (product_id),
-    CONSTRAINT fk_item_order FOREIGN KEY (order_id) REFERENCES sales_order (id),
+    CONSTRAINT fk_item_order FOREIGN KEY (order_id) REFERENCES orders (id),
     CONSTRAINT fk_item_product FOREIGN KEY (product_id) REFERENCES product (id),
     CONSTRAINT chk_item_price CHECK (unit_price_cent >= 0),
     CONSTRAINT chk_item_quantity CHECK (quantity > 0)
@@ -148,7 +150,7 @@ CREATE TABLE after_sale_request (
     resolved_at          DATETIME     NULL COMMENT '处理完成时间',
     PRIMARY KEY (id),
     KEY idx_aftersale_order (order_id),
-    CONSTRAINT fk_aftersale_order FOREIGN KEY (order_id) REFERENCES sales_order (id),
+    CONSTRAINT fk_aftersale_order FOREIGN KEY (order_id) REFERENCES orders (id),
     CONSTRAINT chk_aftersale_refund CHECK (refunded_amount_cent >= 0)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '售后申请';
 
@@ -180,5 +182,5 @@ CREATE TABLE user_message (
     KEY idx_message_recipient (recipient_user_id),
     KEY idx_message_order (order_id),
     CONSTRAINT fk_message_recipient FOREIGN KEY (recipient_user_id) REFERENCES user_account (id),
-    CONSTRAINT fk_message_order FOREIGN KEY (order_id) REFERENCES sales_order (id)
+    CONSTRAINT fk_message_order FOREIGN KEY (order_id) REFERENCES orders (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '站内消息';
