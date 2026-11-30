@@ -42,7 +42,7 @@ const timeline = computed(() => {
 })
 
 const canChangePendingOrder = computed(() => order.value?.status === ORDER_STATUS.PENDING_PAYMENT)
-const canReceive = computed(() => isDemo.value && order.value?.status === ORDER_STATUS.PENDING_RECEIPT)
+const canReceive = computed(() => order.value?.status === ORDER_STATUS.PENDING_RECEIPT)
 const canShipDemo = computed(() => isDemo.value && order.value?.status === ORDER_STATUS.PENDING_SHIPMENT)
 const canAfterSale = computed(() => isDemo.value && order.value?.status === ORDER_STATUS.COMPLETED)
 const canReview = computed(() => order.value?.status === ORDER_STATUS.COMPLETED)
