@@ -67,7 +67,7 @@ erDiagram
 
 ## 数据库初始化与迁移
 
-- 空库依次执行 [schema.sql](sql/schema.sql) 和 [seed.sql](sql/seed.sql)。订单主表直接创建为 `orders`。
+- 空库初始化或本地重置时依次执行 [schema.sql](sql/schema.sql) 和 [seed.sql](sql/seed.sql)（**注意：`schema.sql` 顶部无条件执行逆序 `DROP TABLE IF EXISTS` 清空全部 13 张表，仅用于空库初始化或本地开发库重置；已有数据的共享联调库或演示库严禁执行**）。订单主表直接创建为 `orders`。
 - 已使用旧 `sales_order` 表的库先备份并暂停写入，确认目标库还没有 `orders` 和两个新增列，再执行 [001_align_order_schema.sql](sql/migrations/001_align_order_schema.sql)。脚本先增加可空字段，最后重命名主表，保留订单主键、数据及关联。
 - 迁移后核对订单与明细的数量、主键和历史数据。用 `SHOW CREATE TABLE` 核对 `sales_order_item`、`after_sale_request`、`user_message` 的订单外键指向 `orders.id`，随后部署使用新表名的代码。
 - MySQL 的两条 DDL 分别生效。若新增列已成功、重命名失败，确认新增列的结构正确，排除重命名冲突后仅补执行剩余的 `RENAME TABLE` 语句。
@@ -89,4 +89,4 @@ erDiagram
 - `user_account` 继续承载用户和管理员，角色为 `USER`、`ADMIN`。学号和手机号各自唯一，历史账号的新增列允许为空。
 - `user_address` 保留 `recipient_name`、`recipient_phone`、`address_line`，新增校区、楼栋、房间和默认地址标识。旧地址沿用原地址文本。
 - `product_category` 新增父分类、排序和启停标识。`product` 新增划线价、销量和时间字段。商品图片、库存流水和系统配置各有独立表。
-- 空库使用更新后的初始化脚本。已有数据库在订单迁移后执行 [002_integrate_platform.sql](sql/migrations/002_integrate_platform.sql)。
+- 空库初始化或本地重置使用更新后的 [schema.sql](sql/schema.sql)（会清空全部表重建）。已有数据的数据库切勿重跑 `schema.sql`，须在订单迁移后执行 [002_integrate_platform.sql](sql/migrations/002_integrate_platform.sql)。

@@ -67,7 +67,7 @@ mvn spring-boot:run
 | 变量 | 示例或填写方式 |
 | --- | --- |
 | `SPRING_PROFILES_ACTIVE` | `mysql` |
-| `EMALL_DB_URL` | `jdbc:mysql://127.0.0.1:3306/emall` |
+| `EMALL_DB_URL` | `jdbc:mysql://127.0.0.1:3306/emall?serverTimezone=Asia/Shanghai` |
 | `EMALL_DB_USERNAME` | 开发数据库账号 |
 | `EMALL_DB_PASSWORD` | 开发数据库密码 |
 
@@ -75,7 +75,7 @@ mvn spring-boot:run
 
 ## 基础平台联调
 
-后端运行在 MySQL 8.0.16+。空库先导入 [schema.sql](docs/database/sql/schema.sql)，再导入可选的 [seed.sql](docs/database/sql/seed.sql) 开发夹具。自旧库升级时依次核对 [001 订单迁移](docs/database/sql/migrations/001_align_order_schema.sql) 和 [002 基础平台迁移](docs/database/sql/migrations/002_integrate_platform.sql)，根据已应用的版本执行剩余脚本。
+后端运行在 MySQL 8.0.16+。空库初始化或本地重置时先导入 [schema.sql](docs/database/sql/schema.sql)，再导入可选的 [seed.sql](docs/database/sql/seed.sql) 开发夹具（**注意：[schema.sql](docs/database/sql/schema.sql) 顶部包含逆序 `DROP TABLE IF EXISTS`，会清空全部 13 张表，仅用于空库初始化或本地开发库重置；已有数据的共享联调库或演示库切勿执行**）。已有数据的库升级时依次核对 [001 订单迁移](docs/database/sql/migrations/001_align_order_schema.sql) 和 [002 基础平台迁移](docs/database/sql/migrations/002_integrate_platform.sql)，根据已应用的版本执行剩余脚本。
 
 开发联调设置以下环境变量。
 
@@ -86,6 +86,7 @@ mvn spring-boot:run
 | `EMALL_DB_USERNAME` 和 `EMALL_DB_PASSWORD` | 环境专用的数据库账号和密码。 |
 | `EMALL_JWT_SECRET` | 随机生成并妥善保存的至少 32 字节密钥。 |
 | `EMALL_ADMIN_USERNAME` 和 `EMALL_ADMIN_PASSWORD` | 需要引导首位管理员时设置。用户名默认为 `admin`，密码由部署者提供，至少 12 字符。 |
+| `TZ`（或 JVM 时区参数） | 部署环境固定 `TZ=Asia/Shanghai`（或启动加 `-Duser.timezone=Asia/Shanghai`），确保数据库 `DATETIME` 字面值与接口 `+08:00` 口径一致。 |
 
 在 `backend/` 运行 `mvn spring-boot:run`。开发注册先调用短信验证码接口，再使用固定开发验证码 `123456`。前端 Vite 代理保留 `/api` 原路径。部署环境接入短信渠道前，发送验证码和注册会返回业务错误。
 

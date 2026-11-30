@@ -41,7 +41,10 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/v1/products/{id}",
                         "/api/v1/products/{id}/reviews");
         if (mockEnabled) {
-            registration.excludePathPatterns("/api/v1/order-items/{id}/review");
+            registration.excludePathPatterns(
+                    "/api/v1/order-items/{id}/review",
+                    "/api/v1/messages",
+                    "/api/v1/messages/{id}/read");
         }
         registry.addInterceptor(admins)
                 .addPathPatterns("/api/v1/admin/**")
