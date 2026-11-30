@@ -73,6 +73,24 @@ mvn spring-boot:run
 
 [数据库设计初稿](docs/database/design.md) 记录表关系和待确认的字段。初始化 SQL 在数据模块中交付。健康接口用于验证 Web 服务，数据库连接可单独通过测试查询验证。
 
+## 基础平台联调
+
+后端运行在 MySQL 8.0.16+。空库先导入 [schema.sql](docs/database/sql/schema.sql)，再导入可选的 [seed.sql](docs/database/sql/seed.sql) 开发夹具。自旧库升级时依次核对 [001 订单迁移](docs/database/sql/migrations/001_align_order_schema.sql) 和 [002 基础平台迁移](docs/database/sql/migrations/002_integrate_platform.sql)，根据已应用的版本执行剩余脚本。
+
+开发联调设置以下环境变量。
+
+| 环境变量 | 用途 |
+| --- | --- |
+| `SPRING_PROFILES_ACTIVE` | 开发使用 `mysql,dev`。部署时使用 `mysql`。 |
+| `EMALL_DB_URL` | MySQL JDBC 地址，例如 `jdbc:mysql://localhost:3306/emall_dev?serverTimezone=Asia/Shanghai`。 |
+| `EMALL_DB_USERNAME` 和 `EMALL_DB_PASSWORD` | 环境专用的数据库账号和密码。 |
+| `EMALL_JWT_SECRET` | 随机生成并妥善保存的至少 32 字节密钥。 |
+| `EMALL_ADMIN_USERNAME` 和 `EMALL_ADMIN_PASSWORD` | 需要引导首位管理员时设置。用户名默认为 `admin`，密码由部署者提供，至少 12 字符。 |
+
+在 `backend/` 运行 `mvn spring-boot:run`。开发注册先调用短信验证码接口，再使用固定开发验证码 `123456`。前端 Vite 代理保留 `/api` 原路径。部署环境接入短信渠道前，发送验证码和注册会返回业务错误。
+
+参见 [A 组认证、用户与地址](docs/api/user-web-auth-user.md)、[B 组分类与商品](docs/api/user-web-product.md) 及 [交易模块对接约定](docs/backend/trade-conventions.md)。启动后可用 `GET /api/health` 和 `GET /api/v1/categories` 检查服务与数据库。
+
 ## 验收重点
 
 - 用同一套固定测试数据演示上架、购买、模拟支付、发货、收货和评价。

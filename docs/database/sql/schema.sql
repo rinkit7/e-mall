@@ -36,6 +36,17 @@ CREATE TABLE user_account (
     display_name  VARCHAR(64)  NOT NULL COMMENT '显示名',
     role          VARCHAR(16)  NOT NULL COMMENT '角色,草案值:USER 用户 / ADMIN 运营,待朱确认',
     created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '注册时间',
+    student_no VARCHAR(20) NULL COMMENT '学号或工号',
+    phone VARCHAR(20) NULL COMMENT '手机号',
+    avatar_url VARCHAR(255) NULL,
+    gender VARCHAR(10) NOT NULL DEFAULT 'UNKNOWN',
+    is_verified TINYINT(1) NOT NULL DEFAULT 0,
+    points INT NOT NULL DEFAULT 0,
+    status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_user_student_no (student_no),
+    UNIQUE KEY uk_user_phone (phone),
+    CONSTRAINT chk_user_status CHECK (status IN ('ACTIVE', 'DISABLED')),
     PRIMARY KEY (id),
     UNIQUE KEY uk_user_login_name (login_name),
     CONSTRAINT chk_user_role CHECK (role IN ('USER', 'ADMIN'))
@@ -47,6 +58,13 @@ CREATE TABLE user_address (
     recipient_name  VARCHAR(64)  NOT NULL COMMENT '收货人',
     recipient_phone VARCHAR(32)  NOT NULL COMMENT '联系号码',
     address_line    VARCHAR(255) NOT NULL COMMENT '校区、宿舍或其他详细地址',
+    campus VARCHAR(20) NULL,
+    building VARCHAR(20) NULL,
+    room VARCHAR(20) NULL,
+    detail VARCHAR(50) NULL,
+    is_default TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_address_user (user_id),
     CONSTRAINT fk_address_user FOREIGN KEY (user_id) REFERENCES user_account (id)
@@ -59,6 +77,13 @@ CREATE TABLE user_address (
 CREATE TABLE product_category (
     id   BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
     name VARCHAR(64) NOT NULL COMMENT '分类名称',
+    parent_id BIGINT NOT NULL DEFAULT 0 COMMENT '父分类,0 为一级',
+    icon_url VARCHAR(255) NULL,
+    sort INT NOT NULL DEFAULT 0,
+    status TINYINT NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_category_parent (parent_id),
     PRIMARY KEY (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '商品分类';
 
@@ -71,6 +96,12 @@ CREATE TABLE product (
     price_cent     INT          NOT NULL COMMENT '当前售价(分)',
     stock_quantity INT          NOT NULL COMMENT '可售库存,首版按每个商品一个库存数',
     status         VARCHAR(16)  NOT NULL COMMENT '上下架状态,草案值:ON_SALE 上架 / OFF_SALE 下架,待朱确认',
+    original_price_cent INT NULL COMMENT '划线价,分',
+    sales_count INT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT chk_product_original_price CHECK (original_price_cent >= 0),
+    CONSTRAINT chk_product_sales CHECK (sales_count >= 0),
     PRIMARY KEY (id),
     KEY idx_product_category (category_id),
     CONSTRAINT fk_product_category FOREIGN KEY (category_id) REFERENCES product_category (id),
@@ -184,3 +215,36 @@ CREATE TABLE user_message (
     CONSTRAINT fk_message_recipient FOREIGN KEY (recipient_user_id) REFERENCES user_account (id),
     CONSTRAINT fk_message_order FOREIGN KEY (order_id) REFERENCES orders (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '站内消息';
+
+CREATE TABLE product_image (
+    id          BIGINT       NOT NULL AUTO_INCREMENT,
+    product_id  BIGINT       NOT NULL,
+    url         VARCHAR(255) NOT NULL,
+    sort        INT          NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_image_product (product_id),
+    CONSTRAINT fk_product_image_product FOREIGN KEY (product_id) REFERENCES product (id) ON DELETE CASCADE
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT ='商品图片';
+
+CREATE TABLE stock_log (
+    id          BIGINT      NOT NULL AUTO_INCREMENT,
+    order_no    VARCHAR(64) NOT NULL COMMENT '订单号/调整单号，幂等键',
+    product_id  BIGINT      NOT NULL,
+    type        VARCHAR(16) NOT NULL COMMENT 'DEDUCT/RELEASE/SALES/ADJUST',
+    quantity    INT         NOT NULL COMMENT '变更数量，ADJUST 为差值',
+    created_at  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_stock_order_product_type (order_no, product_id, type),
+    KEY idx_stock_product (product_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT ='库存流水';
+
+CREATE TABLE sys_config (
+    id            BIGINT       NOT NULL AUTO_INCREMENT,
+    config_key    VARCHAR(50)  NOT NULL,
+    config_value  VARCHAR(500) NOT NULL,
+    remark        VARCHAR(255) NULL,
+    created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_config_key (config_key)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT ='系统配置';

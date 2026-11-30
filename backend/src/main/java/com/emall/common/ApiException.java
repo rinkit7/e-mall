@@ -11,7 +11,7 @@ public class ApiException extends RuntimeException {
     private final HttpStatus status;
     private final int code;
 
-    private ApiException(HttpStatus status, int code, String message) {
+    protected ApiException(HttpStatus status, int code, String message) {
         super(message);
         this.status = status;
         this.code = code;
