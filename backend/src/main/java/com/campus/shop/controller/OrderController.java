@@ -58,6 +58,11 @@ public class OrderController {
         return Result.ok(actions.pay(UserContext.getUserId(), id));
     }
 
+    @PostMapping("/{id}/receive")
+    public Result<OrderResponse> receive(@PathVariable long id) {
+        return Result.ok(actions.receive(UserContext.getUserId(), id));
+    }
+
     public record CreateOrder(
             @NotEmpty(message = "请选择要下单的商品") List<@NotNull @Positive Long> cartItemIds,
             @NotNull(message = "请选择收货地址") @Positive(message = "请选择收货地址") Long addressId) {

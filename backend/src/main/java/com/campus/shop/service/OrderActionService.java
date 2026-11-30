@@ -25,6 +25,8 @@ public class OrderActionService {
 
     private static final String PENDING_PAYMENT = "PENDING_PAYMENT";
     private static final String PENDING_SHIPMENT = "PENDING_SHIPMENT";
+    private static final String PENDING_RECEIPT = "PENDING_RECEIPT";
+    private static final String COMPLETED = "COMPLETED";
     private static final String CANCELLED = "CANCELLED";
 
     private final SalesOrderMapper orders;
@@ -61,11 +63,28 @@ public class OrderActionService {
         return queries.detail(userId, id);
     }
 
+    @Transactional(rollbackFor = Exception.class)
+    public OrderResponse receive(long userId, long id) {
+        SalesOrder order = lockOwnedOrder(userId, id);
+        if (COMPLETED.equals(order.getStatus())) {
+            return queries.detail(userId, id);
+        }
+        if (!PENDING_RECEIPT.equals(order.getStatus())) {
+            throw new BizException(ErrorCode.BUSINESS_ERROR, "只有待收货订单可以确认收货");
+        }
+        LocalDateTime receivedAt = LocalDateTime.now(ZoneOffset.ofHours(8)).withNano(0);
+        orders.update(null, new LambdaUpdateWrapper<SalesOrder>()
+                .eq(SalesOrder::getId, order.getId())
+                .set(SalesOrder::getStatus, COMPLETED)
+                .set(SalesOrder::getReceivedAt, receivedAt));
+        return queries.detail(userId, id);
+    }
+
     private SalesOrder lockOwnedOrder(long userId, long id) {
         if (id < 1) {
             throw new BizException(ErrorCode.PARAM_INVALID, "订单 ID 必须是正整数");
         }
-        // A concurrent pay or cancel must read the state left by the first transaction.
+        // Each order action must read the state left by the previous transaction.
         SalesOrder order = orders.selectOne(new LambdaQueryWrapper<SalesOrder>()
                 .eq(SalesOrder::getId, id)
                 .eq(SalesOrder::getUserId, userId)
