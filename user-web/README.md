@@ -40,20 +40,20 @@ npm run test:smoke   # 无头 Chrome 冒烟脚本，用法见 scripts/smoke.mjs 
 ```
 src/
 ├── api/        接口封装（http.js 为 axios 实例与拦截器）
-├── components/ 通用组件（TabBar、PagePlaceholder）
+├── components/ 通用组件
 ├── config/     全局接口约定常量（api.js）
 ├── layouts/    页面布局（DefaultLayout）
 ├── mock/       Mock 数据，对齐 docs/database/sql/seed.sql
 ├── router/     路由与全局守卫
 ├── stores/     Pinia 状态
 ├── styles/     全局样式
-└── views/      页面（当前为占位页，按阶段逐个实现）
+└── views/      页面
 ```
 
 ## 接口约定
 
 所有接口口径（基础路径、错误码、字段命名、分页结构）以仓库内
-[`docs/api/user-web-assumptions.md`](../../docs/api/user-web-assumptions.md) 为准，
+[`docs/api/README.md`](../docs/api/README.md) 为准，
 代码中的常量集中在 `src/config/api.js`。
 
 要点：
@@ -68,7 +68,7 @@ src/
 ## 当前进度
 
 MVP：14 个页面全部实现。对接 main 后端时，认证 / 地址 / 商品 / 评价走真实接口，
-购物车 / 订单 / 售后 / 消息在后端合并前走 Mock 降级。自测记录见
+购物车优先调用真实接口。订单 / 售后 / 消息当前可走 Mock 降级。自测记录见
 [`docs/team/user-web-selftest.md`](../docs/team/user-web-selftest.md)。
 
 ## Git 约定

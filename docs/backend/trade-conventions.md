@@ -43,7 +43,7 @@ Long userId = UserContext.getUserId();
 
 ## 2. 统一返回与异常
 
-Controller 只做三件事：取用户、调 Service、包 `Result`。
+Controller 只做三件事：取用户、调 Service、包 `Result`。下面是结构示例，购物车实际路径、入参和返回以[购物车契约](../api/user-web-cart.md)为准。
 
 ```java
 @RestController
@@ -104,8 +104,7 @@ spring:
 - 布尔字段别用 `isXxx` 命名（`Boolean isDefault` 会被序列化成 `default`）；用 `defaultFlag` 这类名字，或者显式加 `@JsonProperty("is_default")`。
 - 时间用 `LocalDateTime`，`created_at` / `updated_at` 由公共自动填充，序列化成 `2026-11-30T14:49:07+08:00`；不要自己 `@JsonFormat`，也不要手写 `NOW()`。
 - 金额一律整数分（`*_cent`），不要用 `double` / `BigDecimal` 存分；页面换算元是前端的事。
-- 表名避开 MySQL 保留字：订单表用 `sales_order`、明细用 `sales_order_item`（跟饶的 SQL 草稿一致），不要用 `order` / `order_item`。
-- 迁移：现在还是草稿，直接按 `sales_order` 定稿；如果谁本地已按 `orders` 建过，`RENAME TABLE orders TO sales_order, order_item TO sales_order_item;` 后核对 `SHOW CREATE TABLE` 的外键；共享库改完通知全员重拉 SQL，别各自改库。
+- 订单主表为 `orders`，明细表为 `sales_order_item`。旧 `sales_order` 库的迁移步骤见[数据库设计](../database/design.md)和 `001_align_order_schema.sql`。
 
 事务：
 
@@ -230,29 +229,23 @@ CREATE TABLE stock_log (
 ## 6. 订单快照与幂等
 
 - 下单金额由服务端算：单价、数量、优惠、运费都以后端为准，不信任前端传的总价。
-- `sales_order_item` 存快照：`product_id`、`sku_id`（可空，二期启用）、`product_name`、`product_cover_url`（可空）、`price_cent`、`quantity`、`spec_name`（可空）。商品以后改价改名/换图，历史订单不变。
-- 订单存地址快照：`receiver_name`、`receiver_phone`、`full_address`；地址表后续被改/删，订单不受影响。
+- `sales_order_item` 存快照：`product_id`、`sku_id`（可空，二期启用）、`product_name`、`product_cover_url`（可空）、`unit_price_cent`、`quantity`。商品以后改价改名/换图，历史订单不变。
+- 订单存地址快照：`recipient_name`、`recipient_phone`、`address_line`；地址表后续被改/删，订单不受影响。
 - `order_no` 唯一索引，重复提交（同用户短时间重复点）返回 `409 + 40901`，不要生成两笔订单。
 - 取消 / 超时：先改订单状态，再调 `release`，同一事务；重复取消只生效一次。
 - 支付回调：按 `order_no` 幂等，重复通知不重复改状态、不重复加销量。
 
-明细补列（新建表直接写进 `CREATE TABLE`，已建表用下面的 ALTER）：
+明细快照列已纳入当前建表脚本。旧库按 [001 订单迁移](../database/sql/migrations/001_align_order_schema.sql)升级。
 
-```sql
-ALTER TABLE sales_order_item
-  ADD COLUMN sku_id BIGINT NULL COMMENT 'SKU id，一期为空，二期启用' AFTER product_id,
-  ADD COLUMN product_cover_url VARCHAR(255) NULL COMMENT '下单时商品封面快照' AFTER product_name;
-```
+### 购物车勾选
 
-### 购物车勾选（待郭确认）
-
-- 一期建议放前端：Pinia + localStorage 存勾选，不落 `cart` 表；结算时把选中的 `cart_item_id` 列表传给确认订单/提交接口，后端只校验归属、状态、库存、价格。
+- 一期放前端：Pinia + localStorage 存勾选，不落 `cart` 表；结算时把选中的 `cart_item_id` 列表传给确认订单/提交接口，后端只校验归属、状态、库存、价格。
 - 代价是换设备 / 清缓存后勾选不保留。如果郭确认演示需要跨设备，二期给 `cart` 加 `selected TINYINT(1) NOT NULL DEFAULT 1`，列表多返回 `selected`，加 `PUT /v1/cart/selected`；属于加列 / 加接口，不破坏现有契约。
 - 不管勾选存哪，**下单金额只按提交的 item_ids 重算**，不信任勾选状态。
 
 ## 7. 你的接口规范
 
-- 路径自己定，但挂在 `/api/v1` 下，例如 `/v1/cart`、`/v1/orders`、`/v1/payments`（接口路径和表名不用强行一致，表叫 `sales_order`、路径叫 `/orders` 没问题）；管理端挂在 `/v1/admin/orders`。
+- 路径自己定，但挂在 `/api/v1` 下，例如 `/api/v1/cart/items`、`/api/v1/orders`、`/api/v1/payments`；管理端挂在 `/api/v1/admin/orders`。购物车接口见[购物车契约](../api/user-web-cart.md)，其他交易接口待定稿。
 - 返回体、错误码、鉴权、分页、字段命名按本文和 [接口总约定](../api/README.md)，不要另起一套。
 - 定完把接口清单（方法 + 路径 + 入参 + 响应示例）发我，我登记到 `docs/api/`；改字段/路径先群里说。
 - Knife4j 注解统一 `@Tag` / `@Operation`，示例值写真实一点，张和郭要照着联调。
@@ -260,7 +253,7 @@ ALTER TABLE sales_order_item
 
 ## 8. 待确认 / 交付
 
-本次对齐（待饶确认表名与 DDL、待郭确认勾选）：订单表 `sales_order`、明细 `sales_order_item`；明细补 `sku_id`（可空）与 `product_cover_url`（可空）；购物车勾选一期放前端。
+已对齐订单表 `orders`、明细 `sales_order_item`，明细包含可空 `sku_id` 和 `product_cover_url`。购物车勾选一期保存在前端。订单、支付、售后和物流接口的具体契约继续由谢确认。
 
 我这边今天补齐：
 

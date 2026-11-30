@@ -1,3 +1,5 @@
+> 这是一份历史自测记录，结论对应当时的代码和环境。当前接口与已知问题见[接口总约定](../api/README.md)和[用户端已知问题](../testing/user-web-mvp-known-issues.md)。
+
 # 用户端自测记录（user-web）
 
 | 项 | 内容 |

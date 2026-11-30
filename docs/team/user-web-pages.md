@@ -5,30 +5,30 @@
 | 版本 | v1.0（2026-11-30） |
 | 负责人 | 郭（用户端前端） |
 | 对应代码 | `user-web/src/` |
-| 口径依据 | `docs/api/review-message-api.md` v0.3、`docs/api/user-web-assumptions.md`、`docs/database/design.md` |
+| 口径依据 | `docs/api/review-message-api.md` v0.3、`docs/api/README.md`、`docs/api/user-web-cart.md`、`docs/database/design.md` |
 
 本文件是 README 要求的「接口或页面说明」交付物：每个页面对应哪些接口、有哪些状态、错误码怎么处理、数据来自哪里。
 
-> 说明：除评价模块后端已实现外，其余模块后端均未实现，页面通过 `src/api/adapter.js` 降级到 `src/mock/service.js`。降级时页面顶部显示「演示数据」提示，避免把演示效果当作已联调。
+> 当前主线已有认证、地址、分类、商品、购物车和评价接口。订单、售后、消息等接口仍需交付，页面可降级到 `src/mock/service.js`，降级时顶部显示「演示数据」。
 
 ## 一、页面清单
 
 | 路由 | 页面 | 主要接口 | 是否需登录 | 数据来源 |
 | --- | --- | --- | --- | --- |
-| `/` | 首页 | `GET /categories`、`GET /products` | 否 | Mock |
-| `/category` | 分类 | `GET /categories`、`GET /products?category_id=` | 否 | Mock |
-| `/search` | 搜索 | `GET /products?keyword=` | 否 | Mock |
+| `/` | 首页 | `GET /categories`、`GET /products` | 否 | 真实接口优先 |
+| `/category` | 分类 | `GET /categories`、`GET /products?category_id=` | 否 | 真实接口优先 |
+| `/search` | 搜索 | `GET /products?keyword=` | 否 | 真实接口优先 |
 | `/product/:id` | 商品详情 + 评价列表 | `GET /products/{id}`、`GET /products/{id}/reviews`、`POST /cart/items` | 否（加购需登录） | 评价：**真实接口优先** |
-| `/cart` | 购物车 | `GET/PUT/DELETE /cart/items` | 是 | Mock |
+| `/cart` | 购物车 | `GET/PUT/DELETE /cart/items` | 是 | 真实接口优先 |
 | `/checkout` | 结算 | `GET /users/me/addresses`、`POST /orders` | 是 | Mock |
 | `/orders` | 订单列表 | `GET /orders?status=` | 是 | Mock |
 | `/orders/:id` | 订单详情 + 评价入口 | `GET /orders/{id}`、取消/支付/收货、`POST /order-items/{id}/review` | 是 | 订单 Mock；**评价真实接口优先** |
 | `/aftersale` | 售后申请与记录 | `POST /after-sales`、`GET /after-sales`、`GET /orders` | 是 | Mock |
 | `/messages` | 消息中心 | `GET /messages?read_state=`、`POST /messages/{id}/read` | 是 | Mock |
-| `/profile` | 个人中心 | `GET /users/me` | 是 | Mock |
-| `/address` | 收货地址 | `/users/me/addresses` 五个接口 | 是 | Mock |
-| `/login` | 登录 | `POST /auth/login` | 否（已登录跳首页） | Mock |
-| `/register` | 注册 | `POST /auth/sms-code`、`POST /auth/register` | 否 | Mock |
+| `/profile` | 个人中心 | `GET /users/me` | 是 | 真实接口优先 |
+| `/address` | 收货地址 | `/users/me/addresses` 五个接口 | 是 | 真实接口优先 |
+| `/login` | 登录 | `POST /auth/login` | 否（已登录跳首页） | 真实接口优先 |
+| `/register` | 注册 | `POST /auth/sms-code`、`POST /auth/register` | 否 | 真实接口优先 |
 
 ## 二、页面状态与错误码处理
 
@@ -51,7 +51,7 @@
 | `40101` | 401 | 清 token → 跳 `/login?redirect=`，页面不做二次处理 |
 | `40003` | 400 | 直接展示后端 message（如「订单确认收货后才能评价」「该商品已评价」），前端不写死文案 |
 | `40401` | 404 | 展示后端 message；评价明细/他人订单统一按「不存在」提示 |
-| `40911` | 409 | 库存不足，展示后端 message |
+| `40003` | 400 | 购物车库存不足或商品下架，展示后端 message |
 
 ## 三、评价模块的字段口径（对应用户端展示联调项 4）
 
@@ -67,7 +67,7 @@
 
 1. 评价模块可用真实接口，但**种子数据缺少「已完成且未评价」的订单**（`integration-test-cases.md` 第 3 节数据缺口 1）。Mock 里补了订单 3（订单号 `EM202611240003`）及其明细 4 仅用于演示，`seed.sql` 补齐后可删除。
 2. **「模拟发货（演示）」是临时入口**：发货属于运营后台（张）的动作，用户端没有对应接口；缺了它，用户端下单后永远到不了「已完成」，评价功能无法演示。仅在 `VITE_USE_MOCK=true` 时出现，`shipOrderDemo()` 在 `MOCK_FALLBACK=false` 时直接拒绝，不会污染真实链路。
-3. 认证、商品、地址、购物车、订单、售后、消息接口后端未实现，页面走 Mock；接真实接口后无需改页面代码，只需后端按约定返回。
+3. 订单、售后、消息接口尚未合入主线。Mock 数据与真实数据混用时需留意页面上的演示提示，详见[已知问题](../testing/user-web-mvp-known-issues.md)。
 4. 推荐位与优惠券没有契约，首页只留占位，不造假数据。
 
 ## 五、自测入口
