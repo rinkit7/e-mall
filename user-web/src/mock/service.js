@@ -111,6 +111,38 @@ export async function getProfile() {
   return { ...user, nickname: nicknameOf(user) }
 }
 
+/**
+ * 更新资料（朱 A3：PUT /users/me）
+ * 未传入或空白的字段保持原值，与后端「省略即保留」一致。
+ */
+export async function updateProfile(payload = {}) {
+  await wait()
+  const user = currentUser()
+  const nickname = String(payload.nickname ?? '').trim()
+  if (nickname) {
+    if (nickname.length > 20) {
+      throw new ApiError(CODE.PARAM_INVALID, '昵称长度需在 1-20 字符之间', 400)
+    }
+    user.nickname = nickname
+    user.display_name = nickname
+  }
+  if (payload.avatar_url !== undefined) {
+    const avatar = String(payload.avatar_url ?? '').trim()
+    if (avatar.length > 255) {
+      throw new ApiError(CODE.PARAM_INVALID, '头像地址最长 255 字符', 400)
+    }
+    user.avatar_url = avatar || null
+  }
+  if (payload.gender !== undefined) {
+    const gender = payload.gender || 'UNKNOWN'
+    if (!['MALE', 'FEMALE', 'UNKNOWN'].includes(gender)) {
+      throw new ApiError(CODE.PARAM_INVALID, '性别取值不合法', 400)
+    }
+    user.gender = gender
+  }
+  return { ...user, nickname: nicknameOf(user) }
+}
+
 /* ---------------- 收货地址 ---------------- */
 
 /** 朱 A5~A7 的字段：receiver_* + 校区/楼栋/房间；旧夹具只有 recipient_* 与 address_line，读取时补齐 */
@@ -203,9 +235,26 @@ export async function setDefaultAddress(id) {
 
 /* ---------------- 商品 ---------------- */
 
+/** 与后端 descendantIds 同口径：一级分类包含其下全部子分类 */
+function descendantIds(id) {
+  const ids = [Number(id)]
+  for (let i = 0; i < ids.length; i += 1) {
+    categories.filter((c) => c.parent_id === ids[i]).forEach((c) => ids.push(c.id))
+  }
+  return ids
+}
+
+/** 一级分类带 children，叶子 children 恒为 []（朱 B1 口径） */
 export async function listCategories() {
   await wait()
-  return categories.map((c) => ({ ...c }))
+  return categories
+    .filter((c) => c.parent_id == null)
+    .map((parent) => ({
+      ...parent,
+      children: categories
+        .filter((sub) => sub.parent_id === parent.id)
+        .map((sub) => ({ ...sub, children: [] }))
+    }))
 }
 
 function productWithCategory(product) {
@@ -215,14 +264,25 @@ function productWithCategory(product) {
   }
 }
 
+/** 排序只在白名单内生效，与后端 B2 一致 */
+const SORTERS = {
+  sales_desc: (a, b) => (b.sales_count || 0) - (a.sales_count || 0),
+  price_asc: (a, b) => a.price_cent - b.price_cent,
+  price_desc: (a, b) => b.price_cent - a.price_cent,
+  newest: (a, b) => b.id - a.id
+}
+
 export async function listProducts(params = {}) {
   await wait()
   const keyword = (params.keyword || '').trim()
+  const scope = params.category_id ? descendantIds(params.category_id) : null
   const rows = products
-    .filter((p) => (params.category_id ? p.category_id === Number(params.category_id) : true))
+    .filter((p) => (scope ? scope.includes(p.category_id) : true))
     .filter((p) => (params.status ? p.status === params.status : true))
     .filter((p) => (keyword ? p.name.includes(keyword) : true))
     .map(productWithCategory)
+  const sorter = SORTERS[params.sort]
+  if (sorter) rows.sort(sorter)
   const { page, pageSize } = pageParams(params)
   return paginate(rows, page, pageSize)
 }

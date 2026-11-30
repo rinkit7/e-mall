@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import CoverThumb from './CoverThumb.vue'
-import { formatCent, isSoldOut, PRODUCT_STATUS } from '@/config/api'
+import { formatCent, hasOriginalPrice, isSoldOut, PRODUCT_STATUS } from '@/config/api'
 
 const props = defineProps({
   product: { type: Object, required: true }
@@ -12,6 +12,8 @@ const router = useRouter()
 
 const offSale = computed(() => props.product.status === PRODUCT_STATUS.OFF_SALE)
 const soldOut = computed(() => isSoldOut(props.product))
+/** 朱 B2：original_price_cent 为 null 表示没有划线价 */
+const showOrigin = computed(() => hasOriginalPrice(props.product))
 
 function open() {
   router.push(`/product/${props.product.id}`)
@@ -25,8 +27,12 @@ function open() {
       <div class="card__name">{{ product.name }}</div>
       <div class="card__meta">
         <span class="card__price">¥{{ formatCent(product.price_cent) }}</span>
+        <span v-if="showOrigin" class="card__origin">
+          ¥{{ formatCent(product.original_price_cent) }}
+        </span>
         <span class="card__stock">库存 {{ product.stock_quantity }}</span>
       </div>
+      <div v-if="product.sales_count" class="card__sales muted">已售 {{ product.sales_count }}</div>
       <div class="card__tags">
         <!-- 售罄看库存，不是新增 SOLD_OUT 状态（朱的口径） -->
         <span v-if="offSale" class="tag tag--off">已下架</span>
@@ -77,9 +83,20 @@ function open() {
   font-weight: 600;
 }
 
+.card__origin {
+  color: #969799;
+  font-size: 12px;
+  text-decoration: line-through;
+}
+
 .card__stock {
   font-size: 12px;
   color: #969799;
+}
+
+.card__sales {
+  margin-top: 2px;
+  font-size: 12px;
 }
 
 .card__tags {

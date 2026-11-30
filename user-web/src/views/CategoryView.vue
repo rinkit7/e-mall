@@ -1,19 +1,32 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import ProductCard from '@/components/ProductCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { fetchCategories, fetchProducts } from '@/api/product'
-import { PAGE_SIZE_DEFAULT } from '@/config/api'
+import { PAGE_SIZE_DEFAULT, PRODUCT_SORT, PRODUCT_SORT_OPTIONS } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 
 const toast = useToast()
 
+/** 朱 B1 返回两级树：一级分类带 children，叶子 children 为 [] */
 const categories = ref([])
 const activeId = ref(null)
+/** 选中的二级分类；为空表示按一级分类筛选（后端会包含其下全部子分类） */
+const subId = ref(null)
+const sort = ref(PRODUCT_SORT.DEFAULT)
 const products = ref([])
 const total = ref(0)
 const page = ref(1)
 const loading = ref(false)
+
+const activeCategory = computed(() => categories.value.find((c) => c.id === activeId.value))
+const subCategories = computed(() => activeCategory.value?.children ?? [])
+/** 一级分类含子分类的展开由后端处理，这里只传最精确的那一层 */
+const effectiveCategoryId = computed(() => subId.value ?? activeId.value)
+
+const sortLabel = computed(
+  () => PRODUCT_SORT_OPTIONS.find((o) => o.value === sort.value)?.label ?? '综合'
+)
 
 async function loadProducts(reset = false) {
   if (loading.value) return
@@ -26,7 +39,8 @@ async function loadProducts(reset = false) {
     const data = await fetchProducts({
       page: page.value,
       page_size: PAGE_SIZE_DEFAULT,
-      category_id: activeId.value || undefined
+      category_id: effectiveCategoryId.value || undefined,
+      sort: sort.value
     })
     products.value = reset ? data.list : [...products.value, ...data.list]
     total.value = data.total
@@ -38,8 +52,21 @@ async function loadProducts(reset = false) {
 }
 
 function selectCategory(id) {
-  if (activeId.value === id) return
+  if (activeId.value === id && subId.value === null) return
   activeId.value = id
+  subId.value = null
+  loadProducts(true)
+}
+
+function selectSub(id) {
+  if (subId.value === id) return
+  subId.value = id
+  loadProducts(true)
+}
+
+function selectSort(value) {
+  if (sort.value === value) return
+  sort.value = value
   loadProducts(true)
 }
 
@@ -83,6 +110,46 @@ onMounted(async () => {
     </aside>
 
     <main class="category__main">
+      <!-- 二级分类：只有当前一级分类真的有子分类时才出现 -->
+      <div v-if="subCategories.length" class="category__subs">
+        <button
+          class="chip"
+          :class="{ 'is-active': subId === null }"
+          type="button"
+          @click="selectSub(null)"
+        >
+          全部
+        </button>
+        <button
+          v-for="sub in subCategories"
+          :key="sub.id"
+          class="chip"
+          :class="{ 'is-active': subId === sub.id }"
+          type="button"
+          @click="selectSub(sub.id)"
+        >
+          {{ sub.name }}
+        </button>
+      </div>
+
+      <div class="category__sort">
+        <span class="muted">排序</span>
+        <button
+          v-for="option in PRODUCT_SORT_OPTIONS"
+          :key="option.value"
+          class="sort-btn"
+          :class="{ 'is-active': sort === option.value }"
+          type="button"
+          @click="selectSort(option.value)"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+
+      <div v-if="products.length" class="category__hint muted">
+        {{ sortLabel }} · 共 {{ total }} 件
+      </div>
+
       <EmptyState v-if="!loading && !products.length" text="该分类暂无商品" />
       <ProductCard v-for="product in products" :key="product.id" :product="product" />
       <div v-if="products.length < total" class="category__more">
@@ -130,6 +197,62 @@ onMounted(async () => {
 .category__main {
   flex: 1;
   min-width: 0;
+}
+
+.category__subs {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px 0;
+  overflow-x: auto;
+}
+
+.chip {
+  flex: none;
+  padding: 5px 12px;
+  border: 1px solid #ebedf0;
+  border-radius: 14px;
+  background: #fff;
+  color: #646566;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.chip.is-active {
+  border-color: #ee0a24;
+  background: #fff1f0;
+  color: #ee0a24;
+}
+
+.category__sort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #f2f3f5;
+  font-size: 12px;
+  overflow-x: auto;
+}
+
+.sort-btn {
+  flex: none;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #646566;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sort-btn.is-active {
+  background: #fff1f0;
+  color: #ee0a24;
+  font-weight: 600;
+}
+
+.category__hint {
+  padding: 8px 12px 0;
+  font-size: 12px;
 }
 
 .category__more {
