@@ -370,7 +370,7 @@ DROP TABLE IF EXISTS product_review, user_message, after_sale_request,
 
 | 任务 | 负责人 | 状态 | PR / 提交 | 日期 |
 | --- | --- | --- | --- | --- |
-| O1 创建订单 | 谢 | 已实现，待合入 | `feat/order/create-order` | 2026-11-30 |
+| O1 创建订单 | 谢 | 已合入 main | PR #14（`3911d1f`） | 2026-11-30 |
 | O2–O6 订单列表、详情、取消、支付、确认收货 | 谢 | 待实现 | | |
 | 售后 3 个接口 | 谢 | 未开始 | | |
 | 消息 2 个接口 | 饶 | 已实现，待合入 | `feat/message/read-status` | 2026-11-30 |
