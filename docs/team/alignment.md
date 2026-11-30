@@ -2,9 +2,9 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 版本 | v1.0（2026-11-30） |
+| 版本 | v1.1（2026-11-30，已对照远端 main 最新内容核对） |
 | 维护 | 郭（用户端前端），接口口径部分由朱复核 |
-| 依据 | `README.md`、`AGENTS.md`、`docs/database/design.md`、`docs/database/sql/schema.sql`、`docs/api/review-message-api.md` v0.3、`docs/testing/integration-test-cases.md` |
+| 依据 | `README.md`、`AGENTS.md`、`docs/database/design.md`、`docs/database/sql/schema.sql`、`docs/database/sql/migrations/`、`docs/api/review-message-api.md` v0.3、`docs/testing/integration-test-cases.md` |
 | 用途 | 开工前对齐一次口径，避免字段名和返回结构返工。争议以本文「已确认」栏为准，未确认项标了负责人 |
 
 ---
@@ -28,7 +28,7 @@
 | 后端代码 | `backend/` 3 个 Java 文件，53 行（仅健康检查） |
 | 前端代码 | `user-web/` 29 个文件，1040 行（脚手架，PR 待合并）；`admin-web/` 尚未创建 |
 | 文档 | 6 个文件，1316 行（不含本文） |
-| 数据库 | `schema.sql` 10 张表，`seed.sql` 全部表有种子数据 |
+| 数据库 | `schema.sql` 10 张表 + `migrations/` 1 个迁移脚本，`seed.sql` 全部表有种子数据 |
 | 接口契约 | 4 个接口有契约（评价与消息），其余 12 个待补 |
 
 **一句话**：文档和数据库走在最前面，代码刚起步。当前瓶颈不是写页面，而是**接口契约缺失**和**表结构与契约不一致**。
@@ -158,21 +158,26 @@
 | `product_category` | `id` | — |
 | `product` | `id` | 外键 `category_id`，`price_cent`/`stock_quantity` 非负，`status` CHECK |
 | `cart_item` | `id` | **UNIQUE(user_id, product_id)** 防重复加购，`quantity > 0` |
-| `sales_order` | `id` | `order_no` 唯一，`status` CHECK 五种，`total_amount_cent >= 0` |
-| `sales_order_item` | `id` | 外键 `order_id` / `product_id`，`quantity > 0` |
+| `orders` | `id` | `order_no` 唯一，`status` CHECK 五种，`total_amount_cent >= 0` |
+| `sales_order_item` | `id` | 外键 `order_id` → `orders.id` / `product_id`，`sku_id` 与 `product_cover_url` 可空，`quantity > 0` |
 | `after_sale_request` | `id` | 外键 `order_id`，**`status` 暂无 CHECK**，`refunded_amount_cent >= 0` |
 | `product_review` | `id` | **UNIQUE(order_item_id)** 一条明细只能评一次，`rating` CHECK 1–5 |
 | `user_message` | `id` | 外键 `recipient_user_id`，`read_at` 空即未读 |
 
-### 4.2 三条硬规则
+> ⚠️ **表名变更（2026-11-30）**：订单主表已由 `sales_order` 改名为 **`orders`**，明细表仍叫 `sales_order_item`。所有外键（`sales_order_item.order_id`、`after_sale_request.order_id`、`user_message.order_id`）均指向 `orders.id`。
+>
+> **写代码的人注意**：如果你本地是 11-30 之前克隆的，`schema.sql` 还是旧表名，必须先 `git pull`。历史库按 `migrations/001_align_order_schema.sql` 迁移（加列 → 改名，两条 DDL 分别生效，失败可单独补执行）。
+
+### 4.2 四条硬规则
 
 1. **金额只存分，不存元**。任何浮点运算都会在结算金额上出问题。
-2. **订单是快照**。`recipient_name`、`recipient_phone`、`address_line`、`product_name`、`unit_price_cent` 都在下单时写入，之后商品改价、地址修改、商品下架都不影响历史订单展示。
+2. **订单是快照**。`recipient_name`、`recipient_phone`、`address_line`、`product_name`、`product_cover_url`、`unit_price_cent` 都在下单时写入，之后商品改价、地址修改、商品下架、封面换图都不影响历史订单展示。老库迁移后历史明细的 `product_cover_url` 为 `NULL`，前端要做空值兜底。
 3. **结算金额以后端计算为准**。前端只负责展示，不把本地算的金额当权威值提交（见第 8 节，此条待谢最终确认）。
+4. **购物车勾选状态不入库**。由前端按「设备 + 登录账号」本地保存，结算时只提交勾选的购物车条目 ID；后端校验条目归属并重新读取价格和库存。因此**不要给 `cart_item` 加 `checked` 字段**，这是 design.md 已定的事。
 
 ### 4.3 状态枚举
 
-**订单状态**（`sales_order.status`，谢已确认沿用五种）
+**订单状态**（`orders.status`，谢已确认沿用五种）
 
 | 值 | 含义 |
 | --- | --- |
@@ -194,11 +199,23 @@
 
 首版按模拟退款处理：审核通过即直接进入 `REFUNDED`。
 
+### 4.4 数据库初始化与迁移
+
+| 场景 | 做法 |
+| --- | --- |
+| 空库新建 | 依次执行 `schema.sql` → `seed.sql`，订单主表直接建为 `orders` |
+| 已有旧 `sales_order` 的库 | 备份并暂停写入 → 执行 `migrations/001_align_order_schema.sql` → 核对订单与明细数量、`SHOW CREATE TABLE` 确认外键指向 `orders.id` → 再部署新代码 |
+| 迁移中途失败 | 两条 DDL 分别生效：若已加列、改名失败，排除重名冲突后单独补执行 `RENAME TABLE` |
+
+> 迁移脚本由饶维护。**任何 DDL 变更都要走 `migrations/` 增量脚本，不要直接改 `schema.sql` 让队友重建库**——否则历史数据丢失。
+
 ---
 
 ## 5. ⚠️ 必须马上补的四个字段缺口
 
 这是本文最重要的一节。**朱的接口契约里出现了 4 个字段，但 `schema.sql` 里没有**——不补，后端无法实现，前端 Mock 也和后端对不上。
+
+（核对时间：2026-11-30，对照远端 `main` 最新 `schema.sql` 与 `design.md`，这 4 个字段**仍然缺失**。同期 rao 已完成订单表改名为 `orders` 并加了 `sku_id`、`product_cover_url`，说明他有在维护 schema——这 4 个只是还没轮到。）
 
 | # | 缺失字段 | 谁提出 | 用在哪 | 影响 | 谁来补 |
 | --- | --- | --- | --- | --- | --- |
@@ -376,3 +393,4 @@ README 明确要求每人交**三样**，不是只交代码：
 | 版本 | 日期 | 作者 | 说明 |
 | --- | --- | --- | --- |
 | v1.0 | 2026-11-30 | 郭 | 首版：汇总现状、统一接口口径、指出 4 个字段缺口与契约覆盖情况 |
+| v1.1 | 2026-11-30 | 郭 | 按远端 main 核对后修订：订单表改名 `orders`、明细新增 `sku_id` 与 `product_cover_url`、补数据库迁移机制、补「购物车勾选不入库」约定 |
