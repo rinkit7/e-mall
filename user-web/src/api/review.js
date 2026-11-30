@@ -4,11 +4,8 @@ import * as mock from '@/mock/service'
 import { CODE } from '@/config/api'
 
 /**
- * 商品评价（饶负责，契约已定稿 v0.3，后端已实现）
- * 依据 docs/api/review-message-api.md 4.1 / 4.2
- *
- * 评价挂在订单明细上。订单模块走 Mock 时，真实后端必然查不到明细（40401），
- * 所以评价必须与订单同源：订单 Mock → 评价也走 Mock（仅内存，刷新即丢失）。
+ * 商品评价契约见 docs/api/review-message-api.md。
+ * 演示订单及其评价使用同一份内存数据，避免将演示明细 ID 提交给真实接口。
  */
 
 /**

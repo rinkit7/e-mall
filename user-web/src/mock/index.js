@@ -1,10 +1,4 @@
-/**
- * Mock 数据 —— 直接对齐 docs/database/sql/seed.sql
- *
- * 字段名、状态枚举、金额单位（分）、时间格式（ISO 8601 +08:00）
- * 全部遵循 docs/api/user-web-assumptions.md 的口径。
- * 真实接口就绪后删除本目录。
- */
+/** 内存演示夹具，参考 docs/database/sql/seed.sql 和 docs/api/ 下的模块契约。 */
 
 export const users = [
   {

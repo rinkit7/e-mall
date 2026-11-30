@@ -11,8 +11,8 @@ import com.emall.message.repository.MessageRepository;
 import com.emall.message.repository.MessageRepository.NewMessage;
 
 /**
- * 供订单与售后模块调用的站内消息写入服务（对应 pending-backend-tasks.md §3.3）。
- * 同一订单的同类事件（相同接收人 + order_id + 标题）自动去重，保证支付、发货等幂等重试不重复发消息。
+ * 供订单与售后模块调用的站内消息写入服务，见 docs/api/review-message-api.md。
+ * 写入前检查相同接收人、订单和标题的已有消息。并发去重需由调用方协调。
  */
 @Service
 @Profile("mysql")

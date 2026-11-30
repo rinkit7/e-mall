@@ -1,76 +1,46 @@
-# user-web · 用户端前端
+# 用户端
 
-智能化校园购物系统的用户端（买家侧），负责人：郭。
+用户端由郭维护，使用 Vue、Vite、Vue Router、Pinia 和 Axios。按 [根 README](../README.md#3-启动用户端) 安装并启动。Vite 默认端口为 `5173`，将 `/api` 原样代理到 `http://localhost:8080`。接口状态和公共约定见 [API 索引](../docs/api/README.md)。
 
-## 技术栈
+## 联调与演示
 
-Vue 3 + Vite + Vue Router + Pinia + Axios
+- **真实联调**：按 [后端启动说明](../README.md#2-启动后端) 启动服务，在启动 Vite 前设置 `VITE_USE_MOCK=false`。使用真实登录返回的 JWT，按 [集成用例](../docs/testing/integration-test-cases.md) 验收。
+- **纯 Mock 演示**：仅启动 Vite，保留默认降级设置。使用登录页的种子账号入口。Mock 数据在内存中，整页刷新会重置。订单演示中的「模拟发货」在此模式使用。
+- 默认降级开启时，前端优先请求真实接口，再按 [适配器](src/api/adapter.js) 的规则选择 Mock。出现「演示数据」表示发生过降级。真实请求与 Mock 混用时，写入和后续查询可能来自不同数据源。
 
-## 启动
+购物车勾选按账号保存在本机的 `emall_cart_checked_<userId>`。结算只提交选中条目与地址 ID，金额由服务端计算。下单已经走真实接口，订单详情和后续动作仍依赖对应的后端交付。真实消息列表可打开，关联订单的跳转仍依赖订单详情。
+
+**联调限制**：默认降级可能把真实写请求的失败替换成演示成功，真实账号降级后也可能看到默认演示账号的数据。订单详情和售后当前会将 `40401` 交给 Mock，接口交付后需保留后端返回的资源不存在结果。验收时关闭降级。
+
+## 页面
+
+| 路由 | 页面 | 依赖 |
+| --- | --- | --- |
+| `/` | 首页 | 分类、商品 |
+| `/category` | 分类 | 分类树、按分类筛选商品 |
+| `/search` | 搜索 | 商品搜索 |
+| `/product/:id` | 商品详情 | 商品、公开评价、登录后加购 |
+| `/cart` | 购物车 | 列表、数量、删除、勾选 |
+| `/checkout` | 结算 | 购物车、地址、创建订单 |
+| `/orders` | 订单列表 | 订单分页和状态筛选 |
+| `/orders/:id` | 订单详情 | 订单状态动作、评价 |
+| `/aftersale` | 售后 | 售后申请和列表、订单 |
+| `/messages` | 消息 | 消息过滤、标记已读、关联订单 |
+| `/profile` | 个人中心 | 当前用户资料 |
+| `/address` | 收货地址 | 地址管理 |
+| `/login` | 登录 | 账号密码 |
+| `/register` | 注册 | 验证码、注册 |
+
+购物车、结算、订单、售后、消息、资料和地址页面需要登录。订单明细的 `reviewed` 控制评价入口，消息未读数使用 `read_state=unread` 响应中的 `total`。具体路由守卫见 [router](src/router/index.js)。
+
+## 测试
+
+在 `user-web/` 执行 `npm run build` 检查生产构建。浏览器冒烟使用无头 Chrome 和 [CDP 脚本](scripts/smoke.mjs)。演示模式下分别启动以下进程，最后运行测试。
 
 ```bash
-# 先装依赖（需要能访问 npm 源）
-npm install
-
-# 启动开发服务器，默认 http://localhost:5173
-npm run dev
+npm run dev -- --port 5199 --host 127.0.0.1
+chrome --headless=new --remote-debugging-port=9222 --user-data-dir=PATH_TO_TEMP_PROFILE about:blank
+npm run test:smoke
 ```
 
-后端按根目录 `README.md`「基础平台联调」一节启动（`SPRING_PROFILES_ACTIVE=mysql,dev`，
-需要 `EMALL_DB_*`、`EMALL_JWT_SECRET`、`EMALL_ADMIN_PASSWORD` 等环境变量），
-`vite.config.js` 已配置 `/api → http://localhost:8080` 代理（不做 rewrite）。
-种子账号：小明 `2023001`、小红 `2023002`，密码都是 `123456`。
-完整复现步骤和当前已知问题见 [`docs/testing/user-web-mvp-known-issues.md`](../docs/testing/user-web-mvp-known-issues.md)。
-
-### Mock 降级
-
-页面按真实接口编写，所有接口经 `src/api/adapter.js` 的 `withFallback(real, mock, { keepCodes, module })` 调用：
-
-- 真实接口成功 → 用真实数据；返回「后端没起来 / 路由未实现」（网络错误、`50000`、`40401` 等）→ 降级到 `src/mock/service.js` 的内存 Mock，页面顶部显示「演示数据」横幅。
-- `keepCodes` 里的业务码（如评价的 `40003` 未收货 / 重复评价）会原样抛给页面，**不会**被 Mock 吞掉；`40301` / `40302` 永远原样抛出。
-- `module` 记录哪个模块已降级（`usingMockFor('order')`），用于有依赖关系的模块保持同源：订单走 Mock 时评价也走 Mock。
-- Mock 数据只在内存，刷新页面复原。启动时设 `VITE_USE_MOCK=false` 可关闭降级，只打真实接口。
-
-```bash
-npm run test:smoke   # 无头 Chrome 冒烟脚本，用法见 scripts/smoke.mjs 头部注释
-```
-
-## 目录结构
-
-```
-src/
-├── api/        接口封装（http.js 为 axios 实例与拦截器）
-├── components/ 通用组件
-├── config/     全局接口约定常量（api.js）
-├── layouts/    页面布局（DefaultLayout）
-├── mock/       Mock 数据，对齐 docs/database/sql/seed.sql
-├── router/     路由与全局守卫
-├── stores/     Pinia 状态
-├── styles/     全局样式
-└── views/      页面
-```
-
-## 接口约定
-
-所有接口口径（基础路径、错误码、字段命名、分页结构）以仓库内
-[`docs/api/README.md`](../docs/api/README.md) 为准，
-代码中的常量集中在 `src/config/api.js`。
-
-要点：
-
-- 基础路径 `/api/v1`，请求只写后半段，如 `/auth/login`
-- 响应体 `{ code, message, data }`，成功 `code = 0`，拦截器已自动解包出 `data`
-- 认证 `Authorization: Bearer <token>`，过期返回 401 + `40101`，会自动清 token 并跳登录
-- **登录失败是 `40002` 不是 `40101`**，不会误触发登出
-- 字段全 snake_case，金额为整数分，用 `formatCent()` 转展示值
-- 商品售罄看 `stock_quantity === 0`，没有 `SOLD_OUT` 状态
-
-## 当前进度
-
-MVP：14 个页面全部实现。对接 main 后端时，认证 / 地址 / 商品 / 评价走真实接口，
-购物车优先调用真实接口。订单 / 售后 / 消息当前可走 Mock 降级。自测记录见
-[`docs/team/user-web-selftest.md`](../docs/team/user-web-selftest.md)。
-
-## Git 约定
-
-分支 `<类型>/user-web/<简述>`，提交 `<类型>(user-web): <动作>`。
+将临时 Chrome 配置目录替换为本机路径。可通过 `SMOKE_BASE` 和 `SMOKE_CDP` 覆盖默认地址。脚本覆盖页面访问、演示交易和评价等，消息部分检查列表渲染和点击，真实接口验收按集成用例执行。
