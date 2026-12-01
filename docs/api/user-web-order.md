@@ -120,11 +120,11 @@
 
 | 方法与路径 | 参数与返回 |
 | --- | --- |
-| `GET /api/v1/admin/orders` | 可省略 `keyword`、`status`、`page`、`page_size`。返回 `{list,total,page,page_size}`，列表使用下方摘要字段。 |
-| `GET /api/v1/admin/orders/{id}` | 返回[完整订单对象](#订单数据结构)，包含地址、联系方式、商品明细及物流快照。 |
-| `POST /api/v1/admin/orders/{id}/ship` | 请求体包含 `carrier_name` 和 `tracking_no`。返回发货后的完整订单对象。 |
+| `GET /api/v1/admin/orders` | 可省略 `keyword`、`status`、`user_id`、`page`、`page_size`。返回 `{list,total,page,page_size}`，列表使用下方摘要字段。 |
+| `GET /api/v1/admin/orders/{id}` | 返回[完整订单对象](#订单数据结构)及下单用户的 `user_id`，包含地址、联系方式、商品明细及物流快照。 |
+| `POST /api/v1/admin/orders/{id}/ship` | 请求体包含 `carrier_name` 和 `tracking_no`。返回发货后的完整订单对象及 `user_id`。 |
 
-列表的 `keyword` 去除首尾空白后模糊匹配订单号或收货人，空白时省略搜索。它与状态筛选同时生效。状态、排序、分页和超页行为与[用户端订单列表](#订单列表与详情已实现)一致。示例为 `GET /api/v1/admin/orders?status=PENDING_RECEIPT&page=1&page_size=10`。
+列表的 `keyword` 去除首尾空白后模糊匹配订单号或收货人，空白时省略搜索。可选的 `user_id` 按下单用户的正整数 ID 精确筛选，和关键词、状态条件同时生效。状态、排序、分页和超页行为与[用户端订单列表](#订单列表与详情已实现)一致。示例为 `GET /api/v1/admin/orders?user_id=1&status=PENDING_RECEIPT&page=1&page_size=10`。
 
 ```json
 {
@@ -134,6 +134,7 @@
     "list": [
       {
         "id": 4,
+        "user_id": 1,
         "order_no": "EM202612010123456789abcdef",
         "status": "PENDING_RECEIPT",
         "total_amount_cent": 1299,
@@ -161,24 +162,43 @@
 
 | HTTP / 业务码 | 触发场景 |
 | --- | --- |
-| `400 / 40001` | 订单 ID、分页、状态或发货请求字段不合法 |
+| `400 / 40001` | 订单 ID、用户 ID、分页、状态或发货请求字段不合法 |
 | `400 / 40003` | 订单状态不可发货，或与已保存的物流信息冲突 |
 | `401 / 40101` | 缺少或无效的登录凭证 |
 | `403 / 40301` | 使用普通用户凭证访问管理端 |
 | `403 / 40302` | 管理员账号已禁用 |
 | `404 / 40401` | 订单不存在 |
 
-## 待实现的售后接口
+## 售后接口
 
 以下为首版整单售后规则。用户端接口需登录，管理端审核需使用 `ADMIN` 角色凭证。 [Issue #29 确认记录](https://github.com/rinkit7/e-mall/issues/29#issuecomment-7312054487)
 
-| 方法与路径 | 契约草案 |
+用户端申请、列表和详情已实现。管理端审核与退款接口待交付。
+
+| 方法与路径 | 参数与返回 |
 | --- | --- |
 | `POST /api/v1/after-sales` | 请求 `{order_id,reason}`；`reason` 去除首尾空白后为 1–500 字符，校验本人订单归属后返回售后对象。 |
-| `GET /api/v1/after-sales` | 按创建时间倒序分页返回本人订单关联的售后记录，列表项额外携带 `order_no`。 |
-| `GET /api/v1/after-sales/{id}` | 售后详情预留路径，用户端当前未调用。 |
+| `GET /api/v1/after-sales` | 可省略 `page` 和 `page_size`。返回本人记录的 `{list,total,page,page_size}`，按创建时间、售后 ID 倒序，默认第 1 页、每页 10 条，上限 50 条。超页保留 `total` 并返回空列表。 |
+| `GET /api/v1/after-sales/{id}` | `id` 为正整数售后记录 ID。返回本人订单关联的售后对象。 |
 
-售后对象包含 `id`、`order_id`、`status`、`reason`、`refunded_amount_cent`（未退款时为 `null`）、`created_at`、`resolved_at`（未完结时为 `null`）。售后进度独立展示，订单主状态保持 `COMPLETED`。
+订单详情内嵌的售后对象包含相同业务字段。三个独立售后接口额外返回 `order_no`。申请或查询详情成功的响应示例如下，列表的 `list` 使用同样的对象。售后进度独立展示，订单主状态保持 `COMPLETED`。
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "id": 2,
+    "order_id": 3,
+    "order_no": "EM202611240003",
+    "status": "PENDING",
+    "reason": "商品有破损",
+    "refunded_amount_cent": null,
+    "created_at": "2026-12-01T19:20:00+08:00",
+    "resolved_at": null
+  }
+}
+```
 
 ### 申请与审核规则
 
@@ -188,10 +208,10 @@
 
 | HTTP / 业务码 | 触发场景 |
 | --- | --- |
-| `400 / 40001` | 申请参数非法 |
+| `400 / 40001` | 申请参数、售后 ID 或分页非法 |
 | `400 / 40003` | 订单状态不符、重复申请或已完结申请的审核结论冲突 |
 | `401 / 40101` | 缺少或无效的登录凭证 |
-| `403 / 40301` | 普通用户调用管理端审核接口 |
+| `403 / 40301` | 登录凭证的角色与目标接口不符 |
 | `404 / 40401` | 订单或申请不存在，或用户访问非本人记录 |
 
 审核事务与库存口径见[交易后端内部约定](../backend/trade-conventions.md#售后审核与模拟退款)，验收场景见[售后与模拟退款用例](../testing/integration-test-cases.md#售后与模拟退款)。

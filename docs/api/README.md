@@ -35,7 +35,7 @@
 | [认证、个人资料与收货地址](user-web-auth-user.md) | 已实现：验证码、注册、登录、个人资料读写、收货地址管理（认证接口公开）。 |
 | [分类与商品](user-web-product.md) | 已实现：分类树、商品分页检索、商品详情（均公开只读）。 |
 | [购物车](user-web-cart.md) | 已实现：列表查询、加购合并、修改数量、移除条目。 |
-| [订单与售后](user-web-order.md) | 已实现：创建订单、订单列表和详情、取消、模拟支付、确认收货。售后接口待实现。 |
+| [订单与售后](user-web-order.md) | 已实现：创建订单、订单列表和详情、取消、模拟支付、确认收货、售后申请及查询。售后审核和退款接口待交付。 |
 | [评价与站内消息](review-message-api.md) | 已实现：提交评价、公开查询商品评价、查询消息列表、标记已读、支付和发货通知。售后通知待接入。 |
 | [商品智能推荐](user-web-recommendation.md) | 已实现：支持游客冷启动热门推荐与登录用户五维混合个性化推荐。 |
 
@@ -49,7 +49,7 @@
 | 用户 | `GET /users`（支持 `keyword`、`status`、分页）、`PUT /users/{id}/status` | [AdminUserController](../../backend/src/main/java/com/campus/shop/controller/AdminUserController.java) |
 | 分类 | `GET /categories`、`POST /categories`、`PUT /categories/{id}`、`DELETE /categories/{id}` | [AdminCategoryController](../../backend/src/main/java/com/campus/shop/controller/AdminCategoryController.java) |
 | 商品与库存 | `GET /products`、`POST /products`、`GET /products/{id}`、`PUT /products/{id}`、`DELETE /products/{id}`、`GET /products/low-stock`、`PUT /products/{id}/status`、`PUT /products/{id}/stock` | [AdminProductController](../../backend/src/main/java/com/campus/shop/controller/AdminProductController.java) |
-| [订单与发货](user-web-order.md#管理端订单查询与发货已实现) | `GET /orders`（支持 `keyword`、`status`、分页）、`GET /orders/{id}`、`POST /orders/{id}/ship` | [AdminOrderController](../../backend/src/main/java/com/campus/shop/controller/AdminOrderController.java) |
+| [订单与发货](user-web-order.md#管理端订单查询与发货已实现) | `GET /orders`（支持 `keyword`、`status`、`user_id`、分页）、`GET /orders/{id}`、`POST /orders/{id}/ship` | [AdminOrderController](../../backend/src/main/java/com/campus/shop/controller/AdminOrderController.java) |
 | 统计 | `GET /stats/overview`、`GET /stats/categories` | [AdminStatsController](../../backend/src/main/java/com/campus/shop/controller/AdminStatsController.java) |
 | 系统配置 | `GET /configs`、`PUT /configs/{key}`（请求 `{"value":"..."}`） | [AdminConfigController](../../backend/src/main/java/com/campus/shop/controller/AdminConfigController.java) |
 

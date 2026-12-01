@@ -3,6 +3,8 @@ package com.campus.shop.dto;
 import com.campus.shop.entity.AfterSaleRequest;
 import com.campus.shop.entity.SalesOrder;
 import com.campus.shop.entity.SalesOrderItem;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -27,12 +29,15 @@ public record OrderResponse(Long id, String orderNo, String status, int totalAmo
         return value == null ? null : value.atOffset(ZoneOffset.ofHours(8));
     }
 
-    public record Summary(Long id, String orderNo, String status, int totalAmountCent,
+    public record AdminDetail(Long userId, @JsonUnwrapped OrderResponse order) {
+    }
+
+    public record Summary(Long id, Long userId, String orderNo, String status, int totalAmountCent,
                           String recipientName, String carrierName, String trackingNo,
                           OffsetDateTime createdAt, OffsetDateTime shippedAt) {
 
         public static Summary from(SalesOrder order) {
-            return new Summary(order.getId(), order.getOrderNo(), order.getStatus(), order.getTotalAmountCent(),
+            return new Summary(order.getId(), order.getUserId(), order.getOrderNo(), order.getStatus(), order.getTotalAmountCent(),
                     order.getRecipientName(), order.getCarrierName(), order.getTrackingNo(),
                     time(order.getCreatedAt()), time(order.getShippedAt()));
         }
@@ -49,11 +54,13 @@ public record OrderResponse(Long id, String orderNo, String status, int totalAmo
     }
 
     public record AfterSale(Long id, Long orderId, String status, String reason, Integer refundedAmountCent,
-                            OffsetDateTime createdAt, OffsetDateTime resolvedAt) {
+                            OffsetDateTime createdAt, OffsetDateTime resolvedAt,
+                            @JsonInclude(JsonInclude.Include.NON_NULL) String orderNo) {
 
-        private static AfterSale from(AfterSaleRequest request) {
+        public static AfterSale from(AfterSaleRequest request) {
             return new AfterSale(request.getId(), request.getOrderId(), request.getStatus(), request.getReason(),
-                    request.getRefundedAmountCent(), time(request.getCreatedAt()), time(request.getResolvedAt()));
+                    request.getRefundedAmountCent(), time(request.getCreatedAt()), time(request.getResolvedAt()),
+                    request.getOrderNo());
         }
     }
 }

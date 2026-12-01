@@ -40,8 +40,15 @@ public class OrderQueryService {
     }
 
     @Transactional(readOnly = true)
-    public PageResult<OrderResponse.Summary> adminList(String keyword, String status, int page, int pageSize) {
+    public PageResult<OrderResponse.Summary> adminList(String keyword, String status, Long userId, int page,
+                                                      int pageSize) {
         var query = new LambdaQueryWrapper<SalesOrder>();
+        if (userId != null) {
+            if (userId < 1) {
+                throw new BizException(ErrorCode.PARAM_INVALID, "用户 ID 必须是正整数");
+            }
+            query.eq(SalesOrder::getUserId, userId);
+        }
         if (keyword != null && !keyword.isBlank()) {
             String term = keyword.strip();
             query.and(match -> match.like(SalesOrder::getOrderNo, term)
@@ -54,12 +61,13 @@ public class OrderQueryService {
 
     @Transactional(readOnly = true)
     public OrderResponse detail(long userId, long id) {
-        return detail(ownedBy(userId), id);
+        return toResponses(List.of(findOrder(ownedBy(userId), id))).get(0);
     }
 
     @Transactional(readOnly = true)
-    public OrderResponse adminDetail(long id) {
-        return detail(new LambdaQueryWrapper<>(), id);
+    public OrderResponse.AdminDetail adminDetail(long id) {
+        SalesOrder order = findOrder(new LambdaQueryWrapper<>(), id);
+        return new OrderResponse.AdminDetail(order.getUserId(), toResponses(List.of(order)).get(0));
     }
 
     private Page<SalesOrder> selectPage(LambdaQueryWrapper<SalesOrder> query, String status, int page, int pageSize) {
@@ -77,7 +85,7 @@ public class OrderQueryService {
         return orders.selectPage(new Page<>(page, pageSize), query);
     }
 
-    private OrderResponse detail(LambdaQueryWrapper<SalesOrder> query, long id) {
+    private SalesOrder findOrder(LambdaQueryWrapper<SalesOrder> query, long id) {
         if (id < 1) {
             throw new BizException(ErrorCode.PARAM_INVALID, "订单 ID 必须是正整数");
         }
@@ -85,7 +93,7 @@ public class OrderQueryService {
         if (order == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "订单不存在");
         }
-        return toResponses(List.of(order)).get(0);
+        return order;
     }
 
     private List<OrderResponse> toResponses(List<SalesOrder> rows) {
