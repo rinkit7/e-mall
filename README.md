@@ -52,10 +52,18 @@ mvn "-Dspring-boot.run.jvmArguments=-Duser.timezone=Asia/Shanghai" spring-boot:r
 
 ### 3. 启动前端
 
-用户端开发与构建使用 Node.js 18.x 或 20+，并需要 npm。从仓库根目录启动用户端开发服务器，默认监听 `http://localhost:5173`。代理与联调配置见[用户端说明](user-web/README.md)。
+用户端与运营后台开发与构建使用 Node.js 18.x 或 20+（推荐 22+），并需要 npm。从仓库根目录启动用户端开发服务器，默认监听 `http://localhost:5173`，代理与联调配置见[用户端说明](user-web/README.md)。
 
 ```bash
 cd user-web
+npm ci
+npm run dev
+```
+
+运营后台开发服务器默认监听 `http://localhost:5174`，接口代理、测试与模块联调状态见[运营后台说明](admin-web/README.md)。
+
+```bash
+cd admin-web
 npm ci
 npm run dev
 ```

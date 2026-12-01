@@ -1,0 +1,279 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import {
+  buildCategoryNameMap,
+  buildCategoryTreeOptions,
+  buildProductSavePayload,
+  clampPageSize,
+  createEmptyOverviewStats,
+  createLatestRequestGuard,
+  getUserDisplayLabel,
+  normalizeCategoryPayload,
+  normalizeCategoryStatus,
+  parseTargetStock,
+  safeRedirectPath,
+} from '../src/utils/domain.js'
+import {
+  centToYuan,
+  cleanQueryParams,
+  formatMetric,
+  formatPrice,
+  yuanToCent,
+} from '../src/utils/format.js'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const adminWebRoot = path.resolve(__dirname, '..')
+const repoRoot = path.resolve(adminWebRoot, '..')
+
+function walkFiles(dir) {
+  const entries = fs.readdirSync(dir, { withFileTypes: true })
+  const out = []
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) {
+      out.push(...walkFiles(full))
+    } else {
+      out.push(full)
+    }
+  }
+  return out
+}
+
+test('buildProductSavePayload omits stock_quantity, status, images, and unchanged cover_url on edit', () => {
+  const payload = buildProductSavePayload(
+    {
+      id: 12,
+      name: '  中性笔  ',
+      category_id: 5,
+      priceYuan: 12.5,
+      originalPriceYuan: 15,
+      stock_quantity: 10,
+      cover_url: ' https://img.example.com/pen.png ',
+      description: '<p>好写</p>',
+    },
+    { isEdit: true, originalStock: 10, originalCoverUrl: 'https://img.example.com/pen.png' }
+  )
+
+  assert.equal(payload.name, '中性笔')
+  assert.equal(payload.category_id, 5)
+  assert.equal(payload.price_cent, 1250)
+  assert.equal(payload.original_price_cent, 1500)
+  assert.equal(payload.description, '<p>好写</p>')
+  assert.equal('cover_url' in payload, false)
+  assert.equal('stock_quantity' in payload, false)
+  assert.equal('status' in payload, false)
+  assert.equal('images' in payload, false)
+})
+
+test('buildProductSavePayload sends explicit empty cover_url when clearing existing cover and includes changed stock', () => {
+  const payload = buildProductSavePayload(
+    {
+      id: 12,
+      name: '笔记本',
+      category_id: 6,
+      priceYuan: 9.9,
+      originalPriceYuan: null,
+      stock_quantity: 25,
+      cover_url: '   ',
+      description: '',
+    },
+    { isEdit: true, originalStock: 10, originalCoverUrl: 'https://img.example.com/old.png' }
+  )
+
+  assert.equal(payload.stock_quantity, 25)
+  assert.equal(payload.original_price_cent, null)
+  assert.equal(payload.cover_url, '')
+  assert.equal('status' in payload, false)
+})
+
+test('parseTargetStock rejects empty/invalid inputs and allows explicit 0 or positive integers', () => {
+  assert.equal(parseTargetStock(null).valid, false)
+  assert.equal(parseTargetStock(undefined).valid, false)
+  assert.equal(parseTargetStock('').valid, false)
+  assert.equal(parseTargetStock(-1).valid, false)
+  assert.equal(parseTargetStock(1.5).valid, false)
+  assert.equal(parseTargetStock('abc').valid, false)
+
+  assert.deepEqual(parseTargetStock(0), { valid: true, value: 0 })
+  assert.deepEqual(parseTargetStock(12), { valid: true, value: 12 })
+})
+
+test('createEmptyOverviewStats resets all overview metrics to null', () => {
+  const empty = createEmptyOverviewStats()
+  assert.deepEqual(empty, {
+    user_count: null,
+    today_new_user_count: null,
+    product_count: null,
+    on_sale_count: null,
+    off_sale_count: null,
+    low_stock_count: null,
+    category_count: null,
+    address_count: null,
+  })
+})
+
+test('createLatestRequestGuard ignores stale edit detail after opening create dialog or closing', () => {
+  const guard = createLatestRequestGuard()
+  const editToken = guard.next()
+  assert.equal(guard.isCurrent(editToken), true)
+
+  // 在编辑详情返回前点击「新增商品」
+  const createToken = guard.next()
+  assert.equal(guard.isCurrent(editToken), false)
+  assert.equal(guard.isCurrent(createToken), true)
+
+  // 关闭弹窗使所有在途请求失效
+  guard.invalidate()
+  assert.equal(guard.isCurrent(createToken), false)
+})
+
+test('buildProductSavePayload includes default stock and ON_SALE status on create', () => {
+  const payload = buildProductSavePayload(
+    {
+      name: '台灯',
+      category_id: 3,
+      priceYuan: 49.99,
+      originalPriceYuan: '',
+      stock_quantity: 8,
+      cover_url: '',
+      description: '护眼',
+    },
+    { isEdit: false }
+  )
+
+  assert.equal(payload.price_cent, 4999)
+  assert.equal(payload.original_price_cent, null)
+  assert.equal(payload.stock_quantity, 8)
+  assert.equal(payload.status, 'ON_SALE')
+})
+
+test('category helpers normalize parent_id=0 and integer status 1/0', () => {
+  assert.equal(normalizeCategoryStatus(1), 1)
+  assert.equal(normalizeCategoryStatus('1'), 1)
+  assert.equal(normalizeCategoryStatus('ENABLED'), 1)
+  assert.equal(normalizeCategoryStatus(0), 0)
+  assert.equal(normalizeCategoryStatus('DISABLED'), 0)
+  assert.equal(normalizeCategoryStatus(null), 0)
+
+  const rootPayload = normalizeCategoryPayload({
+    name: '  文具  ',
+    parent_id: null,
+    icon_url: '  ',
+    sort: 2,
+    status: 'ENABLED',
+  })
+  assert.deepEqual(rootPayload, {
+    name: '文具',
+    parent_id: 0,
+    icon_url: null,
+    sort: 2,
+    status: 1,
+  })
+
+  const childPayload = normalizeCategoryPayload({
+    name: '笔类',
+    parent_id: 1,
+    icon_url: '/icons/pen.png',
+    sort: 0,
+    status: 0,
+  })
+  assert.deepEqual(childPayload, {
+    name: '笔类',
+    parent_id: 1,
+    icon_url: '/icons/pen.png',
+    sort: 0,
+    status: 0,
+  })
+})
+
+test('buildCategoryTreeOptions disables self and descendants and buildCategoryNameMap flattens all levels', () => {
+  const tree = [
+    {
+      id: 1,
+      name: '文具',
+      children: [
+        {
+          id: 2,
+          name: '笔类',
+          children: [{ id: 3, name: '中性笔', children: [] }],
+        },
+        { id: 4, name: '本册', children: [] },
+      ],
+    },
+    { id: 5, name: '数码', children: [] },
+  ]
+
+  const options = buildCategoryTreeOptions(tree, 2)
+  assert.equal(options[0].disabled, false)
+  assert.equal(options[0].children[0].disabled, true)
+  assert.equal(options[0].children[0].children[0].disabled, true)
+  assert.equal(options[0].children[1].disabled, false)
+  assert.equal(options[1].disabled, false)
+
+  const nameMap = buildCategoryNameMap(tree)
+  assert.equal(nameMap.get(1), '文具')
+  assert.equal(nameMap.get(2), '笔类')
+  assert.equal(nameMap.get(3), '中性笔')
+  assert.equal(nameMap.get(4), '本册')
+  assert.equal(nameMap.get(5), '数码')
+})
+
+test('user display, pagination clamp, formatting, query cleaning, and redirect guards behave cleanly', () => {
+  assert.equal(getUserDisplayLabel({ id: 1, nickname: '小明', student_no: '2023001' }), '小明')
+  assert.equal(getUserDisplayLabel({ id: 1, nickname: '', student_no: '2023001' }), '2023001')
+  assert.equal(getUserDisplayLabel({ id: 9 }), '#9')
+  assert.equal(getUserDisplayLabel(null), '该用户')
+
+  assert.equal(clampPageSize(100), 50)
+  assert.equal(clampPageSize(0), 10)
+  assert.equal(clampPageSize(20), 20)
+
+  assert.equal(yuanToCent(19.9), 1990)
+  assert.equal(yuanToCent(null), null)
+  assert.equal(centToYuan(1990), 19.9)
+  assert.equal(centToYuan(null), null)
+  assert.equal(formatPrice(1990), '¥19.90')
+  assert.equal(formatMetric(null, ' 个'), '—')
+  assert.equal(formatMetric(0, ' 个'), '0 个')
+
+  assert.deepEqual(
+    cleanQueryParams({ page: 1, keyword: '  ', status: '', category_id: null, valid: 'ok' }),
+    { page: 1, valid: 'ok' }
+  )
+
+  assert.equal(safeRedirectPath('/product/list'), '/product/list')
+  assert.equal(safeRedirectPath('//evil.example'), '/dashboard')
+  assert.equal(safeRedirectPath('/login?redirect=/users'), '/dashboard')
+  assert.equal(safeRedirectPath(undefined), '/dashboard')
+})
+
+test('source tree has no duplicate root src directory and no calls to unimplemented endpoints or broken routes', () => {
+  assert.equal(fs.existsSync(path.join(repoRoot, 'src')), false)
+
+  const srcFiles = walkFiles(path.join(adminWebRoot, 'src'))
+  const forbiddenPatterns = [
+    '/admin/auth/logout',
+    '/admin/auth/me',
+    '/admin/users/${id}/role',
+    '/admin/stock-logs',
+    '/admin/products/stock',
+    '/admin/dashboard',
+    "push('/user/list')",
+    'row.username',
+  ]
+
+  for (const file of srcFiles) {
+    const content = fs.readFileSync(file, 'utf8')
+    for (const pattern of forbiddenPatterns) {
+      assert.equal(
+        content.includes(pattern),
+        false,
+        `${path.relative(adminWebRoot, file)} should not contain ${pattern}`
+      )
+    }
+  }
+})
