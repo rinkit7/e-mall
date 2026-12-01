@@ -170,12 +170,28 @@
 
 ## 待实现的售后接口
 
+以下为首版整单售后规则。用户端接口需登录，管理端审核需使用 `ADMIN` 角色凭证。 [Issue #29 确认记录](https://github.com/rinkit7/e-mall/issues/29#issuecomment-7312054487)
+
 | 方法与路径 | 契约草案 |
 | --- | --- |
 | `POST /api/v1/after-sales` | 请求 `{order_id,reason}`；`reason` 去除首尾空白后为 1–500 字符，校验本人订单归属后返回售后对象。 |
 | `GET /api/v1/after-sales` | 按创建时间倒序分页返回本人订单关联的售后记录，列表项额外携带 `order_no`。 |
 | `GET /api/v1/after-sales/{id}` | 售后详情预留路径，用户端当前未调用。 |
 
-售后对象包含 `id`、`order_id`、`status`、`reason`、`refunded_amount_cent`（未退款时为 `null`）、`created_at`、`resolved_at`（未完结时为 `null`）。售后进度独立展示，不覆盖订单主状态。
+售后对象包含 `id`、`order_id`、`status`、`reason`、`refunded_amount_cent`（未退款时为 `null`）、`created_at`、`resolved_at`（未完结时为 `null`）。售后进度独立展示，订单主状态保持 `COMPLETED`。
 
-用户端当前按已完成订单整单单次申请及 `PENDING`、`REJECTED`、`REFUNDED` 三种状态实现：初始状态为 `PENDING`，订单状态不符或重复申请返回 `40003`，参数非法返回 `40001`，非本人或不存在的订单返回 `40401`。可申请售后的订单状态范围、正式状态枚举、退款库存处理及未支付超时关单策略由交易模块定稿后同步更新。
+### 申请与审核规则
+
+- 本人仅可对已完成订单整单申请一次。申请成功置为 `PENDING`，驳回后仍计为已申请。重复或并发申请只生成一条记录，未成功的重复请求返回 `40003`。
+- 管理员可将 `PENDING` 申请驳回为 `REJECTED`，或批准并执行全额模拟退款，直接转为 `REFUNDED`。两种结果均写入 `resolved_at`。驳回时退款金额为 `null`。批准时服务端以已支付订单的 `orders.total_amount_cent` 作为首版实付金额，写入 `refunded_amount_cent`。
+- 审核已完结的申请时，提交相同结论返回当前记录，保留首次处理时间和退款金额。尝试改为另一结论返回 `40003`。
+
+| HTTP / 业务码 | 触发场景 |
+| --- | --- |
+| `400 / 40001` | 申请参数非法 |
+| `400 / 40003` | 订单状态不符、重复申请或已完结申请的审核结论冲突 |
+| `401 / 40101` | 缺少或无效的登录凭证 |
+| `403 / 40301` | 普通用户调用管理端审核接口 |
+| `404 / 40401` | 订单或申请不存在，或用户访问非本人记录 |
+
+审核事务与库存口径见[交易后端内部约定](../backend/trade-conventions.md#售后审核与模拟退款)，验收场景见[售后与模拟退款用例](../testing/integration-test-cases.md#售后与模拟退款)。
