@@ -38,5 +38,6 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 | --- | --- | --- |
 | [#16](https://github.com/rinkit7/e-mall/pull/16) | 运营后台。收拢重复源码，补齐锁文件，对接现有管理端 API，修复商品编辑、分类、图表和库存分页，标记待交付入口。 | 前端 10 项测试及构建通过，后端 60 项测试及打包通过。真实联调结果见[后台自测记录](../admin-web/README.md#自测记录)。 |
 | [#25](https://github.com/rinkit7/e-mall/pull/25) | 团队协作。建立项目进度页，明确 PR 文档规范和浏览器冒烟测试的环境要求。 | 15 份 Markdown、102 处相对引用和 6 个 JSON 示例核查通过。Node.js 24.14.1 构建通过，39 项浏览器 Mock 冒烟通过。 |
-| [#26](https://github.com/rinkit7/e-mall/pull/26) | 用户端。首页「猜你喜欢」接入混合推荐接口，游客热门与登录个性化分流，卡片展示推荐理由；同步更新用户端说明与推荐契约的前端接入节。复核后修正真实账号降级到 Mock 时的推荐身份口径，避免冒用演示账号偏好。 | `npm run build` 通过。Node.js 22.22.2 + Chrome 无头 Mock 冒烟 **PASS 46 / FAIL 0**，新增 7 条推荐断言（游客热门、理由取值、条数上限、登录后个性化、卡片字段复用、真实账号降级按游客推荐）。真实接口联调待 `VITE_USE_MOCK=false` 环境执行。 |
+| [#26](https://github.com/rinkit7/e-mall/pull/26) | 用户端。首页「猜你喜欢」接入混合推荐接口，游客热门与登录个性化分流，卡片展示推荐理由；同步更新用户端说明与推荐契约的前端接入节。复核后修正真实账号降级到 Mock 时的推荐身份口径，避免冒用演示账号偏好。 | `npm run build` 通过。Node.js 22.22.2 + Chrome 无头 Mock 冒烟 **PASS 46 / FAIL 0**，新增 7 条推荐断言（游客热门、理由取值、条数上限、登录后个性化、卡片字段复用、真实账号降级按游客推荐）。真实接口联调由 PR #27 补做。 |
+| [#27](https://github.com/rinkit7/e-mall/pull/27) | 测试。把用户端 39 条集成用例落成可重复执行脚本（`docs/testing/scripts`），新增关闭 Mock 的浏览器复验入口 `npm run test:real`，并在真实后端 + 独立 MySQL 测试库上执行登记结果。 | 真实接口联调 **130 项断言全 PASS**：DATA 14、MAIN 44、STOCK/CANCEL/IDEM 23、REV/MSG 31、REC 18，加浏览器复验 14。39 条用例执行 37 条，MAIN-07 与 CANCEL-03 因接口未交付阻塞。 |
 | [#28](https://github.com/rinkit7/e-mall/pull/28) | 交易履约。交付管理端订单分页、详情和发货，接入发货通知。 | Maven 64 项测试通过。MySQL 与 Chrome 验证管理员接口发货、并发与回滚，以及同单收货评价。 |
