@@ -14,7 +14,9 @@ npm ci
 npm run dev
 ```
 
-默认端口 `5174`，`/api` 代理至 `http://localhost:8080`。
+默认端口 `5174`，`/api` 代理至 `http://localhost:8080`（仅对 `npm run dev` 生效）。
+
+> **生产部署说明**：`src/api/request.js` 使用相对路径 `/api/v1`，`npm run preview` 与纯静态托管不带接口代理。部署 `dist/` 时须与后端同源部署，或通过 Nginx 等反向代理将 `/api/` 转发至后端服务。
 
 ```bash
 npm test       # 运行契约与纯函数单元测试（node --test）
