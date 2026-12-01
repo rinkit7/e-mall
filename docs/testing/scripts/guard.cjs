@@ -1,0 +1,182 @@
+/**
+ * GUARD：重置保护与账号状态的反向用例
+ *
+ * 覆盖复核提出的两类误操作：
+ *   1. 表结构与本项目一致、但并非本脚本创建的库被误清空（GUARD-01 ~ 05）
+ *   2. 停用的管理员在重置后被动启用（GUARD-06）
+ *
+ * GUARD-06 会重置主测试库，脚本末尾把管理员状态恢复成运行前的值，因此
+ * 需要放在执行顺序的最后（见 README）。前置：主库已由 init.cjs 接管。
+ */
+const {
+  record,
+  sql,
+  sqlNum,
+  resetDb,
+  importSql,
+  listTables,
+  ensureDatabase,
+  assertResettable,
+  captureAdmins,
+  mysql,
+  summary,
+  DB,
+  MARKER_TABLE,
+  ADMIN_PASSWORD,
+  post
+} = require('./lib.cjs')
+
+const SCHEMA = 'docs/database/sql/schema.sql'
+const SEED = 'docs/database/sql/seed.sql'
+const newDb = (suffix) => `${DB}_guard_${suffix}`
+const dropDb = (db) => mysql(['-e', `DROP DATABASE IF EXISTS \`${db}\``])
+const hasMarker = (db) => listTables(db).some((t) => t.toLowerCase() === MARKER_TABLE)
+
+/** 断言某次调用被拒绝，且原因里包含期望的关键词 */
+const expectReject = (fn, keyword) => {
+  try {
+    fn()
+    return { rejected: false, msg: '未抛出异常，重置被放行' }
+  } catch (e) {
+    return { rejected: true, msg: e.message, matched: e.message.includes(keyword) }
+  }
+}
+
+const sharedDb = newDb('shared')
+const emptyDb = newDb('empty')
+const plainDb = newDb('plain').replace(/_test_?/g, '_') // 去掉 test 标识，用于库名校验
+
+/** 记录 GUARD-06 开始前的管理员状态，异常中断时按它兜底恢复 */
+let adminGuard = null // { loginName, status }
+
+const main = async () => {
+  /* ---------- GUARD-01 空库首次接管 ---------- */
+  dropDb(emptyDb)
+  ensureDatabase(emptyDb)
+  await resetDb({ db: emptyDb })
+  const t1 = sqlNum(
+    `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name<>'${MARKER_TABLE}'`,
+    emptyDb
+  )
+  record('GUARD-01 空库首次接管成功', t1 === 13 && hasMarker(emptyDb), `业务表=${t1} 标记=${hasMarker(emptyDb)}`)
+
+  /* ---------- GUARD-02 已接管库可重复重置 ---------- */
+  let again
+  try {
+    await resetDb({ db: emptyDb })
+    again = { ok: true }
+  } catch (e) {
+    again = { ok: false, msg: e.message }
+  }
+  const t2 = sqlNum('SELECT COUNT(*) FROM product', emptyDb)
+  record('GUARD-02 已接管库可重复重置', again.ok && t2 === 5, again.ok ? `商品数=${t2}` : again.msg.slice(0, 90))
+
+  /* ---------- GUARD-03 同结构但无标记的库拒绝重置（P1 反向用例） ---------- */
+  dropDb(sharedDb)
+  ensureDatabase(sharedDb)
+  importSql(SCHEMA, sharedDb)
+  importSql(SEED, sharedDb)
+  sql("UPDATE product SET name='共享联调库商品，不得被删' WHERE id=1", sharedDb)
+  const beforeCount = sqlNum('SELECT COUNT(*) FROM product', sharedDb)
+
+  const reject = expectReject(() => assertResettable(sharedDb), MARKER_TABLE)
+  record('GUARD-03 同结构无标记库拒绝重置', reject.rejected && reject.matched,
+    reject.rejected ? `原因=${reject.msg.slice(0, 70)}…` : reject.msg)
+
+  // 拒绝必须发生在任何 DROP 之前：表结构与数据都还在
+  const afterCount = sqlNum('SELECT COUNT(*) FROM product', sharedDb)
+  const keptName = sql('SELECT name FROM product WHERE id=1', sharedDb).out
+  record('GUARD-03 拒绝时未执行任何 DROP',
+    afterCount === beforeCount && keptName.includes('共享联调库'),
+    `商品数 ${beforeCount}→${afterCount}，商品名仍为「${keptName.slice(0, 10)}…」`)
+
+  /* ---------- GUARD-04 显式确认后可接管 ---------- */
+  const prevForce = process.env.IT_DB_ALLOW_RESET
+  process.env.IT_DB_ALLOW_RESET = '1'
+  let adopted
+  try {
+    await resetDb({ db: sharedDb })
+    adopted = { ok: true }
+  } catch (e) {
+    adopted = { ok: false, msg: e.message }
+  } finally {
+    if (prevForce === undefined) delete process.env.IT_DB_ALLOW_RESET
+    else process.env.IT_DB_ALLOW_RESET = prevForce
+  }
+  const adoptedName = sql('SELECT name FROM product WHERE id=1', sharedDb).out
+  record('GUARD-04 显式 IT_DB_ALLOW_RESET=1 可接管',
+    adopted.ok && hasMarker(sharedDb) && !adoptedName.includes('共享联调库'),
+    adopted.ok ? `已接管并写入标记，商品名复原为「${adoptedName.slice(0, 8)}」` : adopted.msg.slice(0, 100))
+
+  /* ---------- GUARD-05 库名与系统库校验 ---------- */
+  const nameReject = expectReject(() => assertResettable(plainDb), 'test')
+  const sysReject = expectReject(() => assertResettable('mysql'), '系统库')
+  record('GUARD-05 库名不含 test 被拒绝', nameReject.rejected && nameReject.matched,
+    nameReject.rejected ? nameReject.msg.slice(0, 56) : nameReject.msg)
+  record('GUARD-05 系统库被拒绝', sysReject.rejected && sysReject.matched,
+    sysReject.rejected ? sysReject.msg.slice(0, 40) : sysReject.msg)
+
+  /* ---------- GUARD-06 停用管理员重置后仍不可登录（P2 反向用例） ---------- */
+  const originals = captureAdmins(DB)
+  if (!ADMIN_PASSWORD || !originals.length) {
+    record('GUARD-06 停用管理员重置后仍不可登录', false,
+      !originals.length ? '主库无 ADMIN 账号，请先执行 init.cjs（阻塞）' : '未设置 IT_ADMIN_PASSWORD（阻塞）')
+  } else {
+    const loginName = originals[0][0]
+    const originalStatus = originals[0][3] || 'ACTIVE'
+    adminGuard = { loginName, status: originalStatus }
+    const setStatus = (s) => sql(`UPDATE user_account SET status='${s}' WHERE login_name='${loginName}'`, DB)
+    const tryLogin = () => post('/admin/auth/login', { body: { username: loginName, password: ADMIN_PASSWORD } })
+    try {
+      await resetDb({ db: DB, keepAdmin: true })
+      setStatus('ACTIVE')
+      const baseline = await tryLogin()
+      record('GUARD-06 基线启用状态可登录', baseline.code === 0, `账号=${loginName} code=${baseline.code}`)
+
+      setStatus('DISABLED')
+      const disabled = await tryLogin()
+      record('GUARD-06 停用后登录返回 40302', disabled.code === 40302, `HTTP=${disabled.status} code=${disabled.code}`)
+
+      // 带 keepAdmin 重置：状态必须原样保留，不能被恢复语句写成 ACTIVE
+      await resetDb({ db: DB, keepAdmin: true })
+      const statusAfter = sql(`SELECT status FROM user_account WHERE login_name='${loginName}'`, DB).out
+      const relogin = await tryLogin()
+      record('GUARD-06 重置后状态保持 DISABLED', statusAfter === 'DISABLED', `状态=${statusAfter}`)
+      record('GUARD-06 重置后仍返回 40302', relogin.code === 40302, `HTTP=${relogin.status} code=${relogin.code}`)
+    } finally {
+      setStatus(originalStatus)
+      adminGuard = null
+    }
+    const restored = await tryLogin()
+    record('GUARD-06 收尾恢复原状态可登录', restored.code === 0, `状态已恢复为 ${originalStatus}`)
+  }
+
+  /* ---------- 清理 ---------- */
+  for (const db of [sharedDb, emptyDb, plainDb]) dropDb(db)
+  const remaining = [sharedDb, emptyDb, plainDb].filter((db) => {
+    const r = mysql(['-N', '-B', '-e', `SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name='${db}'`])
+    return r.out !== '0'
+  })
+  record('GUARD 清理临时库', remaining.length === 0,
+    remaining.length ? `未删除：${remaining.join(', ')}` : `${sharedDb} / ${emptyDb} / ${plainDb} 已删除`)
+
+  const code = summary()
+  process.exit(code ? 1 : 0)
+}
+
+main().catch((e) => {
+  console.log('ERR', e.message)
+  // 兜底：异常中断时把管理员恢复到运行前状态，避免主库停在 DISABLED
+  try {
+    if (adminGuard) {
+      mysql([DB, '-e', `UPDATE user_account SET status='${adminGuard.status}' WHERE login_name='${adminGuard.loginName}'`])
+      console.log(`[guard] 已恢复 ${adminGuard.loginName} 为 ${adminGuard.status}`)
+    }
+  } catch {}
+  for (const db of [sharedDb, emptyDb, plainDb]) {
+    try {
+      dropDb(db)
+    } catch {}
+  }
+  process.exit(1)
+})

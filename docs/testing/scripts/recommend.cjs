@@ -21,7 +21,8 @@ const reasonOf = (list) => list.map((p) => `${p.name}｜${p.reason}`).join(' / '
 const idsOf = (list) => list.map((p) => p.id)
 
 const main = async () => {
-  await resetDb()
+  // 保留管理员：后续 guard 组要用它验证停用账号在重置后的状态
+  await resetDb({ keepAdmin: true })
 
   /* ---------- IT-REC-01 冷启动推荐 ---------- */
   const guest = await get('/recommendations?limit=10')
