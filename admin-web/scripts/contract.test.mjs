@@ -326,6 +326,67 @@ test('order page is wired to real admin order endpoints with POST ship', () => {
   assert.match(orderPage, /detailGuard\.next\(\)/)
 })
 
+/**
+ * 按 GitHub 的标题锚点规则生成 slug：保留字母与数字（含中文），
+ * 去掉标点，空格转连字符，连续连字符合并。
+ */
+function githubSlug(heading) {
+  return heading
+    .trim()
+    .toLowerCase()
+    .replace(/`/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[^\p{L}\p{N}\-_ \t]/gu, '')
+    .replace(/[ \t]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+}
+
+function headingSlugs(markdownPath) {
+  const content = fs.readFileSync(markdownPath, 'utf8')
+  return new Set(
+    content
+      // 仓库在 Windows 检出为 CRLF，先统一换行再匹配标题
+      .split(/\r?\n/)
+      .map((line) => line.match(/^#{1,6}\s+(.*)$/))
+      .filter(Boolean)
+      .map((match) => githubSlug(match[1]))
+  )
+}
+
+test('pending module contract hints resolve to existing docs and headings', () => {
+  const hints = []
+  for (const file of walkFiles(path.join(adminWebRoot, 'src'))) {
+    if (!file.endsWith('.vue')) continue
+    const content = fs.readFileSync(file, 'utf8')
+    for (const match of content.matchAll(/contract-hint="([^"]+)"/g)) {
+      hints.push({ file: path.relative(adminWebRoot, file), hint: match[1] })
+    }
+  }
+
+  // 页面上的契约提示是给联调人点进去看的，缺少导航会让待交付模块无从核对
+  assert.equal(hints.length > 0, true, 'expected at least one contract-hint')
+
+  for (const { file, hint } of hints) {
+    const target = hint.match(/^([\w./-]+\.md)(?:#([^\s（()]+))?/)
+    assert.notEqual(target, null, `${file} 的 contract-hint 必须以仓库内 Markdown 路径开头：${hint}`)
+
+    const [, relativeDoc, anchor] = target
+    const docPath = path.join(repoRoot, relativeDoc)
+    assert.equal(fs.existsSync(docPath), true, `${file} 指向的文档不存在：${relativeDoc}`)
+
+    if (anchor) {
+      const slugs = [...headingSlugs(docPath)]
+      const samples = slugs.slice(0, 5).map((slug) => `${relativeDoc}#${slug}`).join('、')
+      assert.equal(
+        slugs.includes(anchor),
+        true,
+        `${file} 指向的锚点在 ${relativeDoc} 中不存在：${anchor}；可用锚点示例：${samples}`
+      )
+    }
+  }
+})
+
 test('source tree has no duplicate root src directory and no calls to unimplemented endpoints or broken routes', () => {
   assert.equal(fs.existsSync(path.join(repoRoot, 'src')), false)
 
