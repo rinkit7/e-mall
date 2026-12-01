@@ -1,4 +1,4 @@
-const { record, sql, sqlExpectError, resetDb, mysql, runSqlText, summary, REPO } = require('./lib.cjs')
+const { record, sql, sqlNum, sqlExpectError, resetDb, mysql, runSqlText, summary, REPO } = require('./lib.cjs')
 const { execSync } = require('child_process')
 const fs = require('fs')
 const path = require('path')
@@ -6,7 +6,7 @@ const path = require('path')
 const main = async () => {
   /* ---------- IT-DATA-01 空库导入 ---------- */
   await resetDb()
-  const tables = Number(sql('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()').out)
+  const tables = sqlNum('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()')
   record('DATA-01 生成 13 张表', tables === 13, `表数=${tables}`)
 
   const want = {
@@ -22,7 +22,7 @@ const main = async () => {
     user_message: 4
   }
   const got = {}
-  for (const t of Object.keys(want)) got[t] = Number(sql(`SELECT COUNT(*) FROM ${t}`).out)
+  for (const t of Object.keys(want)) got[t] = sqlNum(`SELECT COUNT(*) FROM ${t}`)
   const diff = Object.keys(want).filter((t) => want[t] !== got[t])
   record('DATA-01 基线记录数一致', diff.length === 0,
     diff.length ? diff.map((t) => `${t}=${got[t]}(期望${want[t]})`).join(' ') : Object.entries(got).map(([k, v]) => `${k}=${v}`).join(' '))
@@ -74,25 +74,36 @@ const main = async () => {
   if (!oldSchema.includes('CREATE TABLE')) {
     record('DATA-05 旧库迁移', false, `提交 ${oldCommit} 中未找到初版 schema.sql，无法复现迁移基线（阻塞）`)
   } else {
-    const MDB = 'emall_migrate_test'
-    mysql(['-e', `DROP DATABASE IF EXISTS ${MDB}; CREATE DATABASE ${MDB} DEFAULT CHARACTER SET utf8mb4`])
-    const r = runSqlText(oldSchema, MDB)
-    record('DATA-05 初版 schema 导入成功', r.status === 0, r.status === 0 ? 'ok' : r.stderr.slice(0, 120))
-
-    const before = Number(sql('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()', MDB).out)
-    for (const m of ['001_align_order_schema.sql', '002_integrate_platform.sql']) {
-      const sqlText = fs.readFileSync(path.join(REPO, 'docs/database/sql/migrations', m), 'utf8')
-      const mr = runSqlText(sqlText, MDB)
-      record(`DATA-05 迁移 ${m.slice(0, 3)} 执行成功`, mr.status === 0, mr.status === 0 ? 'ok' : mr.stderr.slice(0, 150))
+    // 每次运行用独立库名，且不带 IF NOT EXISTS：撞名时创建失败即停，
+    // 绝不删除任何不是本次创建的库。
+    const MDB = `${process.env.IT_DB_NAME || 'emall_test'}_migrate_${Date.now().toString(36)}_${process.pid}`
+    const created = mysql(['-e', `CREATE DATABASE \`${MDB}\` DEFAULT CHARACTER SET utf8mb4`])
+    if (created.status !== 0) {
+      record('DATA-05 创建独立临时库', false, `库名=${MDB} 错误=${created.err.slice(0, 120)}`)
+      const code = summary()
+      process.exit(code ? 1 : 0)
     }
-    const after = Number(sql('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()', MDB).out)
-    const cols = Number(
-      sql(
+    record('DATA-05 创建独立临时库', true, MDB)
+    try {
+      const r = runSqlText(oldSchema, MDB)
+      record('DATA-05 初版 schema 导入成功', r.status === 0, r.status === 0 ? 'ok' : r.stderr.slice(0, 120))
+
+      const before = sqlNum('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()', MDB)
+      for (const m of ['001_align_order_schema.sql', '002_integrate_platform.sql']) {
+        const sqlText = fs.readFileSync(path.join(REPO, 'docs/database/sql/migrations', m), 'utf8')
+        const mr = runSqlText(sqlText, MDB)
+        record(`DATA-05 迁移 ${m.slice(0, 3)} 执行成功`, mr.status === 0, mr.status === 0 ? 'ok' : mr.stderr.slice(0, 150))
+      }
+      const after = sqlNum('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()', MDB)
+      const cols = sqlNum(
         "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user_account' AND column_name IN ('student_no','phone','avatar_url','gender','is_verified','points','status','updated_at')",
         MDB
-      ).out
-    )
-    record('DATA-05 新增表与列齐备', after >= before && cols === 8, `表 ${before}→${after}，新增列命中=${cols}/8`)
+      )
+      record('DATA-05 新增表与列齐备', after >= before && cols === 8, `表 ${before}→${after}，新增列命中=${cols}/8`)
+    } finally {
+      const drop = mysql(['-e', `DROP DATABASE IF EXISTS \`${MDB}\``])
+      record('DATA-05 清理本次临时库', drop.status === 0, drop.status === 0 ? `${MDB} 已删除` : drop.err.slice(0, 120))
+    }
   }
 
   const code = summary()

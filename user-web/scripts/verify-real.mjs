@@ -41,9 +41,16 @@ await new Promise((r) => ws.addEventListener('open', r))
 await send('Page.enable')
 await send('Runtime.enable')
 
+// 控制台错误全程累积，按页归集：中途某页报错不会因为后续导航而被清掉
+const pageReports = []
+let currentPath = '(未导航)'
+let pageStart = 0
+
 async function goto(path) {
+  pageReports.push({ path: currentPath, errors: consoleErrors.slice(pageStart) })
+  currentPath = path
+  pageStart = consoleErrors.length
   loaded = false
-  consoleErrors.length = 0
   await send('Page.navigate', { url: DEV + path })
   for (let i = 0; i < 60 && !loaded; i++) await sleep(50)
   await sleep(800)
@@ -191,7 +198,12 @@ const restored = await evaluate(`fetch('/api/v1/users/me', {
 }).then((r) => r.json()).then((b) => b?.data?.nickname || '')`)
 record('夹具昵称已还原', restored === '小明', `当前=${restored}`)
 
-record('复验过程无控制台报错', consoleErrors.length === 0, consoleErrors.slice(0, 2).join(' | ') || '无')
+pageReports.push({ path: currentPath, errors: consoleErrors.slice(pageStart) })
+const badPages = pageReports.filter((p) => p.errors.length)
+record('各页面均无控制台报错', badPages.length === 0,
+  badPages.length
+    ? badPages.map((p) => `${p.path}: ${p.errors[0]}`).join(' | ')
+    : `${pageReports.length} 次页面加载均无报错`)
 
 ws.close()
 const bad = rows.filter((r) => !r.ok)

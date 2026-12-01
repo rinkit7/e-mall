@@ -1,7 +1,7 @@
-const { record, sql, resetDb, get, post, put, del, login, summary } = require('./lib.cjs')
+const { record, sql, sqlNum, resetDb, get, post, put, del, login, summary } = require('./lib.cjs')
 
-const stockOf = (id) => Number(sql(`SELECT stock_quantity FROM product WHERE id=${id}`).out)
-const orderCount = () => Number(sql('SELECT COUNT(*) FROM orders').out)
+const stockOf = (id) => sqlNum(`SELECT stock_quantity FROM product WHERE id=${id}`)
+const orderCount = () => sqlNum('SELECT COUNT(*) FROM orders')
 const cartOf = async (t) => (await get('/cart/items', { token: t })).data || []
 
 async function clearCart(t) {
@@ -51,7 +51,7 @@ const main = async () => {
   record('STOCK-02 并发仅一笔成功', okCount === 1 && failCount === 1,
     `成功=${okCount} 失败(40003)=${failCount} 码=${r1.code}/${r2.code}`)
   record('STOCK-02 库存归零', stockOf(5) === 0, `库存=${stockOf(5)}`)
-  const deduct = Number(sql("SELECT COUNT(*) FROM stock_log WHERE product_id=5 AND type='DEDUCT'").out)
+  const deduct = sqlNum("SELECT COUNT(*) FROM stock_log WHERE product_id=5 AND type='DEDUCT'")
   record('STOCK-02 仅一条 DEDUCT 流水', deduct === 1, `流水条数=${deduct}`)
 
   /* ================= IT-STOCK-03 下架不可购 ================= */
@@ -85,7 +85,7 @@ const main = async () => {
     `status=${cancel1.data?.status}`)
   record('CANCEL-01 库存恢复到下单前', stockOf(1) === stockPre, `${afterDeduct} → ${stockOf(1)}（下单前 ${stockPre}）`)
   const itemCount = (await get(`/orders/${oid1}`, { token: t1 })).data?.items?.length
-  const release = Number(sql(`SELECT COUNT(*) FROM stock_log WHERE order_no='${no1}' AND type='RELEASE'`).out)
+  const release = sqlNum(`SELECT COUNT(*) FROM stock_log WHERE order_no='${no1}' AND type='RELEASE'`)
   record('CANCEL-01 单次 RELEASE 流水（按明细各一条）', release === itemCount, `流水=${release} 明细=${itemCount}`)
   const payAfterCancel = await post(`/orders/${oid1}/pay`, { token: t1 })
   record('CANCEL-01 取消后支付返回 40003', payAfterCancel.status === 400 && payAfterCancel.code === 40003,
@@ -112,7 +112,7 @@ const main = async () => {
   const n0 = orderCount()
   const first = await post('/orders', { token: t1, body: { cart_item_ids: ids1, address_id: 1 } })
   const second = await post('/orders', { token: t1, body: { cart_item_ids: ids1, address_id: 1 } })
-  const ded1 = Number(sql(`SELECT COUNT(*) FROM stock_log WHERE order_no='${first.data?.order_no}' AND type='DEDUCT'`).out)
+  const ded1 = sqlNum(`SELECT COUNT(*) FROM stock_log WHERE order_no='${first.data?.order_no}' AND type='DEDUCT'`)
   record('IDEM-01 二次提交返回 40401', second.status === 404 && second.code === 40401, `code=${second.code}`)
   record('IDEM-01 仅一笔订单与一次扣减',
     orderCount() === n0 + 1 && ded1 === 2,
@@ -120,16 +120,16 @@ const main = async () => {
 
   /* ================= IT-IDEM-02 重复支付 ================= */
   const pay1 = await post(`/orders/${first.data.id}/pay`, { token: t1 })
-  const salesAfter1 = Number(sql('SELECT sales_count FROM product WHERE id=1').out)
-  const msgAfter1 = Number(sql('SELECT COUNT(*) FROM user_message WHERE order_id=' + first.data.id).out)
+  const salesAfter1 = sqlNum('SELECT sales_count FROM product WHERE id=1')
+  const msgAfter1 = sqlNum('SELECT COUNT(*) FROM user_message WHERE order_id=' + first.data.id)
   await new Promise((r) => setTimeout(r, 1100))
   const pay2 = await post(`/orders/${first.data.id}/pay`, { token: t1 })
   record('IDEM-02 重复支付幂等返回当前对象',
     pay2.code === 0 && pay2.data?.status === 'PENDING_SHIPMENT' && pay2.data?.paid_at === pay1.data?.paid_at,
     `paid_at 一致=${pay2.data?.paid_at === pay1.data?.paid_at}`)
   record('IDEM-02 销量与通知不重复变更',
-    Number(sql('SELECT sales_count FROM product WHERE id=1').out) === salesAfter1 &&
-      Number(sql('SELECT COUNT(*) FROM user_message WHERE order_id=' + first.data.id).out) === msgAfter1,
+    sqlNum('SELECT sales_count FROM product WHERE id=1') === salesAfter1 &&
+      sqlNum('SELECT COUNT(*) FROM user_message WHERE order_id=' + first.data.id) === msgAfter1,
     `销量=${salesAfter1} 通知=${msgAfter1}`)
 
   /* ================= IT-IDEM-03 重复取消 ================= */
@@ -139,9 +139,9 @@ const main = async () => {
   const o3 = await post('/orders', { token: t1, body: { cart_item_ids: ids3, address_id: 1 } })
   const c31 = await post(`/orders/${o3.data.id}/cancel`, { token: t1 })
   const stockC = stockOf(1)
-  const rel1 = Number(sql(`SELECT COUNT(*) FROM stock_log WHERE order_no='${o3.data.order_no}' AND type='RELEASE'`).out)
+  const rel1 = sqlNum(`SELECT COUNT(*) FROM stock_log WHERE order_no='${o3.data.order_no}' AND type='RELEASE'`)
   const c32 = await post(`/orders/${o3.data.id}/cancel`, { token: t1 })
-  const rel2 = Number(sql(`SELECT COUNT(*) FROM stock_log WHERE order_no='${o3.data.order_no}' AND type='RELEASE'`).out)
+  const rel2 = sqlNum(`SELECT COUNT(*) FROM stock_log WHERE order_no='${o3.data.order_no}' AND type='RELEASE'`)
   record('IDEM-03 重复取消幂等', c32.code === 0 && c32.data?.status === 'CANCELLED' && c31.data?.status === 'CANCELLED',
     `status=${c32.data?.status}`)
   record('IDEM-03 库存与 RELEASE 不二次变化',

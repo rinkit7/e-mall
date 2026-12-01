@@ -1,4 +1,4 @@
-const { record, sql, resetDb, get, post, put, del, login, summary } = require('./lib.cjs')
+const { record, sql, sqlNum, resetDb, get, post, put, del, login, summary } = require('./lib.cjs')
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const uniq = Date.now().toString().slice(-8)
@@ -162,7 +162,7 @@ const main = async () => {
   record('MAIN-05 库存按件扣减', norm(stockBefore) === '1\t100\n2\t50\n3\t20' && stockAfter === '1\t97\n2\t49\n3\t19',
     `${stockBefore.replace(/\n/g, ' ')} → ${stockAfter.replace(/\n/g, ' ')}`)
 
-  const deduct = Number(sql("SELECT COUNT(*) FROM stock_log WHERE order_no='" + order.data?.order_no + "' AND type='DEDUCT'").out)
+  const deduct = sqlNum("SELECT COUNT(*) FROM stock_log WHERE order_no='" + order.data?.order_no + "' AND type='DEDUCT'")
   record('MAIN-05 写入 DEDUCT 流水', deduct === 3, `流水条数=${deduct}`)
 
   const cartEmpty = await get('/cart/items', { token: t1 })
@@ -177,17 +177,33 @@ const main = async () => {
     `code=${crossOrder.code}`)
 
   /* ================= IT-MAIN-06 模拟支付 ================= */
-  const salesBefore = Number(sql('SELECT sales_count FROM product WHERE id=1').out)
+  // 期望销量增量直接取自订单明细，避免写成固定数字
+  const expectDelta = {}
+  for (const it of detail.data?.items || []) {
+    expectDelta[it.product_id] = (expectDelta[it.product_id] || 0) + it.quantity
+  }
+  const soldIds = Object.keys(expectDelta)
+  const salesBefore = {}
+  for (const id of soldIds) salesBefore[id] = sqlNum(`SELECT sales_count FROM product WHERE id=${id}`)
+
   const pay = await post(`/orders/${orderId}/pay`, { token: t1 })
   record('MAIN-06 支付后转待发货', pay.code === 0 && pay.data?.status === 'PENDING_SHIPMENT',
     `status=${pay.data?.status} paid_at=${pay.data?.paid_at || '无'}`)
+  record('MAIN-06 写入 paid_at', !!pay.data?.paid_at, `paid_at=${pay.data?.paid_at || '无'}`)
   record('MAIN-06 金额与库存不变',
     pay.data?.total_amount_cent === 17696 && sql('SELECT stock_quantity FROM product WHERE id=1').out === '97',
     `金额=${pay.data?.total_amount_cent} 库存=${sql('SELECT stock_quantity FROM product WHERE id=1').out}`)
-  const payMsg = sql('SELECT COUNT(*) FROM user_message WHERE order_id=' + orderId + " AND title LIKE '%支付%'").out
-  record('MAIN-06 生成订单已支付通知', Number(payMsg) >= 1, `通知条数=${payMsg}`)
-  record('MAIN-06 销量按规则累加', Number(sql('SELECT sales_count FROM product WHERE id=1').out) >= salesBefore,
-    `${salesBefore} → ${sql('SELECT sales_count FROM product WHERE id=1').out}`)
+  const payMsg = sqlNum('SELECT COUNT(*) FROM user_message WHERE order_id=' + orderId + " AND title LIKE '%支付%'")
+  record('MAIN-06 生成订单已支付通知', payMsg === 1, `通知条数=${payMsg}`)
+
+  // 按订单明细逐商品断言精确增量（相等，而非「不减少」）
+  const salesAfter = {}
+  for (const id of soldIds) salesAfter[id] = sqlNum(`SELECT sales_count FROM product WHERE id=${id}`)
+  const deltaText = soldIds.map((id) => `p${id} ${salesBefore[id]}→${salesAfter[id]}(+${salesAfter[id] - salesBefore[id]})`).join(' ')
+  const salesOk = soldIds.length > 0 && soldIds.every((id) => salesAfter[id] - salesBefore[id] === expectDelta[id])
+  record('MAIN-06 销量按明细件数累加', salesOk, deltaText)
+  const salesLog = sqlNum("SELECT COUNT(*) FROM stock_log WHERE order_no='" + order.data?.order_no + "' AND type='SALES'")
+  record('MAIN-06 写入 SALES 流水', salesLog === soldIds.length, `流水条数=${salesLog} 明细数=${soldIds.length}`)
 
   /* ================= IT-MAIN-08 确认收货 ================= */
   sql(`UPDATE orders SET status='PENDING_RECEIPT', shipped_at=NOW() WHERE id=${orderId}`)
@@ -217,8 +233,8 @@ const main = async () => {
   record('MAIN-10 未读总数减 1',
     unreadBefore.data?.total === unreadAfter.data?.total + 1 && !unreadAfter.data?.list?.some((m) => m.message_id === 1),
     `${unreadBefore.data?.total} → ${unreadAfter.data?.total}`)
-  const msg2 = sql('SELECT COUNT(*) FROM user_message WHERE id=2 AND read_at IS NOT NULL').out
-  record('MAIN-10 已读消息 2 状态不变', Number(msg2) === 1, `read_at 存在=${msg2}`)
+  const msg2 = sqlNum('SELECT COUNT(*) FROM user_message WHERE id=2 AND read_at IS NOT NULL')
+  record('MAIN-10 已读消息 2 状态不变', msg2 === 1, `read_at 存在=${msg2}`)
 
   process.exit(summary() ? 1 : 0)
 }

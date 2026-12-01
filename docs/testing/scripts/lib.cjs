@@ -10,7 +10,8 @@
  *   IT_DB_PORT       数据库端口，默认 3306
  *   IT_DB_USER       数据库账号，默认 root
  *   IT_DB_PASSWORD   数据库密码，必填
- *   IT_DB_NAME       测试库名，默认 emall_test
+ *   IT_DB_NAME       测试库名，默认 emall_test（库名必须带 test 标识，否则拒绝重置）
+ *   IT_DB_ALLOW_RESET  设为 1 时跳过库名与外来表校验（仅限明确知道目标库可被覆盖时使用）
  *   IT_MYSQL_BIN     mysql 客户端路径，默认取 PATH 中的 mysql
  *   IT_API_BASE      后端地址，默认 http://127.0.0.1:8080/api/v1
  *   IT_ADMIN_USER    管理员账号，默认 admin
@@ -61,12 +62,32 @@ function mysql(args, input) {
   return { status: r.status, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() }
 }
 
-/** 执行 SQL 并返回行（制表符分隔，NULL 显示为 NULL） */
-const sql = (q, db = DB) => mysql(['-N', '-B', db, '-e', q])
+/**
+ * 执行 SQL 并返回行（制表符分隔，NULL 显示为 NULL）
+ *
+ * 退出码非 0 直接抛错：查询失败时 mysql 客户端的 stdout 为空，
+ * 若继续把空串交给 Number() 会得到 0，断言就可能误判通过。
+ */
+const sql = (q, db = DB) => {
+  const r = mysql(['-N', '-B', db, '-e', q])
+  if (r.status !== 0) {
+    throw new Error(`SQL 执行失败（库 ${db}）：${r.err.slice(0, 200)}\n  ${q.replace(/\s+/g, ' ').slice(0, 180)}`)
+  }
+  return r
+}
 
-/** 执行 SQL，返回是否报错与错误码 */
+/** 执行返回单个数字的 SQL；空输出或非数字直接报错，不做隐式转换 */
+const sqlNum = (q, db = DB) => {
+  const out = sql(q, db).out
+  if (out === '') throw new Error(`SQL 无输出，无法断言：${q}`)
+  const n = Number(out)
+  if (!Number.isFinite(n)) throw new Error(`SQL 输出不是数字（${out.slice(0, 60)}）：${q}`)
+  return n
+}
+
+/** 执行 SQL，返回是否报错与错误码（预期失败的场景专用，不抛错） */
 function sqlExpectError(q, db = DB) {
-  const r = sql(q, db)
+  const r = mysql(['-N', '-B', db, '-e', q])
   if (r.status === 0) return { failed: false }
   const m = /ERROR (\d+)/.exec(r.err)
   return { failed: true, code: m ? Number(m[1]) : 0, msg: r.err }
@@ -91,9 +112,62 @@ function runSqlText(text, db) {
   })
 }
 
+/* ---------- 重置目标校验 ---------- */
+
+const SYSTEM_DBS = new Set(['mysql', 'information_schema', 'performance_schema', 'sys'])
+/** 只允许重置名字里带 test 标识的库，避免误指向有真实数据的库 */
+const TEST_DB_PATTERN = /(^|[_-])test($|[_-])/i
+const SCHEMA_FILE = 'docs/database/sql/schema.sql'
+
+function listTables(db) {
+  const r = mysql(['-N', '-B', '-e', `SHOW TABLES FROM \`${db}\``])
+  if (r.status !== 0) {
+    if (/Unknown database/i.test(r.err)) {
+      throw new Error(`库 ${db} 不存在，请先创建：CREATE DATABASE \`${db}\` DEFAULT CHARACTER SET utf8mb4`)
+    }
+    throw new Error(`无法读取库 ${db} 的表清单：${r.err.slice(0, 150)}`)
+  }
+  return r.out ? r.out.split('\n').map((s) => s.trim()).filter(Boolean) : []
+}
+
+/**
+ * 重置会执行含 DROP TABLE 的 schema.sql，落库前必须确认目标是专用测试库。
+ * 三道校验：不允许系统库、库名需带 test 标识、库中不应存在本项目以外的表。
+ * 确需覆盖时设 IT_DB_ALLOW_RESET=1。
+ */
+function assertResettable(db = DB) {
+  if (!/^[A-Za-z0-9_]+$/.test(db)) throw new Error(`库名 ${db} 含非法字符，拒绝执行重置`)
+  if (SYSTEM_DBS.has(db.toLowerCase())) throw new Error(`拒绝重置系统库 ${db}`)
+
+  const force = process.env.IT_DB_ALLOW_RESET === '1'
+  if (!TEST_DB_PATTERN.test(db) && !force) {
+    throw new Error(
+      `拒绝重置 ${db}：库名不含 test 标识。请把 IT_DB_NAME 指向专用测试库（如 emall_test）；` +
+        '确认目标库可被覆盖后再设 IT_DB_ALLOW_RESET=1 强制执行。'
+    )
+  }
+
+  const schemaText = fs.readFileSync(path.join(REPO, SCHEMA_FILE), 'utf8')
+  const known = new Set(
+    [...schemaText.matchAll(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?(\w+)`?/gi)].map((m) => m[1].toLowerCase())
+  )
+  const foreign = listTables(db).filter((t) => !known.has(t.toLowerCase()))
+  if (foreign.length && !force) {
+    throw new Error(
+      `拒绝重置 ${db}：库中存在 ${SCHEMA_FILE} 未定义的表（${foreign.slice(0, 5).join(', ')}），` +
+        '疑似不是专用测试库。请换库；确认这些表可被删除后再设 IT_DB_ALLOW_RESET=1。'
+    )
+  }
+
+  const host = process.env.IT_DB_HOST || '127.0.0.1'
+  const port = process.env.IT_DB_PORT || '3306'
+  console.log(`[reset] 目标库 ${db} @${host}:${port}${force ? '（IT_DB_ALLOW_RESET=1 强制）' : ''}`)
+}
+
 /** 重置为基线夹具：先建表再灌种子数据 */
 async function resetDb() {
-  importSql('docs/database/sql/schema.sql')
+  assertResettable(DB)
+  importSql(SCHEMA_FILE)
   importSql('docs/database/sql/seed.sql')
 }
 
@@ -145,8 +219,11 @@ module.exports = {
   rows,
   record,
   sql,
+  sqlNum,
   sqlExpectError,
   mysql,
+  listTables,
+  assertResettable,
   importSql,
   runSqlText,
   resetDb,

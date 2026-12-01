@@ -5,7 +5,7 @@
  * 未设置时跳过「过期 JWT」一条，其余照常执行。
  */
 const crypto = require('crypto')
-const { record, sql, resetDb, get, login, summary } = require('./lib.cjs')
+const { record, sql, sqlNum, resetDb, get, login, summary } = require('./lib.cjs')
 
 const SECRET = process.env.IT_JWT_SECRET || ''
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
@@ -65,7 +65,7 @@ const main = async () => {
   const two = (await get('/recommendations?limit=2')).data
   record('REC-04 limit=2 最多 2 条', two.length <= 2, `条数=${two.length}`)
   const many = (await get('/recommendations?limit=50')).data
-  const total = Number(sql("SELECT COUNT(*) FROM product WHERE status='ON_SALE' AND stock_quantity>0").out)
+  const total = sqlNum("SELECT COUNT(*) FROM product WHERE status='ON_SALE' AND stock_quantity>0")
   record('REC-04 候选不足返回实际数量', many.length === total, `返回=${many.length} 库内候选=${total}`)
 
   /* ---------- IT-REC-05 可选与无效鉴权 ---------- */

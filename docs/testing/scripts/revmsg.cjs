@@ -1,6 +1,6 @@
-const { record, sql, resetDb, get, post, del, login, summary } = require('./lib.cjs')
+const { record, sql, sqlNum, resetDb, get, post, del, login, summary } = require('./lib.cjs')
 
-const reviewCount = () => Number(sql('SELECT COUNT(*) FROM product_review').out)
+const reviewCount = () => sqlNum('SELECT COUNT(*) FROM product_review')
 
 const main = async () => {
   await resetDb()
@@ -119,16 +119,16 @@ const main = async () => {
   /* ================= IT-MSG-04 交易事件触发 ================= */
   const cartIds = ((await get('/cart/items', { token: t1 })).data || []).map((c) => c.cart_item_id)
   const order = await post('/orders', { token: t1, body: { cart_item_ids: cartIds, address_id: 1 } })
-  const msgBeforePay = Number(sql('SELECT COUNT(*) FROM user_message').out)
+  const msgBeforePay = sqlNum('SELECT COUNT(*) FROM user_message')
   await post(`/orders/${order.data.id}/pay`, { token: t1 })
   const payMsg = sql(`SELECT recipient_user_id,order_id,title FROM user_message WHERE order_id=${order.data.id} AND title LIKE '%支付%'`).out
   record('MSG-04 支付生成通知并关联订单',
     !!payMsg && payMsg.split('\t')[0] === '1',
     `记录=${payMsg.replace(/\t/g, ' | ') || '无'}`)
-  const msgAfterPay = Number(sql('SELECT COUNT(*) FROM user_message').out)
+  const msgAfterPay = sqlNum('SELECT COUNT(*) FROM user_message')
   await new Promise((r) => setTimeout(r, 1100))
   await post(`/orders/${order.data.id}/pay`, { token: t1 })
-  const msgAfterPay2 = Number(sql('SELECT COUNT(*) FROM user_message').out)
+  const msgAfterPay2 = sqlNum('SELECT COUNT(*) FROM user_message')
   record('MSG-04 重复支付不产生重复通知',
     msgAfterPay === msgBeforePay + 1 && msgAfterPay2 === msgAfterPay,
     `${msgBeforePay} → ${msgAfterPay} → ${msgAfterPay2}`)
