@@ -3,7 +3,7 @@
     <PendingModuleNotice
       title="售后退款审核"
       description="售后申请与管理端退款审核接口尚在后端待交付列表中（口径按整单申请、PENDING / REJECTED / REFUNDED），当前页面不发起无效请求。"
-      contract-hint="docs/api/user-web-order.md#待实现的售后接口（refunded_amount_cent）"
+      contract-hint="docs/api/user-web-order.md#售后接口"
     />
 
     <el-card shadow="never">
