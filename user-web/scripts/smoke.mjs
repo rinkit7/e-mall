@@ -10,6 +10,11 @@
  *   1. npm run dev -- --port 5199 --host 127.0.0.1
  *   2. chrome --headless=new --remote-debugging-port=9222 --user-data-dir=<临时目录> about:blank
  * 然后：npm run test:smoke
+ *
+ * 前置中「后端不启动」是硬要求：8080 有真实后端时，登录会走真实接口成功，
+ * 演示账号被真库账号顶替，后续断言按真实数据判断（购物车为空、没有推荐偏好），
+ * 表现为大面积假失败。实测后端在跑时 46 项里有 9 项误判。每轮请用新的
+ * --user-data-dir，复用同一目录会带上一轮的登录态与 Mock 数据。
  */
 const DEV = process.env.SMOKE_BASE || 'http://127.0.0.1:5199'
 const CDP = process.env.SMOKE_CDP || 'http://127.0.0.1:9222'

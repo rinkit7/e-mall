@@ -45,6 +45,8 @@ npm run test:smoke
 
 将 `PATH_TO_TEMP_PROFILE` 替换为本机临时目录路径；可通过环境变量 `SMOKE_BASE` 与 `SMOKE_CDP` 自定义服务及调试端口地址。冒烟脚本用于验证前端路由守卫与交互渲染，真实业务链路验收以集成测试用例为准。
 
+冒烟必须在**后端未启动**时执行，`PATH_TO_TEMP_PROFILE` 每轮换新目录。8080 有真实后端时，重放演示账号 `2023001/123456` 会命中真库同名账号并签发真实 JWT，后续步骤按真实数据判断，表现为购物车为空、无推荐偏好等大面积假失败（2026-12-02 实测 46 项中 9 项误判）。复用同一 profile 目录会带上一轮的登录态与 Mock 数据，同样会污染结果。
+
 ## 自测记录
 
 2026-12-01，Mock 演示模式（未启动后端，默认降级开启）：
@@ -65,6 +67,14 @@ npm run test:smoke
 | `npm run test:real` | **PASS 14 / FAIL 0** |
 
 覆盖：游客推荐走真实接口且无「演示数据」提示、游客不出现个性化理由、真实算法产出「新品推荐」、登录后出现购买与加购偏好理由、一级分类展开二级分类、二级分类精确筛选、价格降序排序、资料编辑保存并以 `GET /users/me` 回查数据库。控制台错误全程累积并按页面归集，任一页面报错即失败并指出路径。运行前置与端口同 `test:smoke`（`SMOKE_BASE`、`SMOKE_CDP` 可覆盖）。
+
+2026-12-02，售后申请 40401 降级口径（默认降级开启 + 真实后端 `emall_test`）：
+
+| 场景 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 用 `xiaoming` 的 JWT 对他人订单 `order_id=2` 申请售后 | 提示「订单不存在」，`usingMock=true`，`mockReason=接口未就绪（40401），使用本地演示数据` | 提示后端的「资源不存在」，`usingMock=false`，`mockReason` 保持为空 |
+
+验法：dev server 默认代理 8080，浏览器写入真实 JWT 后调用 `import('/src/api/order.js')` 的 `createAfterSale`，同时读取 `adapter.js` 的 `usingMock` 与 `mockReason` 判断请求是否被降级。修复前该请求落到 Mock，一旦 Mock 中恰好存在同号订单就会返回假的 `PENDING`；修复后 40401 原样抛给页面。刻意不改 `MOCK_FALLBACK=false` 场景——关 Mock 时 `withFallback` 直接调用真实接口，`keepCodes` 不参与判断。
 
 
 > **口径说明**：以上为 Mock 降级模式下的前端自测。真实后端验收须设置 `VITE_USE_MOCK=false` 后按 [集成测试用例](../docs/testing/integration-test-cases.md) 执行。后台审核和退款状态流转随审核接口联调。
