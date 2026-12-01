@@ -82,7 +82,7 @@ public class OrderActionService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public OrderResponse ship(long id, String carrierName, String trackingNo) {
+    public OrderResponse.AdminDetail ship(long id, String carrierName, String trackingNo) {
         SalesOrder order = lockOrder(id, new LambdaQueryWrapper<>());
         if (PENDING_RECEIPT.equals(order.getStatus()) || COMPLETED.equals(order.getStatus())) {
             if (order.getShippedAt() == null || !Objects.equals(order.getCarrierName(), carrierName)

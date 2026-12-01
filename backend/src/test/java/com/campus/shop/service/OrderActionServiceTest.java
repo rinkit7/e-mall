@@ -90,6 +90,34 @@ class OrderActionServiceTest {
         verifyNoInteractions(messages, stock, queries);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"PENDING_PAYMENT", "CANCELLED"})
+    void rejectsShippingBeforePaymentOrAfterCancellation(String status) {
+        order.setStatus(status);
+
+        assertShippingRejected(ORDER_ID, ErrorCode.BUSINESS_ERROR);
+    }
+
+    @Test
+    void rejectsInvalidShipOrderIdBeforeQuerying() {
+        assertShippingRejected(0, ErrorCode.PARAM_INVALID);
+        verifyNoInteractions(orders);
+    }
+
+    @Test
+    void reportsMissingOrderWhenShipping() {
+        when(orders.selectOne(any())).thenReturn(null);
+
+        assertShippingRejected(ORDER_ID, ErrorCode.NOT_FOUND);
+    }
+
+    private void assertShippingRejected(long id, int code) {
+        assertThatThrownBy(() -> actions.ship(id, CARRIER, TRACKING))
+                .isInstanceOfSatisfying(BizException.class, error -> assertThat(error.getCode()).isEqualTo(code));
+        verify(orders, never()).update(isNull(), any());
+        verifyNoInteractions(messages, stock, queries);
+    }
+
     private void markShipped(String status) {
         order.setStatus(status);
         order.setCarrierName(CARRIER);

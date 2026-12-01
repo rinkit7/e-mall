@@ -27,6 +27,6 @@
 
 ## 售后审核与模拟退款
 
-- 每笔订单只允许一条售后申请，由 `after_sale_request.order_id` 唯一约束兜底。数据迁移同步约束状态为 `PENDING`、`REJECTED` 或 `REFUNDED`。 [Issue #29 确认记录](https://github.com/rinkit7/e-mall/issues/29#issuecomment-7312054487)
+- 每笔订单只允许一条售后申请。提交申请在同一事务内锁定本人的订单行，验证状态和历史申请后写入记录。数据迁移补充 `after_sale_request.order_id` 唯一约束及 `PENDING`、`REJECTED`、`REFUNDED` 状态约束。 [Issue #29 确认记录](https://github.com/rinkit7/e-mall/issues/29#issuecomment-7312054487)
 - 审核在 Service 事务内锁定售后记录，首次审核写入终态、处理时间和对应退款金额，并在同一事务内发送结果通知。通知写入失败则整笔审核回滚。相同结论的并发请求或重试读回首次结果。 [审核状态与错误码](../api/user-web-order.md#申请与审核规则)
 - 首版没有退货验收入库。模拟退款保留原库存与累计支付件数，不写 `stock_log`。退款金额和处理时间记录在售后记录中。
