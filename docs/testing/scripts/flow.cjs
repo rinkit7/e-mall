@@ -1,4 +1,4 @@
-const { record, sql, sqlNum, resetDb, get, post, put, del, login, summary } = require('./lib.cjs')
+const { record, sql, sqlNum, resetDb, get, post, put, del, login, adminLogin, summary } = require('./lib.cjs')
 
 const stockOf = (id) => sqlNum(`SELECT stock_quantity FROM product WHERE id=${id}`)
 const orderCount = () => sqlNum('SELECT COUNT(*) FROM orders')
@@ -10,7 +10,7 @@ async function clearCart(t) {
 
 const main = async () => {
   /* ================= IT-STOCK-01 库存不足 ================= */
-  await resetDb()
+  await resetDb({ keepAdmin: true })
   let t1 = await login('2023001')
   const overAdd = await post('/cart/items', { token: t1, body: { product_id: 5, quantity: 2 } })
   record('STOCK-01 超库存加购返回 40003', overAdd.status === 400 && overAdd.code === 40003, `code=${overAdd.code}`)
@@ -34,7 +34,7 @@ const main = async () => {
     okOrder.code === 0 && stockOf(5) === 0, `订单=${okOrder.data?.id} 库存=${stockOf(5)}`)
 
   /* ================= IT-STOCK-02 并发防超卖 ================= */
-  await resetDb()
+  await resetDb({ keepAdmin: true })
   t1 = await login('2023001')
   const t2 = await login('2023002')
   await clearCart(t1)
@@ -55,7 +55,7 @@ const main = async () => {
   record('STOCK-02 仅一条 DEDUCT 流水', deduct === 1, `流水条数=${deduct}`)
 
   /* ================= IT-STOCK-03 下架不可购 ================= */
-  await resetDb()
+  await resetDb({ keepAdmin: true })
   t1 = await login('2023001')
   const addOff = await post('/cart/items', { token: t1, body: { product_id: 4, quantity: 1 } })
   record('STOCK-03 加购下架商品返回 40003', addOff.status === 400 && addOff.code === 40003, `code=${addOff.code}`)
@@ -72,7 +72,7 @@ const main = async () => {
     `code=${offOrder.code} 订单数不变=${orderCount() === before3} 库存=${stockOf(2)}`)
 
   /* ================= IT-CANCEL-01 待支付取消 ================= */
-  await resetDb()
+  await resetDb({ keepAdmin: true })
   t1 = await login('2023001')
   const stockPre = stockOf(1)
   const cart1 = (await cartOf(t1)).map((c) => c.cart_item_id)
@@ -92,7 +92,7 @@ const main = async () => {
     `code=${payAfterCancel.code}`)
 
   /* ================= IT-CANCEL-02 已支付取消 ================= */
-  await resetDb()
+  await resetDb({ keepAdmin: true })
   t1 = await login('2023001')
   const cartA = (await cartOf(t1)).map((c) => c.cart_item_id)
   const o2 = await post('/orders', { token: t1, body: { cart_item_ids: cartA, address_id: 1 } })
@@ -106,7 +106,7 @@ const main = async () => {
     `status=${after2.data?.status} 库存=${stockOf(1)}`)
 
   /* ================= IT-IDEM-01 重复下单 ================= */
-  await resetDb()
+  await resetDb({ keepAdmin: true })
   t1 = await login('2023001')
   const ids1 = (await cartOf(t1)).map((c) => c.cart_item_id)
   const n0 = orderCount()
@@ -133,7 +133,7 @@ const main = async () => {
     `销量=${salesAfter1} 通知=${msgAfter1}`)
 
   /* ================= IT-IDEM-03 重复取消 ================= */
-  await resetDb()
+  await resetDb({ keepAdmin: true })
   t1 = await login('2023001')
   const ids3 = (await cartOf(t1)).map((c) => c.cart_item_id)
   const o3 = await post('/orders', { token: t1, body: { cart_item_ids: ids3, address_id: 1 } })
@@ -149,18 +149,63 @@ const main = async () => {
     `库存=${stockOf(1)} RELEASE ${rel1}→${rel2}`)
 
   /* ================= IT-IDEM-04 重复收货 ================= */
-  await resetDb()
+  await resetDb({ keepAdmin: true })
   t1 = await login('2023001')
+  const adm4 = await adminLogin()
   const ids4 = (await cartOf(t1)).map((c) => c.cart_item_id)
   const o4 = await post('/orders', { token: t1, body: { cart_item_ids: ids4, address_id: 1 } })
   await post(`/orders/${o4.data.id}/pay`, { token: t1 })
-  sql(`UPDATE orders SET status='PENDING_RECEIPT', shipped_at=NOW() WHERE id=${o4.data.id}`)
+  const ship4 = await post(`/admin/orders/${o4.data.id}/ship`, {
+    token: adm4,
+    body: { carrier_name: '校园驿站', tracking_no: 'YT-IDEM04' }
+  })
+  record('IDEM-04 真实发货转待收货', ship4.code === 0 && ship4.data?.status === 'PENDING_RECEIPT', `status=${ship4.data?.status}`)
   const rec1 = await post(`/orders/${o4.data.id}/receive`, { token: t1 })
   await new Promise((r) => setTimeout(r, 1100))
   const rec2 = await post(`/orders/${o4.data.id}/receive`, { token: t1 })
   record('IDEM-04 重复收货幂等', rec2.code === 0 && rec2.data?.status === 'COMPLETED', `status=${rec2.data?.status}`)
   record('IDEM-04 保留首次 received_at', rec1.data?.received_at === rec2.data?.received_at,
     `首次=${rec1.data?.received_at} 再次=${rec2.data?.received_at}`)
+
+  /* ================= IT-IDEM-05 重复发货 ================= */
+  await resetDb({ keepAdmin: true })
+  t1 = await login('2023001')
+  const adm5 = await adminLogin()
+  const ids5 = (await cartOf(t1)).map((c) => c.cart_item_id)
+  const o5 = await post('/orders', { token: t1, body: { cart_item_ids: ids5, address_id: 1 } })
+  await post(`/orders/${o5.data.id}/pay`, { token: t1 })
+  const shipBody5 = { carrier_name: '校园驿站', tracking_no: 'YT-IDEM05' }
+  const [s1, s2] = await Promise.all([
+    post(`/admin/orders/${o5.data.id}/ship`, { token: adm5, body: shipBody5 }),
+    post(`/admin/orders/${o5.data.id}/ship`, { token: adm5, body: shipBody5 })
+  ])
+  record('IDEM-05 并发同物流均成功', s1.code === 0 && s2.code === 0 && s1.data?.status === 'PENDING_RECEIPT',
+    `code=${s1.code}/${s2.code} status=${s1.data?.status}`)
+  record('IDEM-05 保留首次运单与 shipped_at',
+    !!s1.data?.shipped_at && s1.data?.shipped_at === s2.data?.shipped_at && s1.data?.tracking_no === 'YT-IDEM05',
+    `运单=${s1.data?.tracking_no} shipped_at 一致=${s1.data?.shipped_at === s2.data?.shipped_at}`)
+  const shipMsg5 = sqlNum(`SELECT COUNT(*) FROM user_message WHERE order_id=${o5.data.id} AND title LIKE '%发货%'`)
+  record('IDEM-05 发货通知仅一条', shipMsg5 === 1, `通知条数=${shipMsg5}`)
+
+  await new Promise((r) => setTimeout(r, 1100))
+  const diffShip = await post(`/admin/orders/${o5.data.id}/ship`, {
+    token: adm5,
+    body: { carrier_name: '顺丰速运', tracking_no: 'SF-DIFF-01' }
+  })
+  record('IDEM-05 不同运单重试返回 40003', diffShip.status === 400 && diffShip.code === 40003, `code=${diffShip.code}`)
+
+  // 收货后用原物流重试：状态保持 COMPLETED，库存、销量与通知不重复变化
+  const stockKeep = stockOf(1)
+  const salesKeep = sqlNum('SELECT sales_count FROM product WHERE id=1')
+  await post(`/orders/${o5.data.id}/receive`, { token: t1 })
+  await new Promise((r) => setTimeout(r, 1100))
+  const retryShip = await post(`/admin/orders/${o5.data.id}/ship`, { token: adm5, body: shipBody5 })
+  record('IDEM-05 收货后用原物流重试幂等', retryShip.code === 0 && retryShip.data?.status === 'COMPLETED',
+    `status=${retryShip.data?.status}`)
+  const shipMsgAfter = sqlNum(`SELECT COUNT(*) FROM user_message WHERE order_id=${o5.data.id} AND title LIKE '%发货%'`)
+  record('IDEM-05 库存销量通知不重复变化',
+    stockOf(1) === stockKeep && sqlNum('SELECT sales_count FROM product WHERE id=1') === salesKeep && shipMsgAfter === 1,
+    `库存=${stockOf(1)} 销量=${salesKeep} 发货通知=${shipMsgAfter}`)
 
   process.exit(summary() ? 1 : 0)
 }

@@ -164,11 +164,39 @@ function assertResettable(db = DB) {
   console.log(`[reset] 目标库 ${db} @${host}:${port}${force ? '（IT_DB_ALLOW_RESET=1 强制）' : ''}`)
 }
 
-/** 重置为基线夹具：先建表再灌种子数据 */
-async function resetDb() {
+/** 备份 ADMIN 账号：重置会清表，而管理员由后端启动时初始化，不重置就无法再次登录 */
+function captureAdmins() {
+  const r = mysql(['-N', '-B', DB, '-e', "SELECT login_name, password_hash FROM user_account WHERE role='ADMIN'"])
+  if (r.status !== 0 || !r.out) return []
+  return r.out
+    .split('\n')
+    .map((line) => line.split('\t'))
+    .filter((parts) => parts.length === 2 && parts[0] && parts[1])
+}
+
+function restoreAdmins(rows) {
+  for (const [loginName, hash] of rows) {
+    const esc = (v) => v.replace(/'/g, "''")
+    mysql([
+      DB,
+      '-e',
+      "INSERT INTO user_account (login_name,password_hash,display_name,role,gender,is_verified,points,status) VALUES " +
+        `('${esc(loginName)}','${esc(hash)}','管理员','ADMIN','UNKNOWN',1,0,'ACTIVE')`
+    ])
+  }
+  if (rows.length) console.log(`[reset] 已恢复 ${rows.length} 个管理员账号`)
+}
+
+/**
+ * 重置为基线夹具：先建表再灌种子数据
+ * @param {{ keepAdmin?: boolean }} [opts] keepAdmin 为 true 时保留 ADMIN 账号（管理端断言需要）
+ */
+async function resetDb({ keepAdmin = false } = {}) {
   assertResettable(DB)
+  const admins = keepAdmin ? captureAdmins() : []
   importSql(SCHEMA_FILE)
   importSql('docs/database/sql/seed.sql')
+  restoreAdmins(admins)
 }
 
 async function api(method, p, { token, body } = {}) {

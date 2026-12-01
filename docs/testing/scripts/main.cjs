@@ -1,10 +1,10 @@
-const { record, sql, sqlNum, resetDb, get, post, put, del, login, summary } = require('./lib.cjs')
+const { record, sql, sqlNum, resetDb, get, post, put, del, login, adminLogin, summary } = require('./lib.cjs')
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const uniq = Date.now().toString().slice(-8)
 
 const main = async () => {
-  await resetDb()
+  await resetDb({ keepAdmin: true })
 
   /* ================= IT-MAIN-01 注册与登录 ================= */
   const phone = '139' + uniq
@@ -205,8 +205,37 @@ const main = async () => {
   const salesLog = sqlNum("SELECT COUNT(*) FROM stock_log WHERE order_no='" + order.data?.order_no + "' AND type='SALES'")
   record('MAIN-06 写入 SALES 流水', salesLog === soldIds.length, `流水条数=${salesLog} 明细数=${soldIds.length}`)
 
+  /* ================= IT-MAIN-07 后台发货 ================= */
+  const shipBody = { carrier_name: '校园驿站', tracking_no: 'YT202612010001' }
+  const userShip = await post(`/admin/orders/${orderId}/ship`, { token: t1, body: shipBody })
+  record('MAIN-07 普通用户发货返回 40301', userShip.status === 403 && userShip.code === 40301, `code=${userShip.code}`)
+  const anonShip = await post(`/admin/orders/${orderId}/ship`, { body: shipBody })
+  record('MAIN-07 未登录发货返回 40101', anonShip.status === 401 && anonShip.code === 40101, `code=${anonShip.code}`)
+
+  // 待支付订单（种子订单 1）不可发货
+  const adminToken = await adminLogin()
+  if (!adminToken) {
+    record('MAIN-07 管理员发货', false, '未设置 IT_ADMIN_PASSWORD（阻塞）')
+  } else {
+    const earlyShip = await post('/admin/orders/1/ship', { token: adminToken, body: shipBody })
+    record('MAIN-07 待支付订单发货返回 40003', earlyShip.status === 400 && earlyShip.code === 40003, `code=${earlyShip.code}`)
+
+    const ship = await post(`/admin/orders/${orderId}/ship`, { token: adminToken, body: shipBody })
+    record('MAIN-07 发货转待收货', ship.code === 0 && ship.data?.status === 'PENDING_RECEIPT',
+      `status=${ship.data?.status} 承运方=${ship.data?.carrier_name} 运单=${ship.data?.tracking_no}`)
+    record('MAIN-07 写入 shipped_at', !!ship.data?.shipped_at, `shipped_at=${ship.data?.shipped_at || '无'}`)
+
+    const userDetail = await get(`/orders/${orderId}`, { token: t1 })
+    record('MAIN-07 用户端可见物流信息',
+      userDetail.data?.carrier_name === '校园驿站' && userDetail.data?.tracking_no === 'YT202612010001' && !!userDetail.data?.shipped_at,
+      `承运方=${userDetail.data?.carrier_name} 运单=${userDetail.data?.tracking_no}`)
+
+    const shipMsg = await get('/messages?read_state=all&page_size=50', { token: t1 })
+    const shippedMsg = (shipMsg.data?.list || []).find((m) => m.order_id === orderId && m.title?.includes('发货'))
+    record('MAIN-07 生成订单已发货通知', !!shippedMsg, `标题=${shippedMsg?.title || '无'}`)
+  }
+
   /* ================= IT-MAIN-08 确认收货 ================= */
-  sql(`UPDATE orders SET status='PENDING_RECEIPT', shipped_at=NOW() WHERE id=${orderId}`)
   const receive = await post(`/orders/${orderId}/receive`, { token: t1 })
   record('MAIN-08 确认收货转已完成', receive.code === 0 && receive.data?.status === 'COMPLETED' && !!receive.data?.received_at,
     `status=${receive.data?.status} received_at=${receive.data?.received_at || '无'}`)

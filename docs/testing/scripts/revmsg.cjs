@@ -1,9 +1,9 @@
-const { record, sql, sqlNum, resetDb, get, post, del, login, summary } = require('./lib.cjs')
+const { record, sql, sqlNum, resetDb, get, post, del, login, adminLogin, summary } = require('./lib.cjs')
 
 const reviewCount = () => sqlNum('SELECT COUNT(*) FROM product_review')
 
 const main = async () => {
-  await resetDb()
+  await resetDb({ keepAdmin: true })
   const t1 = await login('2023001')
   const t2 = await login('2023002')
   const body = (rating, content) => ({ rating, content })
@@ -132,6 +132,30 @@ const main = async () => {
   record('MSG-04 重复支付不产生重复通知',
     msgAfterPay === msgBeforePay + 1 && msgAfterPay2 === msgAfterPay,
     `${msgBeforePay} → ${msgAfterPay} → ${msgAfterPay2}`)
+
+  // 发货事件：正文需带承运方与运单号，重复发货不重复通知
+  const adm = await adminLogin()
+  const shipBody = { carrier_name: '校园驿站', tracking_no: 'YT-MSG04' }
+  if (!adm) {
+    record('MSG-04 发货通知', false, '未设置 IT_ADMIN_PASSWORD（阻塞）')
+  } else {
+    const msgBeforeShip = sqlNum('SELECT COUNT(*) FROM user_message')
+    await post(`/admin/orders/${order.data.id}/ship`, { token: adm, body: shipBody })
+    const shipMsg = sql(
+      `SELECT recipient_user_id,order_id,title,content FROM user_message WHERE order_id=${order.data.id} AND title LIKE '%发货%'`
+    ).out
+    const parts = shipMsg ? shipMsg.split('\t') : []
+    record('MSG-04 发货生成通知并关联订单', parts.length >= 4 && parts[0] === '1' && parts[1] === String(order.data.id),
+      `记录=${parts.slice(0, 3).join(' | ') || '无'}`)
+    record('MSG-04 发货通知正文含承运方与运单号',
+      shipMsg.includes('校园驿站') && shipMsg.includes('YT-MSG04'),
+      parts[3] ? parts[3].slice(0, 60) : '无正文')
+    await new Promise((r) => setTimeout(r, 1100))
+    await post(`/admin/orders/${order.data.id}/ship`, { token: adm, body: shipBody })
+    const msgAfterShip2 = sqlNum('SELECT COUNT(*) FROM user_message')
+    record('MSG-04 重复发货不产生重复通知',
+      msgAfterShip2 === msgBeforeShip + 1, `${msgBeforeShip} → ${msgAfterShip2}`)
+  }
 
   process.exit(summary() ? 1 : 0)
 }
