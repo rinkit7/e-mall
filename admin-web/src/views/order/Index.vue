@@ -265,6 +265,9 @@ async function openDetail(row) {
     const result = await getOrder(row.id)
     if (!detailGuard.isCurrent(token)) return
     detail.value = result
+  } catch {
+    // 请求层已提示失败原因；抽屉保持空态，不把异常抛给点击事件
+    if (detailGuard.isCurrent(token)) detail.value = null
   } finally {
     if (detailGuard.isCurrent(token)) detailLoading.value = false
   }
@@ -339,6 +342,8 @@ async function submitShip() {
         detail.value = refreshed
       }
     }
+  } catch {
+    // 40003 / 网络异常等由请求层提示；保留弹窗与已填内容，便于直接重试
   } finally {
     shipSubmitting.value = false
   }

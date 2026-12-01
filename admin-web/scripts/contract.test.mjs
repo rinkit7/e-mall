@@ -28,6 +28,7 @@ import {
   formatPrice,
   yuanToCent,
 } from '../src/utils/format.js'
+import { usePagedList } from '../src/composables/usePagedList.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const adminWebRoot = path.resolve(__dirname, '..')
@@ -385,6 +386,57 @@ test('pending module contract hints resolve to existing docs and headings', () =
       )
     }
   }
+})
+
+test('usePagedList keeps the previous rows and swallows the rejection when a list request fails', async () => {
+  let shouldFail = false
+  const fetcher = async () => {
+    if (shouldFail) throw new Error('backend down')
+    return { list: [{ id: 1 }], total: 1 }
+  }
+
+  const paged = usePagedList(fetcher, { keyword: '' })
+  await paged.load()
+  assert.equal(paged.total.value, 1)
+
+  shouldFail = true
+  // load/search/翻页都直接绑在模板事件上，失败时必须返回 null 而不是抛出
+  const result = await paged.load()
+  assert.equal(result, null)
+  assert.deepEqual(paged.list.value, [{ id: 1 }])
+  assert.equal(paged.total.value, 1)
+  assert.equal(paged.loading.value, false)
+
+  // 搜索与翻页同样不抛，页面不会出现未处理的 Promise rejection
+  await paged.search()
+  await paged.onPageChange(2)
+  await paged.onSizeChange(20)
+  assert.equal(paged.loading.value, false)
+})
+
+test('usePagedList only applies the latest response when an earlier request resolves later', async () => {
+  const pending = []
+  const fetcher = (params) =>
+    new Promise((resolve) => {
+      pending.push({ params, resolve })
+    })
+
+  const paged = usePagedList(fetcher, {})
+  const first = paged.onPageChange(1)
+  const second = paged.onPageChange(2)
+  assert.equal(pending.length, 2)
+
+  // 后发请求先返回
+  pending[1].resolve({ list: [{ id: 2 }], total: 20 })
+  await second
+  assert.deepEqual(paged.list.value, [{ id: 2 }])
+
+  // 先发请求的迟到响应不得覆盖列表，也不得提前结束 loading
+  pending[0].resolve({ list: [{ id: 1 }], total: 20 })
+  await first
+  assert.deepEqual(paged.list.value, [{ id: 2 }])
+  assert.equal(paged.total.value, 20)
+  assert.equal(paged.loading.value, false)
 })
 
 test('source tree has no duplicate root src directory and no calls to unimplemented endpoints or broken routes', () => {

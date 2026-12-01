@@ -12,7 +12,7 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 | --- | --- | --- | --- |
 | P0 | 双端订单页面验收（已通过） | 张接入（已完成），饶组织，郭、朱、谢配合 | 关闭 Mock 后，以同一笔新订单完成页面上架、下单支付、查单发货、查看通知、收货和评价。24 项断言通过，见[正式验收记录](testing/dual-order-acceptance-2026-12-02.md)。 |
 | P1 | 交付售后审核与模拟退款 | 谢实现接口并接入通知，郭、张接入页面，饶组织验收 | 用户端申请、列表和详情接口已实现，空库与已有库售后约束已验证。后台审核与模拟退款及两端联调待交付：管理端售后列表与审核接口的方法、路径和返回结构尚未写入契约，后台页面保持占位，不发起无效请求。见[售后契约](api/user-web-order.md#售后接口)与[验收用例](testing/integration-test-cases.md#售后与模拟退款)。 |
-| P1 | 回归测试、部署与演示 | 饶汇总验证，朱牵头部署，各模块负责人执行 | 按[集成测试用例](testing/integration-test-cases.md)完成关键回归，两端可从干净环境构建启动，提交验收结果和演示步骤。 |
+| P1 | 回归测试、部署与演示 | 饶汇总验证，朱牵头部署，各模块负责人执行 | 按[集成测试用例](testing/integration-test-cases.md)完成关键回归，两端可从干净环境构建启动，提交验收结果和演示步骤。后台侧代码回归已自动化：`npm test` 17 项、`npm run build`、`npm run smoke` 8 项覆盖登录页渲染、守卫重定向、未知路由回落与深链接回退。页面级 IT-ADMIN-01 ~ 08 待有后端与独立库的环境执行，顺序与留证字段见[后台部署前回归清单](testing/admin-regression-checklist.md)。 |
 | P2 | 确认扩展范围 | 谢、张评估券和关单，朱、张评估额外后台能力 | 优惠券、未支付超时关单及额外报表或运营能力单独定范围与验收标准，再据此拆分任务。 |
 
 ## 验证记录
@@ -20,6 +20,7 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 - 基线复验。JDK 21 下执行 `mvn -o verify`，57 项测试及打包通过。Node.js 24 用户端构建和 Chrome Mock 冒烟均复验通过，覆盖见[用户端自测记录](../user-web/README.md#自测记录)。
 - **回归复验（2026-12-02，郭）**。基线 `main@fb58310`，先用当前源码重新构建后端 jar：此前 8080 上运行的 jar 构建于 12-01 19:34，未打入 `AfterSaleController`，售后请求会以 404「资源不存在」返回，容易被误读成越权校验缺陷。Windows + JDK 21 + MySQL 8.0.43 + `emall_test` 基线库，按[执行顺序](testing/scripts/README.md#执行)完整运行 `init` → `data` → `admin-orders` → `main` → `flow` → `revmsg` → `after-sales` → `recommend` → `guard`，**218 项断言全 PASS**（DATA 24、ADMIN-ORDERS 22、MAIN 53、FLOW 30、REVMSG 34、AFTER 22、REC 18、GUARD 15）。`GUARD` 由 13 增至 15：新增 `GUARD-07` 用子进程直接执行 `init.cjs`，覆盖入口的空库接管（exit 0）与无标记库拒绝（exit 2），补上此前只有库层 `resetDb` 被覆盖的入口分支。前端三套与后台契约测试沿用同一基线的上一轮结果，本轮改动只涉及 `docs/testing/scripts/`：`npm run test:real` **PASS 14**，纯 Mock 冒烟 `npm run test:smoke` **PASS 46**，`npm run test:after-sale` **PASS 5**，后台 `node --test admin-web/scripts/contract.test.mjs` **PASS 15**。`IT-CANCEL-03` 仍因自动关单未交付而未执行。复验结束后 `emall_test` 回到 `schema.sql` + `seed.sql` 基线：3 笔订单、5 条明细、4 条消息、1 条评价、0 条库存流水。
 - 2026-12-02 在 `main@ff29f05` 上执行 `node --test admin-web/scripts/contract.test.mjs`，15 项契约测试通过；`npm run build` 通过（Vite 生产构建，无告警）。新增项校验后台待交付页面的 `contract-hint` 能解析到真实文档标题。
+- 2026-12-02 后台部署前回归的代码侧：`npm test` 17 项通过（新增 2 项分页失败与竞态的行为测试），`npm run build` 通过，`npm run smoke` 在构建产物上用无头 Chrome 跑出 **PASS 8 / FAIL 0**。反向验证：去掉守卫的 `redirect` 参数重建后出现 4 项 FAIL。页面级 IT-ADMIN-01 ~ 08 需要 JDK、Maven 与独立 MySQL，执行时按[后台部署前回归清单](testing/admin-regression-checklist.md)留证。
 - 确认收货初验使用预置订单。独立 MySQL 8.0.43 抽检覆盖分类、两端登录、后台统计、推荐、下单和支付。重复支付保留首次支付时间且仅写入一条通知，未发货订单确认收货返回 `40003`。真实新订单的后续复验见下表。[确认收货 PR #22](https://github.com/rinkit7/e-mall/pull/22)
 
 ### 联调证据
@@ -71,3 +72,4 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 | [#37](https://github.com/rinkit7/e-mall/pull/37) | 维护。售后管理页的契约提示原先指向不存在的锚点，改指「售后接口」；新增契约测试校验所有 `contract-hint` 的文档路径与标题锚点；同步刷新进度页核对基线到 `ff29f05`、P0 与 #35 的合并状态、售后 P1 的契约阻塞说明。 | `npm test` 15 项通过（新增 1 项），`npm run build` 通过。 |
 | [#38](https://github.com/rinkit7/e-mall/pull/38) | 用户端。售后申请保留非本人或不存在订单的 `40401`，区分通用路由缺失并保留演示降级。补 `IT-AFTER-06` 和纯 Mock 冒烟前置条件。 | `npm run build` 通过，`test:after-sale` **PASS 5 / FAIL 0**，纯 Mock 冒烟 **PASS 46 / FAIL 0**。独立 MySQL 8.0.43 和真实后端验证同号他人订单拒绝、缺路由仍降级，并核对真实库无新增申请。 |
 | [#39](https://github.com/rinkit7/e-mall/pull/39) | 测试验收。发布[购物主流程双端验收记录](testing/dual-order-acceptance-2026-12-02.md)，登记 P0 通过。 | `main@ff29f05`、独立 MySQL 8.0.43 与两端 Chrome，关闭用户端 Mock。24 项断言全部通过，12 张截图随记录提交。 |
+| [#40](https://github.com/rinkit7/e-mall/pull/40) | 运营后台与测试。请求失败时不再抛未处理异常：分页列表保留旧数据，订单详情、发货、商品、分类、配置、库存与用户操作失败只提示并保持弹窗。新增 `npm run smoke` 用 CDP 驱动无头 Chrome 跑构建产物，把分页失败与竞态从人工复验改为行为测试；新增[后台部署前回归清单](testing/admin-regression-checklist.md)并同步 README、用例页与进度页。 | `main@fb58310`、Node 22.22.2、Chrome 158：`npm test` 17 项通过，`npm run build` 通过，`npm run smoke` **PASS 8 / FAIL 0**。反向验证两次：去掉守卫 `redirect` 后重建，冒烟出现 4 项 FAIL；首次导航后注入 `console.error`，第 5 项出现 1 项 FAIL（报错累积判定生效，早期导航不被后续清空）。页面级 IT-ADMIN-01 ~ 08 待有 JDK、Maven 与独立库的环境执行。 |

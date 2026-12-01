@@ -79,6 +79,8 @@ async function load() {
   try {
     const data = await listConfigs()
     list.value = Array.isArray(data) ? data : []
+  } catch {
+    // 请求层已提示失败原因，保留上一次的配置列表
   } finally {
     loading.value = false
   }
@@ -106,6 +108,8 @@ async function submit() {
     ElMessage.success('保存成功')
     dialogVisible.value = false
     load()
+  } catch {
+    // 接口错误由请求层提示，弹窗保持打开
   } finally {
     submitLoading.value = false
   }
