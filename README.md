@@ -12,7 +12,7 @@
 
 ## 本地运行
 
-环境要求：JDK 17+、Maven 3.6.3+、MySQL 8.0.16+、Node.js 18+ 与 npm。技术栈采用 Spring Boot 4.1.3、MyBatis-Plus、Spring JDBC、Vue 3 与 Vite。
+后端需要 JDK 17+、Maven 3.6.3+ 和 MySQL 8.0.16+。技术栈采用 Spring Boot 4.1.3、MyBatis-Plus、Spring JDBC、Vue 3 与 Vite。
 
 ### 1. 初始化本地开发库
 
@@ -52,13 +52,17 @@ mvn "-Dspring-boot.run.jvmArguments=-Duser.timezone=Asia/Shanghai" spring-boot:r
 
 ### 3. 启动前端
 
-从仓库根目录启动用户端开发服务器，默认监听 `http://localhost:5173`，代理与联调配置见[用户端说明](user-web/README.md)。
+用户端开发与构建使用 Node.js 18.x 或 20+，并需要 npm。从仓库根目录启动用户端开发服务器，默认监听 `http://localhost:5173`。代理与联调配置见[用户端说明](user-web/README.md)。
 
 ```bash
 cd user-web
 npm ci
 npm run dev
 ```
+
+#### 浏览器冒烟测试
+
+运行 `npm run test:smoke` 使用 Node.js 22+ 和 Chrome。Node.js 22 默认提供脚本所需的全局 `WebSocket`。启动与运行步骤见[用户端构建与测试](user-web/README.md#构建与测试)。
 
 ## 项目文档
 

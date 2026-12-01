@@ -35,7 +35,7 @@
 
 ## 构建与测试
 
-在 `user-web/` 目录执行 `npm run build` 验证生产构建。浏览器冒烟脚本使用 Node.js 的全局 `WebSocket`，可用 `node -p "typeof WebSocket"` 确认输出为 `function`。在独立终端启动开发服务与无头 Chrome，再运行[冒烟脚本](scripts/smoke.mjs)。
+在 `user-web/` 目录执行 `npm run build` 验证生产构建。按[浏览器冒烟测试的环境要求](../README.md#浏览器冒烟测试)准备 Node.js 和 Chrome，用 `node -p "typeof WebSocket"` 确认输出为 `function`。在独立终端启动开发服务与无头 Chrome，再运行[冒烟脚本](scripts/smoke.mjs)。
 
 ```bash
 npm run dev -- --port 5199 --host 127.0.0.1
