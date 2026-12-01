@@ -3,13 +3,7 @@ import { withFallback } from './adapter'
 import * as mock from '@/mock/service'
 import { CODE } from '@/config/api'
 
-/**
- * 订单和售后契约见 docs/api/user-web-order.md。创建、列表和详情已接入真实后端。
- *
- * 售后写操作的 keepCodes 必须含 NOT_FOUND：非本人或不存在的订单返回 40401，
- * 属于「页面要展示的业务结论」而不是「接口没就绪」。漏掉时会降级到 Mock，
- * 而 Mock 的订单 id 与真实库容易撞号，界面会显示一条假的申请成功。
- */
+/** 订单和售后契约见 docs/api/user-web-order.md。 */
 
 export const createOrder = (payload) =>
   withFallback(
@@ -57,7 +51,13 @@ export const createAfterSale = (payload) =>
   withFallback(
     () => http.post('/after-sales', payload),
     () => mock.createAfterSale(payload),
-    { module: 'order', keepCodes: [CODE.RULE_REJECTED, CODE.PARAM_INVALID, CODE.NOT_FOUND] }
+    {
+      module: 'order',
+      keepCodes: [CODE.RULE_REJECTED, CODE.PARAM_INVALID, CODE.NOT_FOUND],
+      // 缺失路由和售后订单校验共用 40401，后端分别返回「资源不存在」和「订单不存在」。
+      isMissingRoute: (error) =>
+        error.httpStatus === 404 && error.code === CODE.NOT_FOUND && error.rawMessage === '资源不存在'
+    }
   )
 
 export const fetchAfterSales = (params = {}) =>
