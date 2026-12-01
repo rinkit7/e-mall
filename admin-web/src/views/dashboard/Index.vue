@@ -61,13 +61,16 @@
     </el-card>
 
     <el-card shadow="never" class="todo-card pending-card">
-      <template #header>交易指标（待后端接入）</template>
+      <template #header>交易指标</template>
       <el-descriptions :column="2" border>
+        <el-descriptions-item label="待发货订单">{{ formatMetric(pendingShipmentCount, ' 笔') }}</el-descriptions-item>
         <el-descriptions-item label="今日销售额">未接入</el-descriptions-item>
         <el-descriptions-item label="今日订单数">未接入</el-descriptions-item>
-        <el-descriptions-item label="待发货订单">未接入</el-descriptions-item>
         <el-descriptions-item label="待处理售后">未接入</el-descriptions-item>
       </el-descriptions>
+      <div class="todo-actions">
+        <el-button type="primary" @click="router.push('/order/list')">处理待发货订单</el-button>
+      </div>
     </el-card>
   </div>
 </template>
@@ -81,7 +84,7 @@ import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/compon
 import { CanvasRenderer } from 'echarts/renderers'
 
 echarts.use([BarChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
-import { getCategoryStats, getOverviewStats } from '@/api'
+import { getCategoryStats, getOverviewStats, listOrders } from '@/api'
 import { createEmptyOverviewStats } from '@/utils/domain'
 import { formatMetric } from '@/utils/format'
 
@@ -92,6 +95,8 @@ const categoryFailed = ref(false)
 
 const stats = reactive(createEmptyOverviewStats())
 const categoryStats = ref([])
+/** 待发货笔数：stats 接口未提供，取管理端订单列表 status=PENDING_SHIPMENT 的 total */
+const pendingShipmentCount = ref(null)
 
 const cards = computed(() => [
   { title: '用户总数', value: stats.user_count, foot: '累计注册用户', color: '#67c23a' },
@@ -186,9 +191,10 @@ async function load() {
   categoryFailed.value = false
 
   try {
-    const [overviewRes, categoryRes] = await Promise.allSettled([
+    const [overviewRes, categoryRes, pendingRes] = await Promise.allSettled([
       getOverviewStats({ silent: true }),
       getCategoryStats({ silent: true }),
+      listOrders({ status: 'PENDING_SHIPMENT', page: 1, page_size: 1 }, { silent: true }),
     ])
 
     if (overviewRes.status === 'fulfilled' && overviewRes.value) {
@@ -204,6 +210,9 @@ async function load() {
       categoryFailed.value = true
       categoryStats.value = []
     }
+
+    pendingShipmentCount.value =
+      pendingRes.status === 'fulfilled' ? Number(pendingRes.value?.total ?? 0) : null
 
     // 等待 v-if 控制的数据驱动图表容器渲染完成后再初始化/更新 ECharts
     await nextTick()

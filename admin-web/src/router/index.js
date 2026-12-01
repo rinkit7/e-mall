@@ -49,7 +49,7 @@ const routes = [
         path: 'order/list',
         name: 'OrderList',
         component: () => import('@/views/order/Index.vue'),
-        meta: { title: '订单管理', icon: 'List', pending: true },
+        meta: { title: '订单管理', icon: 'List' },
       },
       {
         path: 'order/after-sale',
