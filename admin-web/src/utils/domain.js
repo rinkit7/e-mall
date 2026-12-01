@@ -136,6 +136,26 @@ export function createEmptyOverviewStats() {
   }
 }
 
+/**
+ * 弹窗/详情异步操作最新序号守卫：
+ * 每次打开新增、切换编辑或关闭弹窗都推进序号，丢弃迟到的旧详情响应。
+ */
+export function createLatestRequestGuard() {
+  let seq = 0
+  return {
+    next() {
+      seq += 1
+      return seq
+    },
+    isCurrent(token) {
+      return token === seq
+    },
+    invalidate() {
+      seq += 1
+    },
+  }
+}
+
 /** 用户展示名：AdminUserVO 不含 username，按昵称/学号/手机号回退 */
 export function getUserDisplayLabel(row) {
   if (row?.nickname) return row.nickname

@@ -25,7 +25,7 @@
         <el-button type="primary" @click="search">查询</el-button>
         <el-button @click="reset">重置</el-button>
         <div class="spacer"></div>
-        <el-button type="primary" @click="openDialog()">新增商品</el-button>
+        <el-button type="primary" :disabled="detailLoading" @click="openDialog()">新增商品</el-button>
       </div>
 
       <el-table :data="list" v-loading="loading || detailLoading" border stripe>
@@ -108,7 +108,12 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑商品' : '新增商品'" width="560px">
+    <el-dialog
+      v-model="dialogVisible"
+      :title="form.id ? '编辑商品' : '新增商品'"
+      width="560px"
+      @close="onDialogClose"
+    >
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-form-item label="商品名称" prop="name">
           <el-input v-model="form.name" maxlength="100" show-word-limit placeholder="请输入商品名称" />
@@ -159,7 +164,7 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   createProduct,
@@ -171,7 +176,11 @@ import {
   updateProductStatus,
 } from '@/api'
 import { usePagedList } from '@/composables/usePagedList'
-import { buildCategoryNameMap, buildProductSavePayload } from '@/utils/domain'
+import {
+  buildCategoryNameMap,
+  buildProductSavePayload,
+  createLatestRequestGuard,
+} from '@/utils/domain'
 import { centToYuan, formatPrice, PRODUCT_STATUS } from '@/utils/format'
 
 const categories = ref([])
@@ -195,6 +204,7 @@ const submitLoading = ref(false)
 const formRef = ref()
 const originalStock = ref(null)
 const originalCoverUrl = ref('')
+const dialogGuard = createLatestRequestGuard()
 
 const emptyForm = () => ({
   id: null,
@@ -223,31 +233,47 @@ async function loadAll() {
   await Promise.all([loadProductPage(), loadCategoriesTree()])
 }
 
+function onDialogClose() {
+  dialogGuard.invalidate()
+  detailLoading.value = false
+}
+
 async function openDialog(row = null) {
-  Object.assign(form, emptyForm())
-  originalStock.value = null
-  originalCoverUrl.value = ''
-  if (row) {
-    detailLoading.value = true
-    try {
-      const d = await getProduct(row.id)
-      originalStock.value = d.stock_quantity ?? 0
-      originalCoverUrl.value = (d.cover_url || '').trim()
-      Object.assign(form, {
-        id: d.id,
-        name: d.name || '',
-        category_id: d.category_id ?? null,
-        priceYuan: centToYuan(d.price_cent) ?? 0,
-        originalPriceYuan: centToYuan(d.original_price_cent),
-        stock_quantity: d.stock_quantity ?? 0,
-        cover_url: d.cover_url || '',
-        description: d.description || '',
-      })
-    } finally {
+  const token = dialogGuard.next()
+  if (!row) {
+    detailLoading.value = false
+    Object.assign(form, emptyForm())
+    originalStock.value = null
+    originalCoverUrl.value = ''
+    dialogVisible.value = true
+    nextTick(() => formRef.value?.clearValidate())
+    return
+  }
+
+  detailLoading.value = true
+  try {
+    const d = await getProduct(row.id)
+    if (!dialogGuard.isCurrent(token)) return
+    Object.assign(form, emptyForm())
+    originalStock.value = d.stock_quantity ?? 0
+    originalCoverUrl.value = (d.cover_url || '').trim()
+    Object.assign(form, {
+      id: d.id,
+      name: d.name || '',
+      category_id: d.category_id ?? null,
+      priceYuan: centToYuan(d.price_cent) ?? 0,
+      originalPriceYuan: centToYuan(d.original_price_cent),
+      stock_quantity: d.stock_quantity ?? 0,
+      cover_url: d.cover_url || '',
+      description: d.description || '',
+    })
+    dialogVisible.value = true
+    nextTick(() => formRef.value?.clearValidate())
+  } finally {
+    if (dialogGuard.isCurrent(token)) {
       detailLoading.value = false
     }
   }
-  dialogVisible.value = true
 }
 
 async function submit() {

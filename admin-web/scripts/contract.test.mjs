@@ -10,6 +10,7 @@ import {
   buildProductSavePayload,
   clampPageSize,
   createEmptyOverviewStats,
+  createLatestRequestGuard,
   getUserDisplayLabel,
   normalizeCategoryPayload,
   normalizeCategoryStatus,
@@ -113,6 +114,21 @@ test('createEmptyOverviewStats resets all overview metrics to null', () => {
     category_count: null,
     address_count: null,
   })
+})
+
+test('createLatestRequestGuard ignores stale edit detail after opening create dialog or closing', () => {
+  const guard = createLatestRequestGuard()
+  const editToken = guard.next()
+  assert.equal(guard.isCurrent(editToken), true)
+
+  // 在编辑详情返回前点击「新增商品」
+  const createToken = guard.next()
+  assert.equal(guard.isCurrent(editToken), false)
+  assert.equal(guard.isCurrent(createToken), true)
+
+  // 关闭弹窗使所有在途请求失效
+  guard.invalidate()
+  assert.equal(guard.isCurrent(createToken), false)
 })
 
 test('buildProductSavePayload includes default stock and ON_SALE status on create', () => {
