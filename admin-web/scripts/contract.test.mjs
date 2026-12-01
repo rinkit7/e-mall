@@ -376,10 +376,12 @@ test('pending module contract hints resolve to existing docs and headings', () =
     assert.equal(fs.existsSync(docPath), true, `${file} 指向的文档不存在：${relativeDoc}`)
 
     if (anchor) {
+      const slugs = [...headingSlugs(docPath)]
+      const samples = slugs.slice(0, 5).map((slug) => `${relativeDoc}#${slug}`).join('、')
       assert.equal(
-        headingSlugs(docPath).has(anchor),
+        slugs.includes(anchor),
         true,
-        `${file} 指向的锚点在 ${relativeDoc} 中不存在：${anchor}`
+        `${file} 指向的锚点在 ${relativeDoc} 中不存在：${anchor}；可用锚点示例：${samples}`
       )
     }
   }
