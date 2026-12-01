@@ -66,3 +66,4 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 | [#35](https://github.com/rinkit7/e-mall/pull/35) | 运营后台。订单管理页接入管理端订单列表 / 详情 / 发货，新增 `api/orders.js` 与发货表单校验纯函数；列表与详情补 `user_id`，工具栏按用户 ID 筛选，详情请求加竞态守卫；看板「待发货」改取订单总数；移除订单页待联调标记并同步 README 与进度页。 | `npm test` 14 项通过（新增用户 ID 筛选参数归一化，扩展订单页接线断言），`npm run build` 通过。真实后端页面级联调待主流程验收一并执行。 |
 | [#36](https://github.com/rinkit7/e-mall/pull/36) | 发货通知。登记后台发货、用户端通知与收货评价的本地页面复验。 | 后台 14 项契约测试通过，独立 MySQL 和关闭 Mock 的 Chrome 完成同单复验与通知去重核对。 |
 | [#37](https://github.com/rinkit7/e-mall/pull/37) | 维护。售后管理页的契约提示原先指向不存在的锚点，改指「售后接口」；新增契约测试校验所有 `contract-hint` 的文档路径与标题锚点；同步刷新进度页核对基线到 `ff29f05`、P0 与 #35 的合并状态、售后 P1 的契约阻塞说明。 | `npm test` 15 项通过（新增 1 项），`npm run build` 通过。 |
+| [#38](https://github.com/rinkit7/e-mall/pull/38) | 用户端。售后申请保留非本人或不存在订单的 `40401`，区分通用路由缺失并保留演示降级。补 `IT-AFTER-06` 和纯 Mock 冒烟前置条件。 | `npm run build` 通过，`test:after-sale` **PASS 5 / FAIL 0**，纯 Mock 冒烟 **PASS 46 / FAIL 0**。独立 MySQL 8.0.43 和真实后端验证同号他人订单拒绝、缺路由仍降级，并核对真实库无新增申请。 |

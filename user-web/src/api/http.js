@@ -15,6 +15,7 @@ export class ApiError extends Error {
     this.name = 'ApiError'
     this.code = code
     this.httpStatus = httpStatus
+    this.rawMessage = message
   }
 }
 

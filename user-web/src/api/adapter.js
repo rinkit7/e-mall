@@ -38,7 +38,8 @@ export function forceMockFor(module) {
 /**
  * @param {Function} realCall 真实接口调用
  * @param {Function} mockCall Mock 实现
- * @param {{ keepCodes?: number[], module?: string }} [options] 必须向上抛出的业务码；模块名用于 usingMockFor
+ * @param {{ keepCodes?: number[], isMissingRoute?: (error: ApiError) => boolean, module?: string }} [options]
+ * keepCodes 指定需透传的业务码，isMissingRoute 用于识别复用了这些业务码的缺失路由。
  */
 export async function withFallback(realCall, mockCall, options = {}) {
   if (!MOCK_FALLBACK) return realCall()
@@ -52,7 +53,7 @@ export async function withFallback(realCall, mockCall, options = {}) {
     const code = error instanceof ApiError ? error.code : null
 
     // 业务语义明确、页面需要展示的错误：原样抛出
-    if (code !== null && keepCodes.has(code)) throw error
+    if (code !== null && keepCodes.has(code) && !options.isMissingRoute?.(error)) throw error
 
     // 权限类错误与后端是否就绪无关，降级会掩盖「无权限 / 账号被禁用」的真实状态
     if (code === CODE.FORBIDDEN || code === CODE.ACCOUNT_DISABLED) throw error
