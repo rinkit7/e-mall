@@ -1,5 +1,5 @@
 /** 本地演示服务。通过适配器接入页面，写操作只修改内存夹具。 */
-import { ApiError } from '@/api/http'
+import { ApiError, isMockToken } from '@/api/http'
 import { CODE, ORDER_STATUS, PAGE_SIZE_MAX } from '@/config/api'
 import { MOCK_USER_KEY } from '@/config/app'
 import {
@@ -43,6 +43,19 @@ function currentUser() {
   return db.users.find((u) => u.id === currentUserId()) || db.users[0]
 }
 
+/**
+ * 本地演示会话对应的用户号；非演示会话返回 null。
+ *
+ * 只有「Mock 令牌 + 演示登录写入的用户号」才算演示会话。真实账号（真实 JWT）
+ * 的接口不可用而降级到 Mock 时，本地并没有这个账号的购物车和订单，
+ * 此时必须按游客处理——否则会把演示账号 1 的偏好当成当前用户的偏好。
+ */
+function demoUserId() {
+  if (!isMockToken()) return null
+  const id = Number(localStorage.getItem(MOCK_USER_KEY))
+  return Number.isFinite(id) && id > 0 ? id : null
+}
+
 function nowIso() {
   // 与契约一致：ISO 8601 带 +08:00
   const d = new Date(Date.now() + 8 * 3600 * 1000)
@@ -74,6 +87,8 @@ export async function login(payload = {}) {
     // 朱强调：登录失败用 40002，不用 40101
     throw new ApiError(CODE.BAD_CREDENTIALS, '学号/手机号或密码错误', 400)
   }
+  // 记住本次演示登录的身份，后续读取购物车、订单与推荐偏好都按这个人算
+  localStorage.setItem(MOCK_USER_KEY, String(user.id))
   return { token: `mock-token-${user.id}`, expires_in: 604800, user: { ...user, nickname: nicknameOf(user) } }
 }
 
@@ -294,6 +309,116 @@ export async function getProduct(id) {
   const product = products.find((p) => p.id === Number(id))
   if (!product) throw new ApiError(CODE.NOT_FOUND, '商品不存在', 404)
   return productWithCategory(product)
+}
+
+/* ---------------- 商品推荐 ---------------- */
+
+/**
+ * 推荐理由取值固定为契约 §1 列出的五种，前端按原样展示。
+ * 夹具没有上架时间字段，S_fresh 恒为 0，因此演示模式不产出「新品推荐」。
+ */
+const RECOMMEND_REASON = {
+  BUY: '根据你的购买偏好推荐',
+  CART: '根据你的加购偏好推荐',
+  REVIEW: '高评分商品',
+  SALES: '热门商品',
+  FRESH: '新品推荐'
+}
+
+/** 有效成交口径：仅 PENDING_SHIPMENT / PENDING_RECEIPT / COMPLETED，待支付与已取消不计入 */
+const EFFECTIVE_ORDER_STATUS = [
+  ORDER_STATUS.PENDING_SHIPMENT,
+  ORDER_STATUS.PENDING_RECEIPT,
+  ORDER_STATUS.COMPLETED
+]
+
+/** 本人有效成交明细涉及的分类 */
+function purchasedCategoryIds(userId) {
+  const ids = new Set()
+  db.orders
+    .filter((o) => o.user_id === userId && EFFECTIVE_ORDER_STATUS.includes(o.status))
+    .forEach((order) => {
+      db.orderItems
+        .filter((item) => item.order_id === order.id)
+        .forEach((item) => {
+          const product = products.find((p) => p.id === item.product_id)
+          if (product) ids.add(product.category_id)
+        })
+    })
+  return ids
+}
+
+/** 本人购物车条目涉及的分类 */
+function cartCategoryIds(userId) {
+  const ids = new Set()
+  db.cartItems
+    .filter((c) => c.user_id === userId)
+    .forEach((c) => {
+      const product = products.find((p) => p.id === c.product_id)
+      if (product) ids.add(product.category_id)
+    })
+  return ids
+}
+
+/** 商品平均评分；无评价返回 null（契约用中性分 0.6 保护新品） */
+function averageRating(productId) {
+  const itemIds = db.orderItems.filter((i) => i.product_id === productId).map((i) => i.id)
+  const rows = db.reviews.filter((r) => itemIds.includes(r.order_item_id))
+  if (!rows.length) return null
+  return rows.reduce((sum, r) => sum + Number(r.rating || 0), 0) / rows.length
+}
+
+/**
+ * 混合推荐（契约 §2 五维加权公式的演示实现）
+ *
+ * 夹具没有上架时间字段，S_fresh 恒为 0，其余四维按权重计算：
+ * 0.40 购买分类偏好 + 0.25 销量热度 + 0.20 加购分类偏好 + 0.10 评价质量。
+ * 未登录或真实账号降级时按游客处理，购买与加购两个维度都为 0，
+ * 自然退化为热门排序（契约 §2.3）。
+ */
+export async function listRecommendations(limit = 10) {
+  await wait()
+  const size = Number(limit)
+  if (!Number.isInteger(size) || size < 1 || size > 50) {
+    throw new ApiError(CODE.PARAM_INVALID, '推荐条数不合法', 400)
+  }
+
+  // 仅演示会话读取本人偏好；真实账号降级时本地无对应数据，按游客热门推荐展示
+  const userId = demoUserId()
+  const buyCategories = userId ? purchasedCategoryIds(userId) : new Set()
+  const cartCategories = userId ? cartCategoryIds(userId) : new Set()
+
+  // 候选：仅上架且库存大于 0（契约 §2.1）
+  const candidates = products.filter((p) => p.status === 'ON_SALE' && Number(p.stock_quantity) > 0)
+  const maxSales = Math.max(0, ...candidates.map((p) => Number(p.sales_count) || 0))
+
+  const scored = candidates.map((product) => {
+    const salesScore = maxSales > 0 ? (Number(product.sales_count) || 0) / maxSales : 0
+    const rating = averageRating(product.id)
+    const reviewScore = rating === null ? 0.6 : rating / 5
+    const buyScore = buyCategories.has(product.category_id) ? 1 : 0
+    const cartScore = cartCategories.has(product.category_id) ? 1 : 0
+    const score = 0.4 * buyScore + 0.25 * salesScore + 0.2 * cartScore + 0.1 * reviewScore
+
+    // 理由取命中维度中权重最高的一项，便于用户理解推荐依据
+    let reason = RECOMMEND_REASON.SALES
+    if (buyScore > 0) reason = RECOMMEND_REASON.BUY
+    else if (cartScore > 0) reason = RECOMMEND_REASON.CART
+    else if (rating !== null && rating >= 4.5) reason = RECOMMEND_REASON.REVIEW
+    return { product, score, reason }
+  })
+
+  // 契约 §2.3：得分降序 → 销量降序 → 主键降序，保证结果确定可复现
+  scored.sort((a, b) => {
+    if (Math.abs(b.score - a.score) > 1e-6) return b.score - a.score
+    const salesDiff = (Number(b.product.sales_count) || 0) - (Number(a.product.sales_count) || 0)
+    if (salesDiff !== 0) return salesDiff
+    return b.product.id - a.product.id
+  })
+
+  return scored
+    .slice(0, size)
+    .map(({ product, reason }) => ({ ...productWithCategory(product), reason }))
 }
 
 /* ---------------- 购物车 ---------------- */

@@ -5,7 +5,9 @@ import CoverThumb from './CoverThumb.vue'
 import { formatCent, hasOriginalPrice, isSoldOut, PRODUCT_STATUS } from '@/config/api'
 
 const props = defineProps({
-  product: { type: Object, required: true }
+  product: { type: Object, required: true },
+  /** 推荐理由（仅推荐位传入，取值见 docs/api/user-web-recommendation.md） */
+  reason: { type: String, default: '' }
 })
 
 const router = useRouter()
@@ -33,6 +35,7 @@ function open() {
         <span class="card__stock">库存 {{ product.stock_quantity }}</span>
       </div>
       <div v-if="product.sales_count" class="card__sales muted">已售 {{ product.sales_count }}</div>
+      <div v-if="reason" class="card__reason">{{ reason }}</div>
       <div class="card__tags">
         <!-- 售罄看库存，不是新增 SOLD_OUT 状态（朱的口径） -->
         <span v-if="offSale" class="tag tag--off">已下架</span>
@@ -97,6 +100,20 @@ function open() {
 .card__sales {
   margin-top: 2px;
   font-size: 12px;
+}
+
+/* 推荐理由：推荐位卡片宽度有限，超长省略而不是换行撑高卡片 */
+.card__reason {
+  margin-top: 4px;
+  padding: 1px 6px;
+  max-width: 100%;
+  border-radius: 4px;
+  background: #fff3f3;
+  color: #ee0a24;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .card__tags {
