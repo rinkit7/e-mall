@@ -16,6 +16,7 @@ import {
   normalizeCategoryPayload,
   normalizeCategoryStatus,
   normalizeShipPayload,
+  normalizeUserIdFilter,
   parseTargetStock,
   safeRedirectPath,
   SHIP_FIELD_MAX_LENGTH,
@@ -254,6 +255,19 @@ test('user display, pagination clamp, formatting, query cleaning, and redirect g
   assert.equal(safeRedirectPath(undefined), '/dashboard')
 })
 
+test('normalizeUserIdFilter only keeps positive integer user ids', () => {
+  assert.equal(normalizeUserIdFilter(null), null)
+  assert.equal(normalizeUserIdFilter(undefined), null)
+  assert.equal(normalizeUserIdFilter(''), null)
+  assert.equal(normalizeUserIdFilter(0), null)
+  assert.equal(normalizeUserIdFilter(-3), null)
+  assert.equal(normalizeUserIdFilter(1.5), null)
+  assert.equal(normalizeUserIdFilter('abc'), null)
+
+  assert.equal(normalizeUserIdFilter(1), 1)
+  assert.equal(normalizeUserIdFilter('12'), 12)
+})
+
 test('isShippableStatus only allows PENDING_SHIPMENT', () => {
   assert.equal(isShippableStatus('PENDING_SHIPMENT'), true)
   assert.equal(isShippableStatus('PENDING_PAYMENT'), false)
@@ -306,6 +320,10 @@ test('order page is wired to real admin order endpoints with POST ship', () => {
   assert.equal(orderPage.includes('PendingModuleNotice'), false)
   assert.match(orderPage, /shipOrder/)
   assert.match(orderPage, /usePagedList/)
+  assert.match(orderPage, /prop="user_id" label="用户 ID"/)
+  assert.match(orderPage, /normalizeUserIdFilter/)
+  assert.match(orderPage, /createLatestRequestGuard/)
+  assert.match(orderPage, /detailGuard\.next\(\)/)
 })
 
 test('source tree has no duplicate root src directory and no calls to unimplemented endpoints or broken routes', () => {

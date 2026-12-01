@@ -165,6 +165,17 @@ export function getUserDisplayLabel(row) {
   return '该用户'
 }
 
+/**
+ * 订单列表用户 ID 筛选：仅接受大于 0 的整数。
+ * 清空、0、负数、小数和非数字一律返回 null，交给请求层剔除，避免后端 40001/400。
+ */
+export function normalizeUserIdFilter(value) {
+  if (value === null || value === undefined || value === '') return null
+  const num = Number(value)
+  if (!Number.isInteger(num) || num <= 0) return null
+  return num
+}
+
 /** 后端分页 page_size 上限为 50 */
 export function clampPageSize(size, max = 50) {
   const n = Number(size)

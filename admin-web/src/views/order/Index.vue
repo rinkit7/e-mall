@@ -12,6 +12,15 @@
         <el-select v-model="query.status" placeholder="订单状态" clearable style="width: 150px">
           <el-option v-for="(v, k) in ORDER_STATUS" :key="k" :label="v.text" :value="k" />
         </el-select>
+        <el-input-number
+          v-model="query.user_id"
+          placeholder="用户 ID"
+          :min="1"
+          :precision="0"
+          :controls="false"
+          :value-on-clear="null"
+          style="width: 130px"
+        />
         <el-button type="primary" @click="search">查询</el-button>
         <el-button @click="reset">重置</el-button>
         <div class="spacer"></div>
@@ -22,6 +31,7 @@
 
       <el-table :data="list" v-loading="loading" border stripe>
         <el-table-column prop="order_no" label="订单号" min-width="230" />
+        <el-table-column prop="user_id" label="用户 ID" width="90" />
         <el-table-column prop="recipient_name" label="收货人" width="110">
           <template #default="{ row }">{{ row.recipient_name || '-' }}</template>
         </el-table-column>
@@ -75,11 +85,17 @@
       </div>
     </el-card>
 
-    <el-drawer v-model="detailVisible" title="订单详情" size="640px">
+    <el-drawer
+      v-model="detailVisible"
+      title="订单详情"
+      size="640px"
+      @closed="onDetailClosed"
+    >
       <div v-loading="detailLoading">
         <template v-if="detail">
           <el-descriptions :column="2" border>
             <el-descriptions-item label="订单号" :span="2">{{ detail.order_no }}</el-descriptions-item>
+            <el-descriptions-item label="用户 ID">{{ detail.user_id ?? '-' }}</el-descriptions-item>
             <el-descriptions-item label="状态">
               <el-tag :type="ORDER_STATUS[detail.status]?.type">
                 {{ ORDER_STATUS[detail.status]?.text || detail.status }}
@@ -191,8 +207,18 @@ import { reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listOrders, getOrder, shipOrder } from '@/api'
 import { usePagedList } from '@/composables/usePagedList'
-import { isShippableStatus, normalizeShipPayload, SHIP_FIELD_MAX_LENGTH } from '@/utils/domain'
+import {
+  createLatestRequestGuard,
+  isShippableStatus,
+  normalizeShipPayload,
+  normalizeUserIdFilter,
+  SHIP_FIELD_MAX_LENGTH,
+} from '@/utils/domain'
 import { formatPrice, formatTime, ORDER_STATUS, AFTER_SALE_STATUS } from '@/utils/format'
+
+function fetchOrders(params) {
+  return listOrders({ ...params, user_id: normalizeUserIdFilter(params.user_id) })
+}
 
 const {
   loading,
@@ -204,7 +230,7 @@ const {
   reset,
   onPageChange,
   onSizeChange,
-} = usePagedList(listOrders, { keyword: '', status: '' })
+} = usePagedList(fetchOrders, { keyword: '', status: '', user_id: null })
 
 const pendingShipmentCount = ref(null)
 
@@ -224,15 +250,23 @@ async function loadPendingCount() {
 const detailVisible = ref(false)
 const detailLoading = ref(false)
 const detail = ref(null)
+const detailGuard = createLatestRequestGuard()
+
+function onDetailClosed() {
+  detailGuard.invalidate()
+}
 
 async function openDetail(row) {
+  const token = detailGuard.next()
   detailVisible.value = true
   detail.value = null
   detailLoading.value = true
   try {
-    detail.value = await getOrder(row.id)
+    const result = await getOrder(row.id)
+    if (!detailGuard.isCurrent(token)) return
+    detail.value = result
   } finally {
-    detailLoading.value = false
+    if (detailGuard.isCurrent(token)) detailLoading.value = false
   }
 }
 
@@ -279,7 +313,12 @@ function openShip(row) {
 }
 
 async function submitShip() {
-  await shipFormRef.value.validate()
+  try {
+    await shipFormRef.value.validate()
+  } catch {
+    return
+  }
+
   const { valid, message, payload } = normalizeShipPayload(shipForm)
   if (!valid) {
     ElMessage.warning(message)
@@ -294,7 +333,11 @@ async function submitShip() {
     await load()
     loadPendingCount()
     if (detailVisible.value && detail.value?.id === shipTarget.value.id) {
-      detail.value = await getOrder(shipTarget.value.id)
+      const token = detailGuard.next()
+      const refreshed = await getOrder(shipTarget.value.id)
+      if (detailGuard.isCurrent(token)) {
+        detail.value = refreshed
+      }
     }
   } finally {
     shipSubmitting.value = false
