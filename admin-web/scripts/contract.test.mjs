@@ -269,6 +269,16 @@ test('normalizeUserIdFilter only keeps positive integer user ids', () => {
   assert.equal(normalizeUserIdFilter('12'), 12)
 })
 
+test('user id filter lets 0 and negatives fall through as empty instead of clamping to 1', () => {
+  const orderPage = fs.readFileSync(path.join(adminWebRoot, 'src/views/order/Index.vue'), 'utf8')
+  // 控件 min 若为 1，输入 0 会被 el-input-number 夹成 1，normalizeUserIdFilter 拿到的就是 1：
+  // 用户以为清空了筛选，实际查到的是用户 1 的订单。min 必须为 0，让 0/负数在归一化层被丢弃。
+  assert.match(orderPage, /:min="0"/)
+  assert.equal(orderPage.includes(':min="1"'), false)
+  assert.equal(normalizeUserIdFilter(0), null)
+  assert.equal(normalizeUserIdFilter(-3), null)
+})
+
 test('isShippableStatus only allows PENDING_SHIPMENT', () => {
   assert.equal(isShippableStatus('PENDING_SHIPMENT'), true)
   assert.equal(isShippableStatus('PENDING_PAYMENT'), false)
