@@ -1,5 +1,5 @@
 /** 本地演示服务。通过适配器接入页面，写操作只修改内存夹具。 */
-import { ApiError, getToken } from '@/api/http'
+import { ApiError, isMockToken } from '@/api/http'
 import { CODE, ORDER_STATUS, PAGE_SIZE_MAX } from '@/config/api'
 import { MOCK_USER_KEY } from '@/config/app'
 import {
@@ -43,6 +43,19 @@ function currentUser() {
   return db.users.find((u) => u.id === currentUserId()) || db.users[0]
 }
 
+/**
+ * 本地演示会话对应的用户号；非演示会话返回 null。
+ *
+ * 只有「Mock 令牌 + 演示登录写入的用户号」才算演示会话。真实账号（真实 JWT）
+ * 的接口不可用而降级到 Mock 时，本地并没有这个账号的购物车和订单，
+ * 此时必须按游客处理——否则会把演示账号 1 的偏好当成当前用户的偏好。
+ */
+function demoUserId() {
+  if (!isMockToken()) return null
+  const id = Number(localStorage.getItem(MOCK_USER_KEY))
+  return Number.isFinite(id) && id > 0 ? id : null
+}
+
 function nowIso() {
   // 与契约一致：ISO 8601 带 +08:00
   const d = new Date(Date.now() + 8 * 3600 * 1000)
@@ -74,6 +87,8 @@ export async function login(payload = {}) {
     // 朱强调：登录失败用 40002，不用 40101
     throw new ApiError(CODE.BAD_CREDENTIALS, '学号/手机号或密码错误', 400)
   }
+  // 记住本次演示登录的身份，后续读取购物车、订单与推荐偏好都按这个人算
+  localStorage.setItem(MOCK_USER_KEY, String(user.id))
   return { token: `mock-token-${user.id}`, expires_in: 604800, user: { ...user, nickname: nicknameOf(user) } }
 }
 
@@ -358,7 +373,8 @@ function averageRating(productId) {
  *
  * 夹具没有上架时间字段，S_fresh 恒为 0，其余四维按权重计算：
  * 0.40 购买分类偏好 + 0.25 销量热度 + 0.20 加购分类偏好 + 0.10 评价质量。
- * 未登录按游客处理，购买与加购两个维度都为 0，自然退化为热门排序（契约 §2.3）。
+ * 未登录或真实账号降级时按游客处理，购买与加购两个维度都为 0，
+ * 自然退化为热门排序（契约 §2.3）。
  */
 export async function listRecommendations(limit = 10) {
   await wait()
@@ -367,10 +383,10 @@ export async function listRecommendations(limit = 10) {
     throw new ApiError(CODE.PARAM_INVALID, '推荐条数不合法', 400)
   }
 
-  const loggedIn = Boolean(getToken())
-  const userId = currentUserId()
-  const buyCategories = loggedIn ? purchasedCategoryIds(userId) : new Set()
-  const cartCategories = loggedIn ? cartCategoryIds(userId) : new Set()
+  // 仅演示会话读取本人偏好；真实账号降级时本地无对应数据，按游客热门推荐展示
+  const userId = demoUserId()
+  const buyCategories = userId ? purchasedCategoryIds(userId) : new Set()
+  const cartCategories = userId ? cartCategoryIds(userId) : new Set()
 
   // 候选：仅上架且库存大于 0（契约 §2.1）
   const candidates = products.filter((p) => p.status === 'ON_SALE' && Number(p.stock_quantity) > 0)

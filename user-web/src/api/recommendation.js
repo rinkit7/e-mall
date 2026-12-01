@@ -22,6 +22,9 @@ export const RECOMMEND_LIMIT_DEFAULT = 10
  * @returns {Promise<Array<object>>} 商品字段 + reason（推荐理由）
  *
  * 候选商品不足 limit 时返回实际数量，无候选返回空数组，页面按空态处理。
+ *
+ * 降级身份口径：只有本地演示会话（Mock 令牌）才会在降级时读取本人的购物车与订单；
+ * 真实账号的接口不可用时按游客热门推荐展示，避免把演示账号的偏好当成当前用户的偏好。
  */
 export const fetchRecommendations = (limit = RECOMMEND_LIMIT_DEFAULT) =>
   withFallback(

@@ -96,4 +96,10 @@ export const fetchRecommendations = (limit = RECOMMEND_LIMIT_DEFAULT) =>
 
 返回值已包含 `ProductCard.vue` 所需的全部 9 个商品字段。`limit` 越界（小于 `1` 或大于 `50`）按契约抛出 `40001` 由页面提示，前端不做静默截断，避免掩盖调用方传参错误。
 
-Mock 实现见 [mock/service.js](../../user-web/src/mock/service.js) 的 `listRecommendations`：候选过滤（仅上架且库存大于 0）、有效成交口径与四维加权均与本文 §2 一致；夹具没有上架时间字段，$S_{\text{fresh}}$ 恒为 `0`，因此演示模式不产出「新品推荐」理由。未登录按游客处理，购买与加购维度都为 `0`，结果退化为热门排序。
+Mock 实现见 [mock/service.js](../../user-web/src/mock/service.js) 的 `listRecommendations`：
+
+- **候选过滤**：仅上架且库存大于 `0`，与 §2.1 一致。
+- **有效成交口径**：仅统计待发货、待收货、已完成订单，与 §2.1 一致。
+- **四维加权**：权重与 §2.2 一致，但 $S_{\text{buy}}$ 与 $S_{\text{cart}}$ 简化成「分类是否命中」的 `0/1`，不做件数归一化；$S_{\text{review}}$ 取平均评分除以 5，无评价取中性分 `0.6`。这只用于演示排序，**不代表真实算法的验证结果**，真实口径以 §2.2 为准。
+- **$S_{\text{fresh}}$ 恒为 `0`**：夹具没有上架时间字段，因此演示模式不产出「新品推荐」理由。
+- **身份口径**：仅本地演示会话（Mock 令牌）读取本人的购物车与订单；真实账号的接口不可用而降级到 Mock 时，本地没有该账号的数据，统一按游客热门推荐展示，避免把演示账号的偏好当成当前用户的偏好。真实联调时务必用 `VITE_USE_MOCK=false` 关闭降级，此时游客与登录用户的分流完全由后端按 `Authorization` 判定。

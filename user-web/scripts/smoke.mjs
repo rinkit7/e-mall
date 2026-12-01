@@ -479,6 +479,24 @@ async function flowRecommendationPersonal() {
     `商品=${data.names.join(' / ')}`)
 }
 
+/* 真实账号降级：后端不可用时不得沿用演示账号的偏好（复核意见） */
+async function flowRecommendationRealTokenFallback() {
+  await send('Page.navigate', { url: DEV + '/' })
+  await sleep(800)
+  // 构造真实账号会话：真实 JWT + 无演示登录用户号
+  await evaluate(`(() => {
+    localStorage.setItem('emall_user_token', 'eyJhbGciOiJIUzI1NiJ9.real-account.sig')
+    localStorage.removeItem('emall_mock_user_id')
+    return true
+  })()`)
+  await send('Page.navigate', { url: DEV + '/' })
+  await sleep(1500)
+  const data = await evaluate(readRecommend)
+  const personalized = data.reasons.filter((r) => r === REASONS_BUY || r === REASONS_CART)
+  record('真实账号降级按游客推荐', data.count > 0 && personalized.length === 0,
+    `条数=${data.count} 理由=${data.reasons.join(' / ') || '无'}`)
+}
+
 await send('Page.navigate', { url: DEV + '/' })
 await sleep(1200)
 await evaluate(`localStorage.clear()`)
@@ -498,6 +516,7 @@ await flowMessage()
 await flowCatalog()
 await flowProfileEdit()
 await flowRecommendationPersonal()
+await flowRecommendationRealTokenFallback()
 
 ws.close()
 
