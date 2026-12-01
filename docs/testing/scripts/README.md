@@ -29,7 +29,7 @@
 | --- | --- | --- |
 | `init.cjs` | 初始化/接管测试库，写入库归属标记（不是用例） | — |
 | `data.cjs` | IT-DATA-01 ~ 06（含 003 迁移和售后约束，跑在独立库 `IT_DATA_DB`） | 24 |
-| `admin-orders.cjs` | IT-ADMIN-07（订单搜索、状态、分页、详情快照、权限和参数错误） | 18 |
+| `admin-orders.cjs` | IT-ADMIN-07（订单搜索、按下单用户和状态筛选、分页、详情快照、权限和参数错误） | 22 |
 | `main.cjs` | IT-MAIN-01 ~ 10（07 走 PR #28 的后台发货接口） | 53 |
 | `flow.cjs` | IT-STOCK-01 ~ 03、IT-CANCEL-01 ~ 02、IT-IDEM-01 ~ 05（CANCEL-03 依赖自动关单，未覆盖） | 30 |
 | `revmsg.cjs` | IT-REV-01 ~ 05、IT-MSG-01 ~ 04（含支付与发货两类事件通知） | 34 |
@@ -39,7 +39,7 @@
 
 ## 执行
 
-顺序固定：先 `init` 接管库，再依次 `data` → `main` → `flow` → `revmsg` → `recommend` → `guard`。`data` 跑在独立库上，不会清掉主库管理员；`guard` 会临时停用主库管理员并在末尾恢复，因此必须放最后。
+先用 `init` 接管库，再依次运行 `data` → `admin-orders` → `main` → `flow` → `revmsg` → `recommend` → `guard`。`admin-orders` 使用初始订单状态，通过后再推进交易流程。`data` 跑在独立库上，`guard` 会临时停用主库管理员并在末尾恢复。
 
 ```bash
 export IT_DB_PASSWORD='<测试库密码>'
