@@ -1,6 +1,6 @@
 # 项目进度与下一步
 
-**截至 2026-12-01，购物主流程待完成双端页面验收。** 管理端订单查询与发货、用户端真实接口联调、运营后台订单页接入均已交付。剩余 P0 是关闭 Mock 后由饶组织两端用同一笔新订单做页面级验收。首版仍待售后和部署回归。核对基线为 [`main@81ec9f3`](https://github.com/rinkit7/e-mall/commit/81ec9f3)。
+**截至 2026-12-01，购物主流程待完成双端页面验收。** 管理端订单查询与发货、用户端真实接口联调、运营后台订单页接入均已交付。剩余 P0 是关闭 Mock 后由饶组织两端用同一笔新订单做页面级验收。首版仍待售后和部署回归。核对基线为 [`main@ff29f05`](https://github.com/rinkit7/e-mall/commit/ff29f05)。
 
 各模块交付详情见 [API 索引](api/README.md)、[用户端说明](../user-web/README.md)和[数据库设计](database/design.md)。
 
@@ -62,3 +62,4 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 | [#33](https://github.com/rinkit7/e-mall/pull/33) | 测试。补 IT-ADMIN-07 的下单用户筛选、列表与详情用户 ID、非法用户 ID 断言。 | 独立 MySQL 8.0.42 上，新增待发货订单前后各通过 22 项断言。 |
 | [#34](https://github.com/rinkit7/e-mall/pull/34) | 测试。新增用户端售后集成测试脚本 `docs/testing/scripts/after-sales.cjs`，将 `IT-AFTER-01` 与 `IT-AFTER-02` 自动化（驳回步骤用夹具预验，管理端审核接口交付后补真实路径）。 | 独立 MySQL 8.0.43 + `main@e5f9c79` 后端执行 `node docs/testing/scripts/after-sales.cjs`，**PASS 22 / FAIL 0**。管理端审核与退款（`IT-AFTER-03 ~ 05`）随审核接口交付后补齐。 |
 | [#35](https://github.com/rinkit7/e-mall/pull/35) | 运营后台。订单管理页接入管理端订单列表 / 详情 / 发货，新增 `api/orders.js` 与发货表单校验纯函数；列表与详情补 `user_id`，工具栏按用户 ID 筛选，详情请求加竞态守卫；看板「待发货」改取订单总数；移除订单页待联调标记并同步 README 与进度页。 | `npm test` 14 项通过（新增用户 ID 筛选参数归一化，扩展订单页接线断言），`npm run build` 通过。真实后端页面级联调待主流程验收一并执行。 |
+| [#38](https://github.com/rinkit7/e-mall/pull/38) | 用户端。售后申请把 `40401`（非本人或不存在的订单）归入需展示的业务错误，不再降级到 Mock，避免越权或已删除订单被伪造成申请成功；补冒烟前置条件——后端须未启动、每轮换新 profile。 | `npm run build` 通过，`test:smoke` **PASS 46 / FAIL 0**（后端未启动前置）。默认降级开启 + 真实后端下用他人订单 `order_id=2` 对照：修复前提示「订单不存在」且 `usingMock=true`、`mockReason` 为「接口未就绪（40401）」，修复后提示后端「资源不存在」且 `usingMock=false`。 |
