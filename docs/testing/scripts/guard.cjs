@@ -1,14 +1,17 @@
 /**
  * GUARD：重置保护与账号状态的反向用例
  *
- * 覆盖复核提出的两类误操作：
+ * 覆盖复核提出的三类误操作：
  *   1. 表结构与本项目一致、但并非本脚本创建的库被误清空（GUARD-01 ~ 05）
  *   2. 停用的管理员在重置后被动启用（GUARD-06）
+ *   3. init.cjs 入口把「拒绝」与「出错」混成同一个退出码（GUARD-07）
  *
  * GUARD-06 会重置主测试库，脚本末尾把管理员状态恢复成运行前的值，因此
  * 需要放在执行顺序的最后（见 README）。前置：主库已由 init.cjs 接管。
  */
 const { randomBytes } = require('node:crypto')
+const { spawnSync } = require('node:child_process')
+const path = require('node:path')
 const {
   record,
   sql,
@@ -21,6 +24,7 @@ const {
   mysql,
   summary,
   DB,
+  REPO,
   MARKER_TABLE,
   ADMIN_PASSWORD,
   post
@@ -33,7 +37,8 @@ const emptyDb = `emall_test_guard_empty_${runId}`
 const sharedDb = `emall_test_guard_shared_${runId}`
 const plainDb = `emall_guard_plain_${runId}`
 const createdDatabases = []
-const hasMarker = (db) => listTables(db).some((t) => t.toLowerCase() === MARKER_TABLE)
+/** lib.cjs 的 hasMarker 收的是表名数组，这里收库名，包一层免得到处写 listTables */
+const dbHasMarker = (db) => listTables(db).some((t) => t.toLowerCase() === MARKER_TABLE)
 
 function createTemporaryDatabase(db) {
   const result = mysql([
@@ -78,7 +83,7 @@ const main = async () => {
     `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name<>'${MARKER_TABLE}'`,
     emptyDb
   )
-  record('GUARD-01 空库首次接管成功', t1 === 13 && hasMarker(emptyDb), `业务表=${t1} 标记=${hasMarker(emptyDb)}`)
+  record('GUARD-01 空库首次接管成功', t1 === 13 && dbHasMarker(emptyDb), `业务表=${t1} 标记=${dbHasMarker(emptyDb)}`)
 
   /* ---------- GUARD-02 已接管库可重复重置 ---------- */
   let again
@@ -124,7 +129,7 @@ const main = async () => {
   }
   const adoptedName = sql('SELECT name FROM product WHERE id=1', sharedDb).out
   record('GUARD-04 显式 IT_DB_ALLOW_RESET=1 可接管',
-    adopted.ok && hasMarker(sharedDb) && !adoptedName.includes('共享联调库'),
+    adopted.ok && dbHasMarker(sharedDb) && !adoptedName.includes('共享联调库'),
     adopted.ok ? `已接管并写入标记，商品名复原为「${adoptedName.slice(0, 8)}」` : adopted.msg.slice(0, 100))
 
   /* ---------- GUARD-05 库名与系统库校验 ---------- */
@@ -169,6 +174,55 @@ const main = async () => {
     const restored = await tryLogin()
     record('GUARD-06 收尾恢复原状态可登录', restored.code === 0, `状态已恢复为 ${originalStatus}`)
   }
+
+  /* ---------- GUARD-07 init.cjs 入口：退出码区分「拒绝」与「出错」 ---------- */
+  // 之前 init 自己抄了一份归属判定，只抄了一半：「有表无标记」exit 2，
+  // 而「库名不带 test」「系统库」落进 assertResettable 被 catch 成 exit 1，
+  // 调用方无法靠退出码区分「被策略拒绝」和「执行失败」。这里直接验入口行为。
+  const runInit = (db) => {
+    const env = { ...process.env, IT_DB_NAME: db }
+    delete env.IT_DB_ALLOW_RESET
+    const r = spawnSync(process.execPath, [path.join(__dirname, 'init.cjs')], {
+      cwd: REPO,
+      env,
+      encoding: 'utf8',
+      timeout: 180000
+    })
+    return { status: r.status, output: `${r.stdout || ''}${r.stderr || ''}`.trim().replace(/\s+/g, ' ') }
+  }
+
+  const initEmptyDb = `emall_test_guard_init_${runId}`
+  createTemporaryDatabase(initEmptyDb)
+  const initEmpty = runInit(initEmptyDb)
+  const initTables = sqlNum(
+    `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name<>'${MARKER_TABLE}'`,
+    initEmptyDb
+  )
+  record(
+    'GUARD-07 init 入口空库接管成功（exit 0）',
+    initEmpty.status === 0 && initTables === 13 && dbHasMarker(initEmptyDb),
+    initEmpty.status === 0
+      ? `exit=0 业务表=${initTables} 标记=${dbHasMarker(initEmptyDb)}`
+      : `exit=${initEmpty.status} ${initEmpty.output.slice(-90)}`
+  )
+
+  const initPlainDb = `emall_test_guard_initplain_${runId}`
+  createTemporaryDatabase(initPlainDb)
+  importSql(SCHEMA, initPlainDb)
+  const plainTablesBefore = sqlNum(
+    'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()',
+    initPlainDb
+  )
+  const initRefused = runInit(initPlainDb)
+  const plainTablesAfter = sqlNum(
+    'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()',
+    initPlainDb
+  )
+  record(
+    'GUARD-07 init 入口无标记库拒绝且 exit 2（非 1）、表未动',
+    initRefused.status === 2 && plainTablesAfter === plainTablesBefore && !dbHasMarker(initPlainDb),
+    `exit=${initRefused.status} 表数 ${plainTablesBefore}→${plainTablesAfter}`
+  )
 
   /* ---------- 清理 ---------- */
   const cleanupFailures = cleanupTemporaryDatabases()

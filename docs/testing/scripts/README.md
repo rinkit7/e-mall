@@ -6,7 +6,7 @@
 
 1. 独立测试库已建好（表结构不用手工导入，脚本会重置）。首次接管一个已有数据的库需走一次显式确认，见下方「执行」。
 2. 后端以 `mysql,dev` 档启动在 `http://127.0.0.1:8080`，数据库指向同一个测试库。
-3. 启动前确认后端 jar 由当前源码构建，且包含本次要验收的接口：`unzip -l target/*.jar | grep -i <接口类名>`。用旧 jar 时，缺失的路由会以 HTTP 404 `40401`「资源不存在」返回，看起来像业务缺陷（例如售后接口未打入时会误判为越权校验失败）。
+3. 启动前确认后端 jar 由当前源码构建，且包含本次要验收的接口：`jar tf target/*.jar | grep -i <接口类名>`（JDK 自带的 `jar` 即可，Git Bash 默认没有 `unzip`；有 `unzip` 时 `unzip -l` 等价）。用旧 jar 时，缺失的路由会以 HTTP 404 `40401`「资源不存在」返回，看起来像业务缺陷（例如售后接口未打入时会误判为越权校验失败）。
 4. 本机有 `mysql` 客户端（或用 `IT_MYSQL_BIN` 指定绝对路径）。
 5. Node.js 18+（脚本用到 `fetch`，Node 18 起内置）。
 
@@ -36,7 +36,7 @@
 | `revmsg.cjs` | IT-REV-01 ~ 05、IT-MSG-01 ~ 04（含支付与发货两类事件通知） | 34 |
 | `after-sales.cjs` | IT-AFTER-01 ~ 02（用户端售后申请、鉴权归属、并发单次申请、分页详情与驳回夹具防重申） | 22 |
 | `recommend.cjs` | IT-REC-01 ~ 05 | 18 |
-| `guard.cjs` | 重置保护与账号状态的反向用例（见下） | 13 |
+| `guard.cjs` | 重置保护与账号状态的反向用例（见下） | 15 |
 | `user-web/scripts/verify-real.mjs` | 关闭 Mock 的浏览器侧复验：首页推荐、分类两级筛选、价格排序、资料编辑 | 14 |
 
 ## 执行
@@ -64,6 +64,8 @@ node docs/testing/scripts/after-sales.cjs
 node docs/testing/scripts/recommend.cjs
 node docs/testing/scripts/guard.cjs
 ```
+
+`init.cjs` 的退出码：`0` 重置成功；`2` 策略性拒绝（库名不含 `test`、系统库、有表无标记但未确认），此时库未被任何 `DROP` 改动；`1` 执行出错（连不上数据库、导入 SQL 失败）。判定逻辑只在 `lib.cjs` 的 `assertResettable` 维护一份，入口脚本按错误码翻译，不重复实现。
 
 `node docs/testing/scripts/admin-orders.cjs` 可单独运行。先导入 `schema.sql` 和 `seed.sql`，按[根 README](../../../README.md#2-构建与启动后端)初始化管理员。脚本通过管理员和种子用户登录后查询真实后端，用同一测试库核对收货人筛选。脚本不重置库，不推进订单状态。种子订单 1、2、3 须保持初始状态，新增联调订单可以留在原库。[双端验收准备](../integration-test-cases.md#双端订单页面验收)
 
@@ -100,3 +102,4 @@ GUARD 每次运行使用唯一的临时库名。若建库时发现同名库，�
 | GUARD-04 | 显式 `IT_DB_ALLOW_RESET=1` 后接管成功并写入标记 |
 | GUARD-05 | 库名不含 `test`、指向系统库时分别被拒绝 |
 | GUARD-06 | 停用管理员重置后仍为 `DISABLED`、登录仍返回 `40302`；脚本末尾恢复运行前状态 |
+| GUARD-07 | 以子进程执行 `init.cjs`：全新空库接管成功（`exit 0`、13 张业务表 + 标记表）；有表无标记库被拒绝（`exit 2` 而非 `1`，且表数不变） |

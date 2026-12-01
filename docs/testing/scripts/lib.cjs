@@ -115,6 +115,18 @@ function runSqlText(text, db) {
 
 /* ---------- 重置目标校验 ---------- */
 
+/**
+ * 「策略性拒绝」与「执行出错」是两件事，调用方需要靠退出码区分。
+ * 拒绝统一抛 RefusedError（code='REFUSED'），入口脚本据此返回 2；其余异常返回 1。
+ */
+class RefusedError extends Error {
+  constructor(message) {
+    super(message)
+    this.name = 'RefusedError'
+    this.code = 'REFUSED'
+  }
+}
+
 const SYSTEM_DBS = new Set(['mysql', 'information_schema', 'performance_schema', 'sys'])
 /** 只允许重置名字里带 test 标识的库，避免误指向有真实数据的库 */
 const TEST_DB_PATTERN = /(^|[_-])test($|[_-])/i
@@ -139,7 +151,7 @@ function listTables(db) {
 }
 
 const assertDbName = (db) => {
-  if (!/^[A-Za-z0-9_]+$/.test(db)) throw new Error(`库名 ${db} 含非法字符，拒绝执行重置`)
+  if (!/^[A-Za-z0-9_]+$/.test(db)) throw new RefusedError(`库名 ${db} 含非法字符，拒绝执行重置`)
 }
 
 /** 建库（不存在时创建），返回是否本次新建 */
@@ -149,7 +161,10 @@ function ensureDatabase(db) {
   if (existed.status !== 0) throw new Error(`无法查询库 ${db} 是否存在：${existed.err.slice(0, 150)}`)
   const created = mysql(['-e', `CREATE DATABASE IF NOT EXISTS \`${db}\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`])
   if (created.status !== 0) throw new Error(`创建库 ${db} 失败：${created.err.slice(0, 150)}`)
-  return existed.out === '0'
+  const isNew = existed.out === '0'
+  // 库名拼错时会静默建一个空库并初始化进去，日志与正常重置几乎一样；这一行便于回溯
+  if (isNew) console.log(`[db] 库 ${db} 不存在，已新建空库——请确认 IT_DB_NAME 没有拼错`)
+  return isNew
 }
 
 /** 写入/刷新库归属标记；schema.sql 只用 DROP TABLE 删它自己那 13 张表，标记会保留 */
@@ -176,11 +191,11 @@ const hasMarker = (tables) => tables.some((t) => t.toLowerCase() === MARKER_TABL
  */
 function assertResettable(db = DB) {
   assertDbName(db)
-  if (SYSTEM_DBS.has(db.toLowerCase())) throw new Error(`拒绝重置系统库 ${db}`)
+  if (SYSTEM_DBS.has(db.toLowerCase())) throw new RefusedError(`拒绝重置系统库 ${db}`)
 
   const force = process.env.IT_DB_ALLOW_RESET === '1'
   if (!TEST_DB_PATTERN.test(db) && !force) {
-    throw new Error(
+    throw new RefusedError(
       `拒绝重置 ${db}：库名不含 test 标识。请把 IT_DB_NAME 指向专用测试库（如 emall_test）；` +
         '确认目标库可被覆盖后再设 IT_DB_ALLOW_RESET=1 强制执行。'
     )
@@ -192,7 +207,7 @@ function assertResettable(db = DB) {
   const nonEmpty = tables.length > 0
 
   if (nonEmpty && !mine && !force) {
-    throw new Error(
+    throw new RefusedError(
       `拒绝重置 ${db}：库中已有 ${tables.length} 张表（${tables.slice(0, 5).join(', ')}…）` +
         `但缺少本脚本的归属标记表 ${MARKER_TABLE}，无法确认该库由测试创建，` +
         '共享联调库的表结构可能与本项目完全一致。请新建专用测试库；' +
@@ -255,6 +270,7 @@ async function resetDb({ keepAdmin = false, db = DB } = {}) {
   importSql('docs/database/sql/seed.sql', db)
   restoreAdmins(admins, db)
   writeMarker(db)
+  return admins.length
 }
 
 async function api(method, p, { token, body } = {}) {
@@ -303,6 +319,7 @@ module.exports = {
   DB,
   MARKER_TABLE,
   ADMIN_PASSWORD,
+  RefusedError,
   rows,
   record,
   sql,
@@ -310,6 +327,7 @@ module.exports = {
   sqlExpectError,
   mysql,
   listTables,
+  hasMarker,
   ensureDatabase,
   writeMarker,
   assertResettable,
