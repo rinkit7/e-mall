@@ -6,8 +6,9 @@
 
 1. 独立测试库已建好（表结构不用手工导入，脚本会重置）。首次接管一个已有数据的库需走一次显式确认，见下方「执行」。
 2. 后端以 `mysql,dev` 档启动在 `http://127.0.0.1:8080`，数据库指向同一个测试库。
-3. 本机有 `mysql` 客户端（或用 `IT_MYSQL_BIN` 指定绝对路径）。
-4. Node.js 18+（脚本用到 `fetch`，Node 18 起内置）。
+3. 启动前确认后端 jar 由当前源码构建，且包含本次要验收的接口：`unzip -l target/*.jar | grep -i <接口类名>`。用旧 jar 时，缺失的路由会以 HTTP 404 `40401`「资源不存在」返回，看起来像业务缺陷（例如售后接口未打入时会误判为越权校验失败）。
+4. 本机有 `mysql` 客户端（或用 `IT_MYSQL_BIN` 指定绝对路径）。
+5. Node.js 18+（脚本用到 `fetch`，Node 18 起内置）。
 
 ## 环境变量
 
@@ -50,6 +51,9 @@ export IT_ADMIN_PASSWORD='<管理员密码>'
 
 # 首次接管一个已有数据的测试库，只需执行一次；空库直接跑也会自动接管
 IT_DB_ALLOW_RESET=1 node docs/testing/scripts/init.cjs
+
+# 已接管的库（含 it_reset_marker）随时可再跑一次，把库恢复到 schema + seed 基线，无需任何开关
+node docs/testing/scripts/init.cjs
 
 node docs/testing/scripts/data.cjs
 node docs/testing/scripts/admin-orders.cjs
