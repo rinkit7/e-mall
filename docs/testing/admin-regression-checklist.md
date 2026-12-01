@@ -42,7 +42,7 @@ npm run smoke
 | `npm run build` | 输出 `dist/`，无分包体积告警 |
 | `npm run smoke` | `PASS 8 / FAIL 0`，且失败时必须能看到具体落在哪个 URL |
 
-启动冒烟覆盖 8 项：登录页渲染出账号与密码表单；`/dashboard`、`/order/list`、`/product/stock`、`/order/after-sale` 未登录时被守卫拦到 `/login?redirect=<原路径>`；未知路由经 catch-all 回落登录页；深链接 `/order/list` 直接请求返回 SPA 外壳；登录页与 4 次受保护路由导航**全程累积**无控制台报错与未捕获异常（报错记录带落地路径，便于定位）。
+启动冒烟覆盖 8 项：登录页渲染出账号与密码表单；`/dashboard`、`/order/list`、`/product/stock`、`/order/after-sale` 未登录时被守卫拦到 `/login?redirect=<原路径>`；未知路由经 catch-all 回落登录页；深链接 `/order/list` 直接请求返回 SPA 外壳；登录页与后续 5 次导航（4 个受保护路由 + 1 个未知路由）**全程累积**无控制台报错与未捕获异常（报错记录带请求路径，便于定位是哪一步出的问题）。
 
 **它不覆盖登录后的数据页**，所以不能替代第 3 节。
 

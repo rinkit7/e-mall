@@ -31,7 +31,7 @@ chrome --headless=new --remote-debugging-port=9222 --user-data-dir=<临时目录
 npm run smoke                                                  # 终端 C
 ```
 
-不需要后端：覆盖登录页渲染、受保护路由的守卫重定向（含 `redirect` 参数）、未知路由回落、深链接回退 `index.html`，以及登录页与 4 次受保护路由导航全程累积无控制台报错（每条记录带落地路径）。`SMOKE_BASE` 可改被测地址，`SMOKE_CDP` 可改调试端口。部署前的完整回归顺序见[运营后台部署前回归清单](../docs/testing/admin-regression-checklist.md)。
+不需要后端：覆盖登录页渲染、受保护路由的守卫重定向（含 `redirect` 参数）、未知路由回落、深链接回退 `index.html`，以及登录页与后续 5 次导航（4 个受保护路由 + 1 个未知路由）全程累积无控制台报错（每条记录带请求路径）。`SMOKE_BASE` 可改被测地址，`SMOKE_CDP` 可改调试端口。部署前的完整回归顺序见[运营后台部署前回归清单](../docs/testing/admin-regression-checklist.md)。
 
 ## 页面与对接状态
 

@@ -4,7 +4,7 @@
  *   2) 未登录访问受保护路由被路由守卫重定向到 /login?redirect=...
  *   3) 未知路由先命中 catch-all，再被守卫拦到登录页
  *   4) 深链接在静态托管下回退到 index.html（history 模式），刷新不白屏
- *   5) 全程（登录页 + 4 次受保护路由导航）无控制台报错与未捕获异常
+ *   5) 全程（登录页 + 4 个受保护路由 + 1 个未知路由，共 6 次导航）无控制台报错与未捕获异常
  *
  * 本脚本不需要后端：只验证「能从干净环境构建启动」，不覆盖登录后的数据页。
  * 数据页用例（IT-ADMIN-01 ~ 08）需要独立 MySQL 与后端，见
@@ -85,9 +85,19 @@ const send = (method, params = {}) =>
 await new Promise((r) => ws.addEventListener('open', r))
 await send('Page.enable')
 await send('Runtime.enable')
+// Runtime.enable 会把连接前缓冲的 console 消息补发一遍，且补发发生在收到 enable
+// 结果之前，discardConsoleEntries 只能清后端缓冲、追不回已经发出的那批。同一浏览器
+// 实例重跑时，上一轮（尤其是反向验证故意造错的那些）就会混进本轮。这里等补发落地后
+// 把本地记录清一次：此刻还没开始导航，不会吞掉本轮的报错。
+await send('Runtime.discardConsoleEntries').catch(() => {})
+await sleep(200)
+consoleErrors.length = 0
+exceptions.length = 0
 
 async function goto(path) {
   loaded = false
+  // 记请求路径而不是落地 URL：被守卫重定向后 location 已经变成 /login，
+  // 若记落地值，每条报错都指向 /login，反而看不出是哪个入口出的问题
   currentPath = path
   visited.push(path)
   await send('Page.navigate', { url: BASE + path })
@@ -158,8 +168,11 @@ record(
   `HTTP ${deepRes.status} · ${deepHtml.length} 字节`
 )
 
-// 5. 控制台与未捕获异常：登录页与四次受保护路由导航全程累积，只在这里判定一次
-const bad = [...exceptions, ...consoleErrors].filter((e) => !/favicon|DevTools|Download the Vue/i.test(e))
+// 5. 控制台与未捕获异常：登录页与 5 次导航（4 个受保护路由 + 1 个未知路由）
+//    全程累积，只在这里判定一次。标为「启动前」的是连接瞬间补发的历史消息，不算本轮。
+const bad = [...exceptions, ...consoleErrors].filter(
+  (e) => !e.startsWith('(启动前) :: ') && !/favicon|DevTools|Download the Vue/i.test(e)
+)
 record(
   '全程无控制台报错与未捕获异常',
   bad.length === 0,
