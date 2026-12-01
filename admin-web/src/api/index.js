@@ -13,3 +13,4 @@ export {
   updateStock,
 } from './products'
 export { listConfigs, updateConfig } from './configs'
+export { listOrders, getOrder, shipOrder } from './orders'

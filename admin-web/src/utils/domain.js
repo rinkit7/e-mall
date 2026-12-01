@@ -185,3 +185,36 @@ export function safeRedirectPath(redirect) {
   }
   return '/dashboard'
 }
+
+/** 承运方与运单号长度上限，与后端 AdminOrderController.ShipOrder 的 @Size(max = 64) 对齐 */
+export const SHIP_FIELD_MAX_LENGTH = 64
+
+/** 仅「待发货」订单允许录入物流；其余状态后端返回 40003 */
+export function isShippableStatus(status) {
+  return status === 'PENDING_SHIPMENT'
+}
+
+/**
+ * 规范化并校验发货表单：两个字段去除首尾空白后均须为 1-64 字符。
+ * 运单号保持字符串形态，避免前导零被数字转换吞掉。
+ * 返回的 payload 可直接作为 POST /admin/orders/{id}/ship 的请求体。
+ */
+export function normalizeShipPayload(form) {
+  const carrierName = typeof form?.carrier_name === 'string' ? form.carrier_name.trim() : ''
+  const trackingNo = typeof form?.tracking_no === 'string' ? form.tracking_no.trim() : ''
+
+  if (!carrierName) {
+    return { valid: false, message: '请填写承运方', payload: null }
+  }
+  if (carrierName.length > SHIP_FIELD_MAX_LENGTH) {
+    return { valid: false, message: `承运方不能超过 ${SHIP_FIELD_MAX_LENGTH} 个字符`, payload: null }
+  }
+  if (!trackingNo) {
+    return { valid: false, message: '请填写运单号', payload: null }
+  }
+  if (trackingNo.length > SHIP_FIELD_MAX_LENGTH) {
+    return { valid: false, message: `运单号不能超过 ${SHIP_FIELD_MAX_LENGTH} 个字符`, payload: null }
+  }
+
+  return { valid: true, message: '', payload: { carrier_name: carrierName, tracking_no: trackingNo } }
+}

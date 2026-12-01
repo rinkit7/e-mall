@@ -12,10 +12,13 @@ import {
   createEmptyOverviewStats,
   createLatestRequestGuard,
   getUserDisplayLabel,
+  isShippableStatus,
   normalizeCategoryPayload,
   normalizeCategoryStatus,
+  normalizeShipPayload,
   parseTargetStock,
   safeRedirectPath,
+  SHIP_FIELD_MAX_LENGTH,
 } from '../src/utils/domain.js'
 import {
   centToYuan,
@@ -249,6 +252,60 @@ test('user display, pagination clamp, formatting, query cleaning, and redirect g
   assert.equal(safeRedirectPath('//evil.example'), '/dashboard')
   assert.equal(safeRedirectPath('/login?redirect=/users'), '/dashboard')
   assert.equal(safeRedirectPath(undefined), '/dashboard')
+})
+
+test('isShippableStatus only allows PENDING_SHIPMENT', () => {
+  assert.equal(isShippableStatus('PENDING_SHIPMENT'), true)
+  assert.equal(isShippableStatus('PENDING_PAYMENT'), false)
+  assert.equal(isShippableStatus('PENDING_RECEIPT'), false)
+  assert.equal(isShippableStatus('COMPLETED'), false)
+  assert.equal(isShippableStatus('CANCELLED'), false)
+  assert.equal(isShippableStatus(undefined), false)
+  assert.equal(isShippableStatus(null), false)
+})
+
+test('normalizeShipPayload trims fields, keeps tracking_no as string, and enforces 1-64 chars', () => {
+  // 首尾空白被去除，运单号保持字符串（前导零不丢失）
+  assert.deepEqual(normalizeShipPayload({ carrier_name: '  校园驿站 ', tracking_no: ' 000123 ' }), {
+    valid: true,
+    message: '',
+    payload: { carrier_name: '校园驿站', tracking_no: '000123' },
+  })
+
+  // 空值 / 纯空白：两个字段都必填
+  assert.equal(normalizeShipPayload({ carrier_name: '', tracking_no: '000123' }).valid, false)
+  assert.equal(normalizeShipPayload({ carrier_name: '   ', tracking_no: '000123' }).valid, false)
+  assert.equal(normalizeShipPayload({ carrier_name: '校园驿站', tracking_no: '   ' }).valid, false)
+  assert.equal(normalizeShipPayload({}).valid, false)
+  assert.equal(normalizeShipPayload(null).valid, false)
+
+  // 超长：对齐后端 @Size(max = 64)
+  const tooLong = 'a'.repeat(SHIP_FIELD_MAX_LENGTH + 1)
+  assert.equal(normalizeShipPayload({ carrier_name: tooLong, tracking_no: '1' }).valid, false)
+  assert.equal(normalizeShipPayload({ carrier_name: 'x', tracking_no: tooLong }).valid, false)
+
+  // 边界值刚好 64 字符可以通过
+  const boundary = 'b'.repeat(SHIP_FIELD_MAX_LENGTH)
+  const okAtBoundary = normalizeShipPayload({ carrier_name: boundary, tracking_no: boundary })
+  assert.equal(okAtBoundary.valid, true)
+  assert.equal(okAtBoundary.payload.carrier_name.length, SHIP_FIELD_MAX_LENGTH)
+
+  // 非字符串输入按空值处理，不做隐式数字转换
+  assert.equal(normalizeShipPayload({ carrier_name: 123, tracking_no: 456 }).valid, false)
+})
+
+test('order page is wired to real admin order endpoints with POST ship', () => {
+  const ordersApi = fs.readFileSync(path.join(adminWebRoot, 'src/api/orders.js'), 'utf8')
+  assert.match(ordersApi, /request\.get\('\/admin\/orders'/)
+  assert.match(ordersApi, /request\.get\(`\/admin\/orders\/\$\{id\}`/)
+  // 后端发货接口为 POST，非 PUT
+  assert.match(ordersApi, /request\.post\(`\/admin\/orders\/\$\{id\}\/ship`/)
+  assert.equal(/request\.put\(`\/admin\/orders/.test(ordersApi), false)
+
+  const orderPage = fs.readFileSync(path.join(adminWebRoot, 'src/views/order/Index.vue'), 'utf8')
+  assert.equal(orderPage.includes('PendingModuleNotice'), false)
+  assert.match(orderPage, /shipOrder/)
+  assert.match(orderPage, /usePagedList/)
 })
 
 test('source tree has no duplicate root src directory and no calls to unimplemented endpoints or broken routes', () => {
