@@ -1,6 +1,6 @@
 # 项目进度与下一步
 
-**截至 2026-12-01，购物主流程待完成双端页面验收。** 管理端订单查询与发货、用户端真实接口联调均已交付。剩余 P0 是张接入运营后台订单页后，由饶组织两端用同一笔新订单验收。首版仍待售后和部署回归。核对基线为 [`main@742af9a`](https://github.com/rinkit7/e-mall/commit/742af9a4225db47971cb467a2dc5fb8829ed6bcc)。
+**截至 2026-12-01，购物主流程待完成双端页面验收。** 管理端订单查询与发货、用户端真实接口联调均已交付。剩余 P0 是张接入运营后台订单页后，由饶组织两端用同一笔新订单验收。首版仍待售后和部署回归。核对基线为 [`main@0332829`](https://github.com/rinkit7/e-mall/commit/0332829b9eaac7cbb13201128fb116545b666720)。
 
 各模块交付详情见 [API 索引](api/README.md)、[用户端说明](../user-web/README.md)和[数据库设计](database/design.md)。
 
@@ -11,7 +11,7 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 | 优先级 | 任务 | 牵头与协作 | 交付验收 |
 | --- | --- | --- | --- |
 | P0 | 接入后台订单页并完成双端页面验收 | 张接入，饶组织，郭操作用户端，朱、谢配合 | 后台按[发货契约](api/user-web-order.md#管理端订单查询与发货已实现)接入列表、详情和发货。随后关闭 Mock，按[双端验收步骤](testing/integration-test-cases.md#双端订单页面验收)记录同一订单的查单、发货、用户端看运单、通知、收货与评价。 |
-| P1 | 交付售后审核与模拟退款 | 谢实现接口，饶补数据约束，郭、张接入两端 | [首版规则已确认](https://github.com/rinkit7/e-mall/issues/29#issuecomment-7312054487)，见[售后契约](api/user-web-order.md#待实现的售后接口)与[验收用例](testing/integration-test-cases.md#售后与模拟退款)。接口、数据约束和两端接入待交付。 |
+| P1 | 交付售后审核与模拟退款 | 谢实现接口并接入通知，郭、张接入页面，饶组织验收 | [首版规则已确认](https://github.com/rinkit7/e-mall/issues/29#issuecomment-7312054487)（见[售后契约](api/user-web-order.md#待实现的售后接口)），空库与已有库售后约束已验证。接口交付后按[售后与模拟退款](testing/integration-test-cases.md#售后与模拟退款)验收。 |
 | P1 | 回归测试、部署与演示 | 饶汇总验证，朱牵头部署，各模块负责人执行 | 按[集成测试用例](testing/integration-test-cases.md)完成关键回归，两端可从干净环境构建启动，提交验收结果和演示步骤。 |
 | P2 | 确认扩展范围 | 谢、张评估券和关单，朱、张评估额外后台能力 | 优惠券、未支付超时关单及额外报表或运营能力单独定范围与验收标准，再据此拆分任务。 |
 
@@ -39,6 +39,10 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 - 2026-12-01 在 Windows、JDK 21.0.8、Node.js 24.14.1 和独立 MySQL 8.0.43 库 `emall_test_acceptance` 上，用 `main@742af9a` 的后端执行 `node docs/testing/scripts/admin-orders.cjs`。准备待发货订单前后各通过 18 项断言。按收货人姓名片段查询的匹配订单从 3 笔增至 4 笔，排序、分页及 `40101`、`40301`、`40401`、`40001` 均符合契约。
 - 用真实接口上架商品 4 并由小明下单、支付，生成订单 `EM202612017835480493022c9f`（订单 ID 4、明细 ID 6）。后台搜索命中该单，数据库确认应付 1990 分、商品库存 29、订单 `PENDING_SHIPMENT`、运单为空。独立测试进程已关闭，复测可按[双端验收步骤](testing/integration-test-cases.md#双端订单页面验收)准备同条件订单。后台订单页接入后留存双端操作证据。
 
+### 售后数据验证
+
+- 2026-12-01 根据[谢的确认](https://github.com/rinkit7/e-mall/issues/29#issuecomment-7312054487)与 [PR #30](https://github.com/rinkit7/e-mall/pull/30) 补齐售后数据约束。独立 MySQL 8.0.43 执行 `node docs/testing/scripts/data.cjs`，24 项断言通过。空库和 `001 → 002 → 003` 升级库均验证订单唯一键与状态检查。含重复申请或非法状态时，`003` 分别以 `1062` 和 `3819` 失败，核对原表和记录完整保留。售后 HTTP 接口和通知的 `IT-AFTER-01` 至 `IT-AFTER-05` 随接口交付后执行。
+
 ## PR 交付记录
 
 自本规范引入起，每个 PR 一行。详细用例、命令和交接事项通过 PR 链接查看。登记时机与复核条件见[协作指南](../AGENTS.md#从开-pr-到合并)。
@@ -51,4 +55,4 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 | [#27](https://github.com/rinkit7/e-mall/pull/27) | 测试。把用户端 40 条集成用例落成可重复执行脚本（`docs/testing/scripts`），新增关闭 Mock 的浏览器复验入口 `npm run test:real`，并在真实后端 + 独立 MySQL 测试库上执行登记结果。复核后加固：重置改为按库归属标记判定（新增 `init.cjs` 接管入口与 `guard.cjs` 反向用例）、DATA 组改跑独立库、管理员状态随备份保留、迁移与 GUARD 每次使用独立临时库、SQL 失败即抛错、销量断言改精确增量、浏览器按页累积控制台错误。 | 真实接口联调 **164 项断言全 PASS**：DATA 16、MAIN 53、STOCK/CANCEL/IDEM 30、REV/MSG 34、REC 18、重置保护反向用例 13，加浏览器复验 14。GUARD 补验通过，已有同名库数据保留，建库撞名时仅清理本轮已创建的库。用户端 40 条用例执行 39 条，仅 IT-CANCEL-03 因自动关单未交付阻塞。 |
 | [#28](https://github.com/rinkit7/e-mall/pull/28) | 交易履约。交付管理端订单分页、详情和发货，接入发货通知。 | Maven 64 项测试通过。MySQL 与 Chrome 验证管理员接口发货、并发与回滚，以及同单收货评价。 |
 | [#30](https://github.com/rinkit7/e-mall/pull/30) | 交易售后。登记 Issue #29 已确认的申请资格、模拟退款、通知及验收规则。 | 核对 5 份文档、42 处本地链接、6 个 JSON 示例及 5 个售后用例编号。 |
-| `test/integration/admin-order` | 测试与交接。将 IT-ADMIN-07 脚本化，准备双端验收数据及步骤，汇总联调证据。 | 独立 MySQL 8.0.43 验证订单查询 18 项断言通过，成功准备待发货订单。双端页面验收等后台接入。 |
+| `test/integration/admin-order` | 测试与数据约束。将 IT-ADMIN-07 脚本化，准备双端验收数据及步骤；按 [Issue #29](https://github.com/rinkit7/e-mall/issues/29) 与 [PR #30](https://github.com/rinkit7/e-mall/pull/30) 补齐新建库与旧库的售后数据约束及自动化校验。 | 独立 MySQL 8.0.43 上订单查询 18 项断言通过，成功准备待发货订单。DATA 组 24 项断言通过。双端页面验收与售后接口验收分别等待对应页面和接口交付。 |

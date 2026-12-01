@@ -28,7 +28,7 @@
 | 脚本 | 覆盖用例 | 断言数 |
 | --- | --- | --- |
 | `init.cjs` | 初始化/接管测试库，写入库归属标记（不是用例） | — |
-| `data.cjs` | IT-DATA-01 ~ 05（跑在独立库 `IT_DATA_DB`） | 16 |
+| `data.cjs` | IT-DATA-01 ~ 06（含 003 迁移和售后约束，跑在独立库 `IT_DATA_DB`） | 24 |
 | `admin-orders.cjs` | IT-ADMIN-07（订单搜索、状态、分页、详情快照、权限和参数错误） | 18 |
 | `main.cjs` | IT-MAIN-01 ~ 10（07 走 PR #28 的后台发货接口） | 53 |
 | `flow.cjs` | IT-STOCK-01 ~ 03、IT-CANCEL-01 ~ 02、IT-IDEM-01 ~ 05（CANCEL-03 依赖自动关单，未覆盖） | 30 |
