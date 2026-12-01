@@ -1,11 +1,10 @@
 /**
  * 用户端全局接口约定
  *
- * 所有接口口径集中在此，定稿变更时只改本文件与 src/api/http.js。
- * 依据：docs/api/user-web-assumptions.md
+ * 公共约定见 docs/api/README.md，模块字段见各自契约。
  */
 
-/** 基础路径（朱：/api/v1，请求只写后半段如 /auth/login） */
+/** 接口基础路径，请求传入相对子路径（如 /auth/login）。 */
 export const API_BASE = '/api/v1'
 
 /** token 在 localStorage 中的键名 */
@@ -29,7 +28,7 @@ export const CODE = {
   ACCOUNT_DISABLED: 40302,
   NOT_FOUND: 40401,
   ALREADY_REGISTERED: 40901,
-  STOCK_INSUFFICIENT: 40911, // 谢的 Mock 草案，待朱统一核对
+  STOCK_INSUFFICIENT: 40911, // 旧 Mock 兼容码，真实接口库存不足使用 40003
   TOO_MANY_REQUESTS: 42901,
   SERVER_ERROR: 50001
 }
@@ -63,6 +62,26 @@ export const PRODUCT_STATUS_TEXT = {
   [PRODUCT_STATUS.ON_SALE]: '在售',
   [PRODUCT_STATUS.OFF_SALE]: '已下架'
 }
+
+/**
+ * 商品列表排序（朱 B2）
+ * 只下发白名单值；传非法值后端按 default 处理，不报错。
+ */
+export const PRODUCT_SORT = {
+  DEFAULT: 'default',
+  SALES_DESC: 'sales_desc',
+  PRICE_ASC: 'price_asc',
+  PRICE_DESC: 'price_desc',
+  NEWEST: 'newest'
+}
+
+export const PRODUCT_SORT_OPTIONS = [
+  { value: PRODUCT_SORT.DEFAULT, label: '综合' },
+  { value: PRODUCT_SORT.SALES_DESC, label: '销量' },
+  { value: PRODUCT_SORT.PRICE_ASC, label: '价格↑' },
+  { value: PRODUCT_SORT.PRICE_DESC, label: '价格↓' },
+  { value: PRODUCT_SORT.NEWEST, label: '最新' }
+]
 
 /** 订单状态（谢：沿用 schema 五种） */
 export const ORDER_STATUS = {
@@ -103,6 +122,13 @@ export function formatCent(cent) {
 /** 商品是否售罄（由库存判断，不是状态字段） */
 export function isSoldOut(product) {
   return Number(product?.stock_quantity) <= 0
+}
+
+/** 是否有划线价（朱 B2：没有促销时 original_price_cent 为 null） */
+export function hasOriginalPrice(product) {
+  const origin = Number(product?.original_price_cent)
+  const price = Number(product?.price_cent)
+  return Number.isFinite(origin) && origin > price
 }
 
 /** 开发环境固定验证码（朱：不真发短信） */

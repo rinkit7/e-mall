@@ -3,12 +3,7 @@ import { withFallback } from './adapter'
 import * as mock from '@/mock/service'
 import { CODE } from '@/config/api'
 
-/**
- * A 组：认证与用户（朱提供，9 个接口）
- * 契约：docs/api/user-web-assumptions.md 第四节（朱的文档尚未提交到 docs/api/）
- *
- * 后端未实现这些接口，全部带 Mock 降级；keepCodes 声明的业务码会原样抛给页面。
- */
+/** 认证、资料和地址契约见 docs/api/user-web-auth-user.md。 */
 
 export const sendSmsCode = (payload) =>
   withFallback(
@@ -37,6 +32,18 @@ export const fetchCurrentUser = () =>
   withFallback(
     () => http.get('/users/me'),
     () => mock.getProfile()
+  )
+
+/**
+ * 更新个人资料（朱 A3）
+ * 请求体只放要改的字段：nickname（1-20 字符）、avatar_url（≤255）、gender（MALE/FEMALE/UNKNOWN）。
+ * 省略的字段由后端保持原值，因此页面不传空值。
+ */
+export const updateProfile = (payload) =>
+  withFallback(
+    () => http.put('/users/me', payload),
+    () => mock.updateProfile(payload),
+    { keepCodes: [CODE.PARAM_INVALID, CODE.NOT_FOUND] }
   )
 
 /* ---------------- 收货地址 ---------------- */

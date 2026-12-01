@@ -1,10 +1,4 @@
-/**
- * Mock 数据 —— 直接对齐 docs/database/sql/seed.sql
- *
- * 字段名、状态枚举、金额单位（分）、时间格式（ISO 8601 +08:00）
- * 全部遵循 docs/api/user-web-assumptions.md 的口径。
- * 真实接口就绪后删除本目录。
- */
+/** 内存演示夹具，参考 docs/database/sql/seed.sql 和 docs/api/ 下的模块契约。 */
 
 export const users = [
   {
@@ -44,54 +38,64 @@ export const addresses = [
   }
 ]
 
+/** 两级分类：一级 parent_id 为 0（契约口径），二级指向一级 ID（名称与 seed.sql 保持一致） */
 export const categories = [
-  { id: 1, name: '文具用品' },
-  { id: 2, name: '数码配件' }
+  { id: 1, name: '文具用品', parent_id: 0 },
+  { id: 11, name: '笔类', parent_id: 1 },
+  { id: 12, name: '本册', parent_id: 1 },
+  { id: 2, name: '数码配件', parent_id: 0 },
+  { id: 21, name: '音频设备', parent_id: 2 },
+  { id: 22, name: '桌面配件', parent_id: 2 }
 ]
 
+/** sales_count 用于演示「销量」排序，original_price_cent 用于演示划线价 */
 export const products = [
   {
     id: 1,
-    category_id: 1,
+    category_id: 11,
     name: '中性笔 12 支装',
     description: null,
     cover_url: null,
     price_cent: 1299,
     original_price_cent: null,
     stock_quantity: 100,
+    sales_count: 120,
     status: 'ON_SALE'
   },
   {
     id: 2,
-    category_id: 1,
+    category_id: 12,
     name: 'B5 笔记本 3 本装',
     description: '胶装笔记本，80 页，适合课堂笔记。',
     cover_url: null,
     price_cent: 899,
-    original_price_cent: null,
+    original_price_cent: 1199,
     stock_quantity: 50,
+    sales_count: 86,
     status: 'ON_SALE'
   },
   {
     id: 3,
-    category_id: 2,
+    category_id: 21,
     name: '蓝牙耳机 校园版',
     description: '单次续航 6 小时，支持通话。',
     cover_url: 'https://img.example.com/headset-campus.jpg',
     price_cent: 12900,
     original_price_cent: null,
     stock_quantity: 20,
+    sales_count: 17,
     status: 'ON_SALE'
   },
   {
     id: 4,
-    category_id: 2,
+    category_id: 22,
     name: '手机支架 折叠款',
     description: '桌面折叠支架。',
     cover_url: null,
     price_cent: 1990,
     original_price_cent: null,
     stock_quantity: 30,
+    sales_count: 5,
     status: 'OFF_SALE'
   }
 ]

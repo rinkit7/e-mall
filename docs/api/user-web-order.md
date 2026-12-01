@@ -1,0 +1,131 @@
+# 订单与售后
+
+本模块用户端接口均需登录鉴权，按当前登录用户校验订单、购物车条目与售后记录归属。公共约定见 [API v1](README.md)。
+
+## 创建订单（已实现）
+
+`POST /api/v1/orders` 请求体示例如下：
+
+```json
+{"cart_item_ids":[1,2],"address_id":1}
+```
+
+`cart_item_ids` 为本人购物车条目正整数 ID 的非空数组（重复 ID 自动去重），`address_id` 为本人收货地址的正整数 ID。应付总额由服务端按商品当前单价与购买数量计算，忽略客户端金额。
+
+服务端在同一事务内生成订单与明细快照、原子扣减可售库存并记录 `DEDUCT` 库存流水、移除已结算的购物车条目。订单号格式为 `EM` + `yyyyMMdd` + 16 位随机十六进制字符（共 26 字符）。
+
+| HTTP / 业务码 | 触发场景 |
+| --- | --- |
+| `400 / 40001` | 缺少必填字段、条目数组为空、ID 格式非法，或收货地址不存在、不属于当前用户 |
+| `400 / 40003` | 商品已下架、可售库存不足或订单总金额超出整数上限 |
+| `404 / 40401` | 商品不存在，或购物车条目不存在、不属于当前用户（含重复提交已结算条目） |
+
+成功响应返回下方订单对象。新建订单状态为 `PENDING_PAYMENT`，物流、支付、发货、收货时间及售后字段均为 `null`，明细 `reviewed` 为 `false`。
+
+## 订单数据结构
+
+| 字段 | 说明 |
+| --- | --- |
+| `id`、`order_no` | 订单主键与对外订单号 |
+| `status` | 订单状态：`PENDING_PAYMENT`、`PENDING_SHIPMENT`、`PENDING_RECEIPT`、`COMPLETED`、`CANCELLED` |
+| `total_amount_cent` | 服务端计算的应付金额（分） |
+| `recipient_name`、`recipient_phone`、`address_line` | 下单时的收货信息快照 |
+| `carrier_name`、`tracking_no` | 承运方与运单号，发货前为 `null` |
+| `created_at` | 下单时间 |
+| `paid_at`、`shipped_at`、`received_at` | 支付、发货、确认收货时间，未发生时为 `null` |
+| `items` | 订单明细数组，每项含明细 `id`（用于提交评价）、`product_id`、`sku_id`（首版为 `null`）、`product_name`、`product_cover_url`（可空）、`unit_price_cent`、`quantity`、`reviewed` |
+| `after_sale` | 关联售后对象，无售后记录时为 `null` |
+
+## 订单列表与详情（已实现）
+
+| 方法与路径 | 参数与返回 |
+| --- | --- |
+| `GET /api/v1/orders` | 可省略 `status`、`page`、`page_size`。返回 `{list,total,page,page_size}`，每条均为完整订单对象。 |
+| `GET /api/v1/orders/{id}` | `id` 为正整数。返回本人订单详情。 |
+
+列表按 `created_at` 倒序，同一时间按订单 ID 倒序。状态省略或为空时不筛选。页码从 1 开始（默认 1），每页 1–50 条（默认 10）。超页时 `list` 为 `[]`，保留筛选后的 `total`。例如请求 `GET /api/v1/orders?status=COMPLETED&page=99&page_size=10`：
+
+```json
+{"code":0,"message":"ok","data":{"list":[],"total":1,"page":99,"page_size":10}}
+```
+
+明细以订单快照为准。存在对应评价时 `items[].reviewed` 为 `true`。无售后记录时 `after_sale` 为 `null`，如历史上有多条申请，则展示最近一条。
+
+| HTTP / 业务码 | 触发场景 |
+| --- | --- |
+| `400 / 40001` | 状态不在白名单，或分页、订单 ID 无效 |
+| `401 / 40101` | 缺少或无效的登录凭证 |
+| `404 / 40401` | 订单不存在，或不属于当前用户（消息统一为「订单不存在」） |
+
+详情响应示例：
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "id": 2,
+    "order_no": "EM202611210002",
+    "status": "COMPLETED",
+    "total_amount_cent": 899,
+    "recipient_name": "小红",
+    "recipient_phone": "13800000002",
+    "address_line": "北区宿舍 3 栋 108",
+    "carrier_name": "校园驿站",
+    "tracking_no": "SD20261122000012",
+    "created_at": "2026-11-21T12:00:00+08:00",
+    "paid_at": "2026-11-21T12:05:00+08:00",
+    "shipped_at": "2026-11-22T09:30:00+08:00",
+    "received_at": "2026-11-23T18:20:00+08:00",
+    "items": [
+      {
+        "id": 3,
+        "product_id": 2,
+        "sku_id": null,
+        "product_name": "B5 笔记本 3 本装",
+        "product_cover_url": null,
+        "unit_price_cent": 899,
+        "quantity": 1,
+        "reviewed": true
+      }
+    ],
+    "after_sale": {
+      "id": 1,
+      "order_id": 2,
+      "status": "PENDING",
+      "reason": "笔记本有一本封面压痕,申请退款。",
+      "refunded_amount_cent": null,
+      "created_at": "2026-11-25T10:00:00+08:00",
+      "resolved_at": null
+    }
+  }
+}
+```
+
+## 取消订单、模拟支付与确认收货（已实现）
+
+三个接口均无需请求体，`id` 为本人的订单 ID（正整数）。成功返回 HTTP 200、业务码 `0`，`data` 为与订单详情相同的完整订单对象。
+
+| 方法与路径 | 业务规则 |
+| --- | --- |
+| `POST /api/v1/orders/{id}/cancel` | 仅 `PENDING_PAYMENT` 可转为 `CANCELLED`。已扣减的库存会回补并写 `RELEASE` 流水；已取消订单重试返回当前对象。 |
+| `POST /api/v1/orders/{id}/pay` | 仅 `PENDING_PAYMENT` 可转为 `PENDING_SHIPMENT`。写入首次 `paid_at`、累加销量，并向订单用户发一条「订单已支付」站内消息。已处于 `PENDING_SHIPMENT` 时重试返回当前对象。 |
+| `POST /api/v1/orders/{id}/receive` | 仅 `PENDING_RECEIPT` 可转为 `COMPLETED`，同时写入 `received_at`。已完成订单重试返回当前对象，保留首次收货时间。 |
+
+未登录返回 `40101`，非法 ID 返回 `40001`，订单不存在或属于其他用户均返回 `40401`。其余不允许操作的状态返回 `40003`。同一订单并发取消和支付时，只会有一种状态变更成功。各操作在事务内提交，包括相应的库存、销量和支付通知变更。
+
+## 待实现的后台发货接口
+
+订单发货由管理端接口执行，将 `PENDING_SHIPMENT` 推进至 `PENDING_RECEIPT` 并记录 `carrier_name`、`tracking_no`、`shipped_at`，具体管理端路径随履约模块交付确认。前置状态不满足的写操作统一返回 `40003`，重试请求不得重复产生库存、销量或时间变更。
+
+## 待实现的售后接口
+
+| 方法与路径 | 契约草案 |
+| --- | --- |
+| `POST /api/v1/after-sales` | 请求 `{order_id,reason}`；`reason` 去除首尾空白后为 1–500 字符，校验本人订单归属后返回售后对象。 |
+| `GET /api/v1/after-sales` | 按创建时间倒序分页返回本人订单关联的售后记录，列表项额外携带 `order_no`。 |
+| `GET /api/v1/after-sales/{id}` | 售后详情预留路径，用户端当前未调用。 |
+
+售后对象包含 `id`、`order_id`、`status`、`reason`、`refunded_amount_cent`（未退款时为 `null`）、`created_at`、`resolved_at`（未完结时为 `null`）。售后进度独立展示，不覆盖订单主状态。
+
+用户端当前按已完成订单整单单次申请及 `PENDING`、`REJECTED`、`REFUNDED` 三种状态实现：初始状态为 `PENDING`，订单状态不符或重复申请返回 `40003`，参数非法返回 `40001`，非本人或不存在的订单返回 `40401`。可申请售后的订单状态范围、正式状态枚举、退款库存处理及未支付超时关单策略由交易模块定稿后同步更新。

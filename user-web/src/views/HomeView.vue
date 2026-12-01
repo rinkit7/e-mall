@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import ProductCard from '@/components/ProductCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { fetchCategories, fetchProducts } from '@/api/product'
+import { PRODUCT_SORT } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 
 const router = useRouter()
@@ -13,6 +14,30 @@ const categories = ref([])
 const products = ref([])
 const loading = ref(false)
 const activeCategory = ref(0)
+
+/**
+ * 「猜你喜欢」：饶的推荐接口（/recommendations）尚未交付，
+ * 先用 B2 商品列表按销量取前 6 件顶上，接口就绪后只需替换这一个函数。
+ */
+const recommendations = ref([])
+const recommendLoading = ref(false)
+
+async function loadRecommendations() {
+  recommendLoading.value = true
+  try {
+    const page = await fetchProducts({
+      page: 1,
+      page_size: 6,
+      sort: PRODUCT_SORT.SALES_DESC
+    })
+    recommendations.value = page?.list || []
+  } catch (error) {
+    // 推荐位失败不打断首页主流程，静默降级为空
+    recommendations.value = []
+  } finally {
+    recommendLoading.value = false
+  }
+}
 
 async function load() {
   loading.value = true
@@ -35,7 +60,10 @@ function pickCategory(id) {
   load()
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  loadRecommendations()
+})
 </script>
 
 <template>
@@ -68,12 +96,20 @@ onMounted(load)
       </button>
     </div>
 
-    <!-- 推荐位：README 只写了「推荐展示」，位置与数据来源未定，先占位不造假数据 -->
+    <!-- 猜你喜欢：饶的推荐接口未交付，暂用商品列表按销量取前 6 件 -->
     <div class="section">
-      <div class="section__title">为你推荐</div>
-      <div class="section__body">
+      <div class="section__title">
+        <span>猜你喜欢</span>
+        <span class="muted">按销量</span>
+      </div>
+      <div v-if="recommendations.length" class="recommend">
+        <div v-for="product in recommendations" :key="product.id" class="recommend__item">
+          <ProductCard :product="product" />
+        </div>
+      </div>
+      <div v-else class="section__body">
         <div class="recommend-placeholder">
-          推荐位待定（README 未写明位置，饶的推荐接口也未定），此处按设计留白
+          {{ recommendLoading ? '推荐加载中…' : '暂无可推荐的商品' }}
         </div>
       </div>
     </div>
@@ -148,5 +184,17 @@ onMounted(load)
   color: #c8c9cc;
   font-size: 12px;
   text-align: center;
+}
+
+.recommend {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px 4px;
+  overflow-x: auto;
+}
+
+.recommend__item {
+  flex: none;
+  width: 152px;
 }
 </style>

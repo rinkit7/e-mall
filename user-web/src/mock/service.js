@@ -1,15 +1,4 @@
-/**
- * Mock 服务层 —— 按真实接口的入参/出参与错误码实现，供后端未就绪时降级使用。
- *
- * 原则：
- * 1. 函数签名与 src/api/*.js 完全一致，页面只需调用 src/api/adapter.js 的 withFallback；
- * 2. 业务错误抛 ApiError，错误码与契约一致（40001/40003/40401/40101…），
- *    这样页面里的错误处理逻辑与接真接口时完全一样；
- * 3. 数据可变（内存），演示时改数量、下单、评价、已读都会真实生效，刷新页面复原。
- *
- * 依据：docs/database/sql/seed.sql、docs/api/review-message-api.md v0.3、
- *       docs/api/user-web-assumptions.md
- */
+/** 本地演示服务。通过适配器接入页面，写操作只修改内存夹具。 */
 import { ApiError } from '@/api/http'
 import { CODE, ORDER_STATUS, PAGE_SIZE_MAX } from '@/config/api'
 import { MOCK_USER_KEY } from '@/config/app'
@@ -122,6 +111,38 @@ export async function getProfile() {
   return { ...user, nickname: nicknameOf(user) }
 }
 
+/**
+ * 更新资料（朱 A3：PUT /users/me）
+ * 未传入或空白的字段保持原值，与后端「省略即保留」一致。
+ */
+export async function updateProfile(payload = {}) {
+  await wait()
+  const user = currentUser()
+  const nickname = String(payload.nickname ?? '').trim()
+  if (nickname) {
+    if (nickname.length > 20) {
+      throw new ApiError(CODE.PARAM_INVALID, '昵称长度需在 1-20 字符之间', 400)
+    }
+    user.nickname = nickname
+    user.display_name = nickname
+  }
+  if (payload.avatar_url !== undefined) {
+    const avatar = String(payload.avatar_url ?? '').trim()
+    if (avatar.length > 255) {
+      throw new ApiError(CODE.PARAM_INVALID, '头像地址最长 255 字符', 400)
+    }
+    user.avatar_url = avatar || null
+  }
+  if (payload.gender !== undefined) {
+    const gender = payload.gender || 'UNKNOWN'
+    if (!['MALE', 'FEMALE', 'UNKNOWN'].includes(gender)) {
+      throw new ApiError(CODE.PARAM_INVALID, '性别取值不合法', 400)
+    }
+    user.gender = gender
+  }
+  return { ...user, nickname: nicknameOf(user) }
+}
+
 /* ---------------- 收货地址 ---------------- */
 
 /** 朱 A5~A7 的字段：receiver_* + 校区/楼栋/房间；旧夹具只有 recipient_* 与 address_line，读取时补齐 */
@@ -214,9 +235,27 @@ export async function setDefaultAddress(id) {
 
 /* ---------------- 商品 ---------------- */
 
+/** 与后端 descendantIds 同口径：一级分类包含其下全部子分类 */
+function descendantIds(id) {
+  const ids = [Number(id)]
+  for (let i = 0; i < ids.length; i += 1) {
+    categories.filter((c) => c.parent_id === ids[i]).forEach((c) => ids.push(c.id))
+  }
+  return ids
+}
+
+/** 一级分类带 children，叶子 children 恒为 []（朱 B1 口径）；一级 parent_id 为 0 */
 export async function listCategories() {
   await wait()
-  return categories.map((c) => ({ ...c }))
+  return categories
+    // 兼容 0 / null 两种「无父级」写法
+    .filter((c) => !c.parent_id)
+    .map((parent) => ({
+      ...parent,
+      children: categories
+        .filter((sub) => sub.parent_id === parent.id)
+        .map((sub) => ({ ...sub, children: [] }))
+    }))
 }
 
 function productWithCategory(product) {
@@ -226,14 +265,26 @@ function productWithCategory(product) {
   }
 }
 
+/** 排序只在白名单内生效，与后端 B2 一致 */
+const SORTERS = {
+  sales_desc: (a, b) => (b.sales_count || 0) - (a.sales_count || 0),
+  price_asc: (a, b) => a.price_cent - b.price_cent,
+  price_desc: (a, b) => b.price_cent - a.price_cent,
+  newest: (a, b) => b.id - a.id
+}
+
 export async function listProducts(params = {}) {
   await wait()
   const keyword = (params.keyword || '').trim()
+  const scope = params.category_id ? descendantIds(params.category_id) : null
   const rows = products
-    .filter((p) => (params.category_id ? p.category_id === Number(params.category_id) : true))
-    .filter((p) => (params.status ? p.status === params.status : true))
+    // 契约：GET /products 不接收 status，且只返回上架商品
+    .filter((p) => p.status === 'ON_SALE')
+    .filter((p) => (scope ? scope.includes(p.category_id) : true))
     .filter((p) => (keyword ? p.name.includes(keyword) : true))
     .map(productWithCategory)
+  const sorter = SORTERS[params.sort]
+  if (sorter) rows.sort(sorter)
   const { page, pageSize } = pageParams(params)
   return paginate(rows, page, pageSize)
 }

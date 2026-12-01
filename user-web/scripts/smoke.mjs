@@ -330,6 +330,120 @@ async function flowSearch() {
   record('搜索无结果显示空态', /没有|未找到|无结果|换个/.test(empty), empty)
 }
 
+
+/* 分类两级 + 排序 + 划线价 + 地址结构化表单（对齐朱 B1/B2/B3 与 A6） */
+async function flowCatalog() {
+  await goto('/category')
+
+  // 1. 一级分类下出现二级分类
+  await evaluate(`(() => {
+    const btn = [...document.querySelectorAll('.category__item')].find((b) => b.textContent.trim() === '文具用品')
+    if (btn) btn.click()
+    return true
+  })()`)
+  await sleep(900)
+  const subs = await evaluate(`(() => {
+    const chips = [...document.querySelectorAll('.chip')].map((c) => c.textContent.trim())
+    return { chips, count: chips.length }
+  })()`)
+  record('一级分类展开二级分类', subs.count >= 3 && subs.chips.includes('笔类'), `chips=${subs.chips.join('/')}`)
+
+  // 2. 选二级分类只显示该分类商品
+  await evaluate(`(() => {
+    const chip = [...document.querySelectorAll('.chip')].find((c) => c.textContent.trim() === '笔类')
+    if (chip) chip.click()
+    return true
+  })()`)
+  await sleep(900)
+  const subNames = await evaluate(`[...document.querySelectorAll('.card__name')].map((n) => n.textContent.trim())`)
+  record('二级分类精确筛选', subNames.length > 0 && subNames.every((n) => n.includes('中性笔')), subNames.join(' / '))
+
+  // 3. 价格降序排序生效
+  await evaluate(`(() => {
+    const all = [...document.querySelectorAll('.category__item')].find((b) => b.textContent.trim() === '全部')
+    if (all) all.click()
+    return true
+  })()`)
+  await sleep(900)
+  await evaluate(`(() => {
+    const btn = [...document.querySelectorAll('.sort-btn')].find((b) => b.textContent.trim() === '价格↓')
+    if (btn) btn.click()
+    return true
+  })()`)
+  await sleep(900)
+  const sorted = await evaluate(`(() => ({
+    names: [...document.querySelectorAll('.card__name')].map((n) => n.textContent.trim()),
+    prices: [...document.querySelectorAll('.card__price')].map((p) => p.textContent.trim())
+  }))()`)
+  record('商品列表按价格降序', sorted.names[0] === '蓝牙耳机 校园版',
+    `首条=${sorted.names[0]} 价格=${sorted.prices.join(',')}`)
+
+  // 4. 有 original_price_cent 的商品显示划线价
+  const origin = await evaluate(`(() => {
+    const el = document.querySelector('.card__origin')
+    return { text: el ? el.textContent.trim() : '', count: document.querySelectorAll('.card__origin').length }
+  })()`)
+  record('商品卡片显示划线价', origin.count > 0, `划线价=${origin.text} 条数=${origin.count}`)
+
+  // 5. 地址表单是结构化字段（校区/楼栋/房间）
+  await goto('/address')
+  await evaluate(`(() => {
+    const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '新增')
+    if (btn) btn.click()
+    return true
+  })()`)
+  await sleep(500)
+  const form = await evaluate(`(() => {
+    const text = document.body.innerText.replace(/\\s+/g, ' ')
+    const placeholders = [...document.querySelectorAll('input')].map((i) => i.placeholder || '')
+    return { hasCampus: /校区/.test(text), hasBuilding: /楼栋/.test(text), hasRoom: /房间/.test(text), placeholders }
+  })()`)
+  record('地址表单为校区/楼栋/房间结构', form.hasCampus && form.hasBuilding && form.hasRoom,
+    `校区=${form.hasCampus} 楼栋=${form.hasBuilding} 房间=${form.hasRoom}`)
+}
+
+/* 个人资料编辑（朱 A3：PUT /users/me，只支持 nickname / avatar_url / gender） */
+async function flowProfileEdit() {
+  await goto('/profile')
+
+  const opened = await evaluate(`(() => {
+    const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '编辑资料')
+    if (btn) btn.click()
+    return !!btn
+  })()`)
+  await sleep(400)
+  const form = await evaluate(`(() => {
+    const text = document.body.innerText.replace(/\\s+/g, ' ')
+    return { hasNickname: /昵称/.test(text), hasGender: /性别/.test(text), hasAvatar: /头像地址/.test(text) }
+  })()`)
+  record('资料编辑表单展开', opened && form.hasNickname && form.hasGender && form.hasAvatar,
+    `昵称=${form.hasNickname} 性别=${form.hasGender} 头像=${form.hasAvatar}`)
+
+  const nickname = '自测昵称' + Math.floor(Math.random() * 90 + 10)
+  await evaluate(`(() => {
+    const input = document.querySelector('.form__input')
+    if (!input) return false
+    input.value = ${JSON.stringify(nickname)}
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    return true
+  })()`)
+  await sleep(300)
+  await evaluate(`(() => {
+    const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '保存')
+    if (btn) btn.click()
+    return !!btn
+  })()`)
+  await sleep(900)
+
+  const saved = await evaluate(`(() => {
+    const name = document.querySelector('.profile-head__name')
+    const editing = !!document.querySelector('.form__input')
+    return { name: name ? name.textContent.trim() : '', editing }
+  })()`)
+  record('保存后资料即时更新', saved.name === nickname && !saved.editing,
+    `显示=${saved.name} 表单已收起=${!saved.editing}`)
+}
+
 await send('Page.navigate', { url: DEV + '/' })
 await sleep(1200)
 await evaluate(`localStorage.clear()`)
@@ -342,6 +456,8 @@ await flowTradeChain()
 await flowAfterSale()
 await flowReview()
 await flowMessage()
+await flowCatalog()
+await flowProfileEdit()
 
 ws.close()
 
