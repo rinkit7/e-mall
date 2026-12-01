@@ -33,13 +33,14 @@
 | `main.cjs` | IT-MAIN-01 ~ 10（07 走 PR #28 的后台发货接口） | 53 |
 | `flow.cjs` | IT-STOCK-01 ~ 03、IT-CANCEL-01 ~ 02、IT-IDEM-01 ~ 05（CANCEL-03 依赖自动关单，未覆盖） | 30 |
 | `revmsg.cjs` | IT-REV-01 ~ 05、IT-MSG-01 ~ 04（含支付与发货两类事件通知） | 34 |
+| `after-sales.cjs` | IT-AFTER-01 ~ 02（用户端售后申请、鉴权归属、并发单次申请、分页详情与驳回夹具防重申） | 22 |
 | `recommend.cjs` | IT-REC-01 ~ 05 | 18 |
 | `guard.cjs` | 重置保护与账号状态的反向用例（见下） | 13 |
 | `user-web/scripts/verify-real.mjs` | 关闭 Mock 的浏览器侧复验：首页推荐、分类两级筛选、价格排序、资料编辑 | 14 |
 
 ## 执行
 
-先用 `init` 接管库，再依次运行 `data` → `admin-orders` → `main` → `flow` → `revmsg` → `recommend` → `guard`。`admin-orders` 使用初始订单状态，通过后再推进交易流程。`data` 跑在独立库上，`guard` 会临时停用主库管理员并在末尾恢复。
+先用 `init` 接管库，再依次运行 `data` → `admin-orders` → `main` → `flow` → `revmsg` → `after-sales` → `recommend` → `guard`。`admin-orders` 使用初始订单状态，通过后再推进交易流程。`data` 跑在独立库上，`guard` 会临时停用主库管理员并在末尾恢复。
 
 ```bash
 export IT_DB_PASSWORD='<测试库密码>'
@@ -55,6 +56,7 @@ node docs/testing/scripts/admin-orders.cjs
 node docs/testing/scripts/main.cjs
 node docs/testing/scripts/flow.cjs
 node docs/testing/scripts/revmsg.cjs
+node docs/testing/scripts/after-sales.cjs
 node docs/testing/scripts/recommend.cjs
 node docs/testing/scripts/guard.cjs
 ```
