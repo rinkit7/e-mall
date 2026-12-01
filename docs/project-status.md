@@ -18,6 +18,7 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 ## 验证记录
 
 - 基线复验。JDK 21 下执行 `mvn -o verify`，57 项测试及打包通过。Node.js 24 用户端构建和 Chrome Mock 冒烟均复验通过，覆盖见[用户端自测记录](../user-web/README.md#自测记录)。
+- **回归复验（2026-12-02，郭）**。基线 `main@fb58310`，先用当前源码重新构建后端 jar：此前 8080 上运行的 jar 构建于 12-01 19:34，未打入 `AfterSaleController`，售后请求会以 404「资源不存在」返回，容易被误读成越权校验缺陷。Windows + JDK 21 + MySQL 8.0.43 + `emall_test` 基线库，按[执行顺序](testing/scripts/README.md#执行)完整运行 `init` → `data` → `admin-orders` → `main` → `flow` → `revmsg` → `after-sales` → `recommend` → `guard`，**218 项断言全 PASS**（DATA 24、ADMIN-ORDERS 22、MAIN 53、FLOW 30、REVMSG 34、AFTER 22、REC 18、GUARD 15）。`GUARD` 由 13 增至 15：新增 `GUARD-07` 用子进程直接执行 `init.cjs`，覆盖入口的空库接管（exit 0）与无标记库拒绝（exit 2），补上此前只有库层 `resetDb` 被覆盖的入口分支。前端三套与后台契约测试沿用同一基线的上一轮结果，本轮改动只涉及 `docs/testing/scripts/`：`npm run test:real` **PASS 14**，纯 Mock 冒烟 `npm run test:smoke` **PASS 46**，`npm run test:after-sale` **PASS 5**，后台 `node --test admin-web/scripts/contract.test.mjs` **PASS 15**。`IT-CANCEL-03` 仍因自动关单未交付而未执行。复验结束后 `emall_test` 回到 `schema.sql` + `seed.sql` 基线：3 笔订单、5 条明细、4 条消息、1 条评价、0 条库存流水。
 - 2026-12-02 在 `main@ff29f05` 上执行 `node --test admin-web/scripts/contract.test.mjs`，15 项契约测试通过；`npm run build` 通过（Vite 生产构建，无告警）。新增项校验后台待交付页面的 `contract-hint` 能解析到真实文档标题。
 - 确认收货初验使用预置订单。独立 MySQL 8.0.43 抽检覆盖分类、两端登录、后台统计、推荐、下单和支付。重复支付保留首次支付时间且仅写入一条通知，未发货订单确认收货返回 `40003`。真实新订单的后续复验见下表。[确认收货 PR #22](https://github.com/rinkit7/e-mall/pull/22)
 
@@ -34,6 +35,7 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 ### 用户端全量联调详情
 - **用户端全量联调（2026-12-01，郭）**。环境：Windows + JDK 21 + MySQL 8.0.43 独立库 `emall_test`（`schema.sql` + `seed.sql` 基线）+ 后端 `mysql,dev` 档 8080 + 前端 `VITE_USE_MOCK=false`。脚本见 [集成测试脚本](testing/scripts/README.md)。用户端 40 条用例执行 39 条、共 178 项断言全部通过：DATA 5/5（16 项，跑在独立库 `emall_test_data`）、MAIN 10/10（53 项）、STOCK 3/3 + CANCEL 2/3 + IDEM 5/5（30 项）、REV 5/5 + MSG 4/4（34 项）、REC 5/5（18 项）、重置保护反向用例 13 项，加关闭 Mock 的浏览器复验 14 项。
   - 阻塞：仅剩 IT-CANCEL-03 超时自动关单（功能未交付）。IT-MAIN-07 后台发货在 [PR #28](https://github.com/rinkit7/e-mall/pull/28) 合并后补测通过，`MAIN-08`、`IDEM-04` 由「SQL 置 `PENDING_RECEIPT` 模拟」改为真实发货链路，`MSG-04` 补齐发货通知（正文含承运方与运单号，重复发货不重复通知）。
+  - 数字口径：上列「40 条用例 / DATA 5 条 16 项 / 178 项断言」截至 2026-12-01 本次执行。同日 [PR #30](https://github.com/rinkit7/e-mall/pull/30) 为 `data.cjs` 追加 `IT-DATA-06`（售后唯一键与状态约束），当前脚本覆盖 `IT-DATA-01 ~ 06`、共 24 项断言，用户端用例总数相应为 41 条。断言总数按当前脚本口径另计，见[脚本与覆盖范围](testing/scripts/README.md#脚本与覆盖范围)。
   - 口径说明：REV、MSG 的越权与幂等断言均以数据库核验值佐证；`IDEM-05` 覆盖并发同物流、不同运单重试 40003、收货后原物流重试三类场景。
   - 复核加固（PR #27）：`resetDb()` 改为按**库归属标记**判定，四道校验（库名合法、非系统库、库名带 `test`、库内存在 `it_reset_marker`）；空库首次自动接管，已有数据但无标记的库一律拒绝，即使表结构与本项目完全一致，需 `IT_DB_ALLOW_RESET=1` 显式接管一次。DATA 组改跑独立库 `${IT_DB_NAME}_data`，不再清掉主库管理员；管理员备份与恢复保留原 `status`，停用账号不会被悄悄启用。`sql()` 失败即抛错、数值断言统一走 `sqlNum()`；MAIN-06 按明细断言精确销量增量并校验 `paid_at` 与 `SALES` 流水；浏览器复验全程累积控制台错误并按页归集。反向验证：`GUARD-03` 同结构无标记库被拒绝且未执行任何 `DROP`（数据与商品名原样保留），`GUARD-06` 停用管理员重置后仍为 `DISABLED`、登录仍返回 `40302`；首页注入 `console.error` 后原脚本报告「全程无报错」，现版本报 `FAIL /: [probe] 注入的控制台错误`。
 
