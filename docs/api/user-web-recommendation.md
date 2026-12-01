@@ -83,14 +83,17 @@ $$\text{Score}(u, p) = 0.40\,S_{\text{buy}}(u, p) + 0.25\,S_{\text{sales}}(p) + 
 
 ## 3. 前端联调说明（`user-web`）
 
-当前 [HomeView.vue](../../user-web/src/views/HomeView.vue) 已预留「猜你喜欢」横向商品卡片区并复用 [ProductCard.vue](../../user-web/src/components/ProductCard.vue)。正式接入时，可在 [product.js](../../user-web/src/api/product.js) 中补充以下请求方法并在 `HomeView.vue` 的 `loadRecommendations()` 替换调用：
+用户端已按本契约接入：[recommendation.js](../../user-web/src/api/recommendation.js) 暴露 `fetchRecommendations(limit)`，经 `withFallback` 在真实接口不可用时降级到内存 Mock；[HomeView.vue](../../user-web/src/views/HomeView.vue) 的「猜你喜欢」按 `limit=6` 请求，并通过 [ProductCard.vue](../../user-web/src/components/ProductCard.vue) 的 `reason` 属性把推荐理由展示在卡片标签区。
 
 ```js
-export const fetchRecommendations = (limit = 6) =>
+export const fetchRecommendations = (limit = RECOMMEND_LIMIT_DEFAULT) =>
   withFallback(
     () => http.get('/recommendations', { params: { limit } }),
-    () => mock.listProducts({ page: 1, page_size: limit, status: 'ON_SALE', sort: 'sales_desc' }).then((p) => p.list)
+    () => mock.listRecommendations(limit),
+    { keepCodes: [CODE.PARAM_INVALID] }
   )
 ```
 
-返回值已包含 `ProductCard.vue` 所需的全部 9 个商品字段，额外提供的 `reason` 字段可直接展示在卡片标签或推荐栏副标题中。
+返回值已包含 `ProductCard.vue` 所需的全部 9 个商品字段。`limit` 越界（小于 `1` 或大于 `50`）按契约抛出 `40001` 由页面提示，前端不做静默截断，避免掩盖调用方传参错误。
+
+Mock 实现见 [mock/service.js](../../user-web/src/mock/service.js) 的 `listRecommendations`：候选过滤（仅上架且库存大于 0）、有效成交口径与四维加权均与本文 §2 一致；夹具没有上架时间字段，$S_{\text{fresh}}$ 恒为 `0`，因此演示模式不产出「新品推荐」理由。未登录按游客处理，购买与加购维度都为 `0`，结果退化为热门排序。

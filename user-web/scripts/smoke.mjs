@@ -444,10 +444,49 @@ async function flowProfileEdit() {
     `显示=${saved.name} 表单已收起=${!saved.editing}`)
 }
 
+/* 商品推荐（饶 C 组）：游客热门、理由合规、条数上限、登录后个性化 */
+const REASONS_BUY = '根据你的购买偏好推荐'
+const REASONS_CART = '根据你的加购偏好推荐'
+const REASONS_ALLOWED = [REASONS_BUY, REASONS_CART, '高评分商品', '热门商品', '新品推荐']
+
+/** 读取首页推荐位：条数、商品名、推荐理由 */
+const readRecommend = `(() => {
+  const names = [...document.querySelectorAll('.recommend .card__name')].map((n) => n.textContent.trim())
+  const reasons = [...document.querySelectorAll('.recommend .card__reason')].map((r) => r.textContent.trim())
+  return { names, reasons, count: names.length }
+})()`
+
+async function flowRecommendationGuest() {
+  const data = await evaluate(readRecommend)
+  record('游客推荐位返回商品', data.count > 0, `条数=${data.count} 商品=${data.names.join(' / ')}`)
+  record('推荐理由取值符合契约', data.reasons.length > 0 && data.reasons.every((r) => REASONS_ALLOWED.includes(r)),
+    data.reasons.join(' / '))
+
+  // 契约 §2.3：游客购买与加购维度均为 0，不应出现个性化理由
+  const personalized = data.reasons.filter((r) => r === REASONS_BUY || r === REASONS_CART)
+  record('游客不出现个性化理由', personalized.length === 0, `个性化=${personalized.join('/') || '无'}`)
+  record('推荐条数不超过请求上限', data.count <= 6, `条数=${data.count} 上限=6`)
+}
+
+async function flowRecommendationPersonal() {
+  await goto('/')
+  await sleep(300)
+  const data = await evaluate(readRecommend)
+  const personalized = data.reasons.filter((r) => r === REASONS_BUY || r === REASONS_CART)
+  record('登录后推荐带个性化理由', personalized.length > 0,
+    `条数=${data.count} 理由=${data.reasons.join(' / ')}`)
+  record('推荐位复用商品卡片字段', data.names.length === data.reasons.length && data.names.every((n) => n.length > 0),
+    `商品=${data.names.join(' / ')}`)
+}
+
 await send('Page.navigate', { url: DEV + '/' })
 await sleep(1200)
 await evaluate(`localStorage.clear()`)
+// 清空会话后重新加载，确保推荐请求按游客身份发出
+await send('Page.navigate', { url: DEV + '/' })
+await sleep(1500)
 
+await flowRecommendationGuest()
 await smokeRoutes()
 await flowSearch()
 await flowAuth()
@@ -458,6 +497,7 @@ await flowReview()
 await flowMessage()
 await flowCatalog()
 await flowProfileEdit()
+await flowRecommendationPersonal()
 
 ws.close()
 

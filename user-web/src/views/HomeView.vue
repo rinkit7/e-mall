@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import ProductCard from '@/components/ProductCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { fetchCategories, fetchProducts } from '@/api/product'
-import { PRODUCT_SORT } from '@/config/api'
+import { fetchRecommendations } from '@/api/recommendation'
 import { useToast } from '@/composables/useToast'
 
 const router = useRouter()
@@ -16,8 +16,8 @@ const loading = ref(false)
 const activeCategory = ref(0)
 
 /**
- * 「猜你喜欢」：饶的推荐接口（/recommendations）尚未交付，
- * 先用 B2 商品列表按销量取前 6 件顶上，接口就绪后只需替换这一个函数。
+ * 「猜你喜欢」：走饶的混合推荐接口（GET /recommendations）。
+ * 未登录按游客返回热门推荐，登录后按本人购买与加购偏好个性化排序。
  */
 const recommendations = ref([])
 const recommendLoading = ref(false)
@@ -25,12 +25,7 @@ const recommendLoading = ref(false)
 async function loadRecommendations() {
   recommendLoading.value = true
   try {
-    const page = await fetchProducts({
-      page: 1,
-      page_size: 6,
-      sort: PRODUCT_SORT.SALES_DESC
-    })
-    recommendations.value = page?.list || []
+    recommendations.value = (await fetchRecommendations(6)) || []
   } catch (error) {
     // 推荐位失败不打断首页主流程，静默降级为空
     recommendations.value = []
@@ -96,15 +91,15 @@ onMounted(() => {
       </button>
     </div>
 
-    <!-- 猜你喜欢：饶的推荐接口未交付，暂用商品列表按销量取前 6 件 -->
+    <!-- 猜你喜欢：饶的混合推荐接口，未登录为热门推荐，登录后按偏好个性化 -->
     <div class="section">
       <div class="section__title">
         <span>猜你喜欢</span>
-        <span class="muted">按销量</span>
+        <span class="muted">智能推荐</span>
       </div>
       <div v-if="recommendations.length" class="recommend">
         <div v-for="product in recommendations" :key="product.id" class="recommend__item">
-          <ProductCard :product="product" />
+          <ProductCard :product="product" :reason="product.reason" />
         </div>
       </div>
       <div v-else class="section__body">
