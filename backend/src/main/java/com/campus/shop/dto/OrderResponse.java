@@ -27,6 +27,17 @@ public record OrderResponse(Long id, String orderNo, String status, int totalAmo
         return value == null ? null : value.atOffset(ZoneOffset.ofHours(8));
     }
 
+    public record Summary(Long id, String orderNo, String status, int totalAmountCent,
+                          String recipientName, String carrierName, String trackingNo,
+                          OffsetDateTime createdAt, OffsetDateTime shippedAt) {
+
+        public static Summary from(SalesOrder order) {
+            return new Summary(order.getId(), order.getOrderNo(), order.getStatus(), order.getTotalAmountCent(),
+                    order.getRecipientName(), order.getCarrierName(), order.getTrackingNo(),
+                    time(order.getCreatedAt()), time(order.getShippedAt()));
+        }
+    }
+
     public record Item(Long id, Long productId, Long skuId, String productName,
                        String productCoverUrl, Integer unitPriceCent, Integer quantity, boolean reviewed) {
 

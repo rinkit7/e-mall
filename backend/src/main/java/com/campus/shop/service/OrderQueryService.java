@@ -35,11 +35,38 @@ public class OrderQueryService {
 
     @Transactional(readOnly = true)
     public PageResult<OrderResponse> list(long userId, String status, int page, int pageSize) {
+        Page<SalesOrder> result = selectPage(ownedBy(userId), status, page, pageSize);
+        return PageResult.of(toResponses(result.getRecords()), result.getTotal(), page, pageSize);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResult<OrderResponse.Summary> adminList(String keyword, String status, int page, int pageSize) {
+        var query = new LambdaQueryWrapper<SalesOrder>();
+        if (keyword != null && !keyword.isBlank()) {
+            String term = keyword.strip();
+            query.and(match -> match.like(SalesOrder::getOrderNo, term)
+                    .or().like(SalesOrder::getRecipientName, term));
+        }
+        Page<SalesOrder> result = selectPage(query, status, page, pageSize);
+        List<OrderResponse.Summary> list = result.getRecords().stream().map(OrderResponse.Summary::from).toList();
+        return PageResult.of(list, result.getTotal(), page, pageSize);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse detail(long userId, long id) {
+        return detail(ownedBy(userId), id);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse adminDetail(long id) {
+        return detail(new LambdaQueryWrapper<>(), id);
+    }
+
+    private Page<SalesOrder> selectPage(LambdaQueryWrapper<SalesOrder> query, String status, int page, int pageSize) {
         if (page < 1 || pageSize < 1 || pageSize > 50) {
             throw new BizException(ErrorCode.PARAM_INVALID, "页码至少为 1，每页条数应为 1 到 50");
         }
 
-        var query = ownedBy(userId);
         if (status != null && !status.isEmpty()) {
             if (!STATUSES.contains(status)) {
                 throw new BizException(ErrorCode.PARAM_INVALID, "订单状态不合法");
@@ -47,17 +74,14 @@ public class OrderQueryService {
             query.eq(SalesOrder::getStatus, status);
         }
         query.orderByDesc(SalesOrder::getCreatedAt, SalesOrder::getId);
-
-        Page<SalesOrder> result = orders.selectPage(new Page<>(page, pageSize), query);
-        return PageResult.of(toResponses(result.getRecords()), result.getTotal(), page, pageSize);
+        return orders.selectPage(new Page<>(page, pageSize), query);
     }
 
-    @Transactional(readOnly = true)
-    public OrderResponse detail(long userId, long id) {
+    private OrderResponse detail(LambdaQueryWrapper<SalesOrder> query, long id) {
         if (id < 1) {
             throw new BizException(ErrorCode.PARAM_INVALID, "订单 ID 必须是正整数");
         }
-        SalesOrder order = orders.selectOne(ownedBy(userId).eq(SalesOrder::getId, id));
+        SalesOrder order = orders.selectOne(query.eq(SalesOrder::getId, id));
         if (order == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "订单不存在");
         }

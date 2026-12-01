@@ -34,7 +34,7 @@ npm run build  # 构建生产产物
 | `/product/list` | 商品管理 | 已对接（支持树形分类筛选与选择） | `GET/POST/PUT/DELETE /products`、`PUT /products/{id}/status` |
 | `/product/stock` | 库存管理 | 已对接（流水待联调） | `GET /products`、`GET /products/low-stock`、`PUT /products/{id}/stock` |
 | `/config` | 系统配置 | 已对接（仅支持修改配置值） | `GET /configs`、`PUT /configs/{key}` |
-| `/order/list` | 订单管理 | 待后端交付（页面已禁用无效请求） | 待交付 |
+| `/order/list` | 订单管理 | 接口已提供，页面待联调 | [`GET /orders`、`GET /orders/{id}`、`POST /orders/{id}/ship`](../docs/api/user-web-order.md#管理端订单查询与发货已实现) |
 | `/order/after-sale` | 售后管理 | 待后端交付（页面已禁用无效请求） | 待交付 |
 | `/coupon` | 优惠券管理 | 待 P2 范围确认与交付 | 待交付 |
 | `/message` | 消息管理 | 待后端交付（页面已禁用无效请求） | 待交付 |
