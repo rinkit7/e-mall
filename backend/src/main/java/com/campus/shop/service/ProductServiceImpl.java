@@ -142,7 +142,7 @@ public class ProductServiceImpl implements ProductService {
                 .set(Product::getPriceCent, request.getPriceCent())
                 .set(Product::getOriginalPriceCent, request.getOriginalPriceCent())
                 .set(Product::getDescription, sanitizeDescription(request.getDescription()));
-        if (StringUtils.hasText(request.getCoverUrl()) || request.getImages() != null) {
+        if (request.getCoverUrl() != null || request.getImages() != null) {
             update.set(Product::getCoverUrl, resolveCover(request));
         }
         if (StringUtils.hasText(request.getStatus())) {

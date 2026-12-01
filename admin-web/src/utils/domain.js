@@ -68,10 +68,15 @@ export function buildCategoryNameMap(tree) {
  * 构造符合 Dtos.ProductSaveRequest 的请求体：
  * - 编辑时省略 status，避免覆盖其他管理员的上下架操作；
  * - 编辑时省略 images，避免重复清空/重建图库；
- * - 编辑时仅当库存确实被管理员改动才传 stock_quantity，避免把期间订单扣减的库存加回。
+ * - 编辑时仅当库存确实被管理员改动才传 stock_quantity，避免把期间订单扣减的库存加回；
+ * - 编辑时仅当封面地址改动才传 cover_url（清空时传空串 "" 显式清除，未改时省略保留原封面与图库）。
  */
-export function buildProductSavePayload(form, { isEdit = false, originalStock = null } = {}) {
-  const coverUrl = typeof form?.cover_url === 'string' ? form.cover_url.trim() : ''
+export function buildProductSavePayload(
+  form,
+  { isEdit = false, originalStock = null, originalCoverUrl = null } = {}
+) {
+  const trimmedCover = typeof form?.cover_url === 'string' ? form.cover_url.trim() : ''
+  const prevCover = typeof originalCoverUrl === 'string' ? originalCoverUrl.trim() : ''
   const hasOriginalPrice =
     form?.originalPriceYuan !== null &&
     form?.originalPriceYuan !== undefined &&
@@ -80,13 +85,15 @@ export function buildProductSavePayload(form, { isEdit = false, originalStock = 
   const payload = {
     name: (form?.name || '').trim(),
     category_id: form?.category_id,
-    cover_url: coverUrl || null,
     price_cent: yuanToCent(form?.priceYuan),
     original_price_cent: hasOriginalPrice ? yuanToCent(form.originalPriceYuan) : null,
     description: form?.description ?? '',
   }
 
   if (isEdit) {
+    if (trimmedCover !== prevCover) {
+      payload.cover_url = trimmedCover
+    }
     if (
       form?.stock_quantity !== null &&
       form?.stock_quantity !== undefined &&
@@ -95,11 +102,38 @@ export function buildProductSavePayload(form, { isEdit = false, originalStock = 
       payload.stock_quantity = Number(form.stock_quantity)
     }
   } else {
+    payload.cover_url = trimmedCover || null
     payload.stock_quantity = Number(form?.stock_quantity ?? 0)
     payload.status = form?.status || 'ON_SALE'
   }
 
   return payload
+}
+
+/** 校验库存调整目标值：禁止空值静默转 0，允许显式输入 0 与正整数 */
+export function parseTargetStock(value) {
+  if (value === null || value === undefined || value === '') {
+    return { valid: false, message: '请输入目标库存' }
+  }
+  const num = Number(value)
+  if (!Number.isFinite(num) || !Number.isInteger(num) || num < 0) {
+    return { valid: false, message: '目标库存必须为非负整数' }
+  }
+  return { valid: true, value: num }
+}
+
+/** 看板总览空状态，刷新失败时用于清空旧快照 */
+export function createEmptyOverviewStats() {
+  return {
+    user_count: null,
+    today_new_user_count: null,
+    product_count: null,
+    on_sale_count: null,
+    off_sale_count: null,
+    low_stock_count: null,
+    category_count: null,
+    address_count: null,
+  }
 }
 
 /** 用户展示名：AdminUserVO 不含 username，按昵称/学号/手机号回退 */

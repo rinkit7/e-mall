@@ -54,4 +54,4 @@
 
 管理端请求与响应数据结构见 [Dtos.java](../../backend/src/main/java/com/campus/shop/dto/Dtos.java)。管理端订单查询、录入物流与发货、售后审核等交易履约接口待交付。前后端交付顺序见[项目进度与下一步](../project-status.md)。
 
-新增或编辑顶级分类时传 `parent_id: 0`，分类状态使用数字 `1`（启用）和 `0`（停用）。商品列表的 `page_size` 上限为 50。运营后台编辑普通商品字段时省略未修改的 `stock_quantity` 和 `status`，上下架和日常调库分别走对应的专用接口。
+新增或编辑顶级分类时传 `parent_id: 0`，分类状态使用数字 `1`（启用）和 `0`（停用）。商品列表的 `page_size` 上限为 50。运营后台编辑普通商品字段时省略未修改的 `stock_quantity`、`status` 和 `cover_url`（保留原封面与图库），清空封面时显式传 `cover_url: ""`；上下架和日常调库分别走对应的专用接口。

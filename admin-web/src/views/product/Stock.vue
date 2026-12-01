@@ -84,11 +84,18 @@
     </el-card>
 
     <el-dialog v-model="dialogVisible" title="调整库存" width="420px">
-      <el-form label-width="90px">
+      <el-form ref="stockFormRef" :model="stockForm" :rules="stockRules" label-width="90px">
         <el-form-item label="商品">{{ current?.name }}</el-form-item>
         <el-form-item label="当前库存">{{ current?.stock_quantity }}</el-form-item>
-        <el-form-item label="目标库存">
-          <el-input-number v-model="quantity" :min="0" :precision="0" style="width: 100%" />
+        <el-form-item label="目标库存" prop="quantity">
+          <el-input-number
+            v-model="stockForm.quantity"
+            :min="0"
+            :precision="0"
+            :value-on-clear="null"
+            placeholder="请输入非负整数"
+            style="width: 100%"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -100,10 +107,11 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { nextTick, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listConfigs, listLowStock, listProducts, updateStock } from '@/api'
 import { usePagedList } from '@/composables/usePagedList'
+import { parseTargetStock } from '@/utils/domain'
 import { PRODUCT_STATUS } from '@/utils/format'
 
 const onlyLow = ref(false)
@@ -111,7 +119,24 @@ const threshold = ref(10)
 const submitLoading = ref(false)
 const dialogVisible = ref(false)
 const current = ref(null)
-const quantity = ref(0)
+const stockFormRef = ref()
+const stockForm = reactive({ quantity: null })
+
+const stockRules = {
+  quantity: [
+    {
+      validator: (_rule, value, callback) => {
+        const parsed = parseTargetStock(value)
+        if (!parsed.valid) {
+          callback(new Error(parsed.message))
+          return
+        }
+        callback()
+      },
+      trigger: ['blur', 'change'],
+    },
+  ],
+}
 
 async function fetchStockRows(params) {
   if (!onlyLow.value) {
@@ -155,15 +180,28 @@ function reset() {
 
 function openDialog(row) {
   current.value = row
-  quantity.value = row.stock_quantity ?? 0
+  stockForm.quantity = row.stock_quantity ?? null
   dialogVisible.value = true
+  nextTick(() => stockFormRef.value?.clearValidate())
 }
 
 async function submit() {
   if (!current.value) return
+  try {
+    await stockFormRef.value.validate()
+  } catch {
+    return
+  }
+
+  const parsed = parseTargetStock(stockForm.quantity)
+  if (!parsed.valid) {
+    ElMessage.warning(parsed.message)
+    return
+  }
+
   submitLoading.value = true
   try {
-    await updateStock(current.value.id, Number(quantity.value ?? 0))
+    await updateStock(current.value.id, parsed.value)
     ElMessage.success('库存已更新')
     dialogVisible.value = false
     load()

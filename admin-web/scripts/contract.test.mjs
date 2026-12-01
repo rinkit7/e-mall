@@ -9,9 +9,11 @@ import {
   buildCategoryTreeOptions,
   buildProductSavePayload,
   clampPageSize,
+  createEmptyOverviewStats,
   getUserDisplayLabel,
   normalizeCategoryPayload,
   normalizeCategoryStatus,
+  parseTargetStock,
   safeRedirectPath,
 } from '../src/utils/domain.js'
 import {
@@ -40,7 +42,7 @@ function walkFiles(dir) {
   return out
 }
 
-test('buildProductSavePayload omits stock_quantity, status, and images on edit when stock is unchanged', () => {
+test('buildProductSavePayload omits stock_quantity, status, images, and unchanged cover_url on edit', () => {
   const payload = buildProductSavePayload(
     {
       id: 12,
@@ -52,21 +54,21 @@ test('buildProductSavePayload omits stock_quantity, status, and images on edit w
       cover_url: ' https://img.example.com/pen.png ',
       description: '<p>好写</p>',
     },
-    { isEdit: true, originalStock: 10 }
+    { isEdit: true, originalStock: 10, originalCoverUrl: 'https://img.example.com/pen.png' }
   )
 
   assert.equal(payload.name, '中性笔')
   assert.equal(payload.category_id, 5)
   assert.equal(payload.price_cent, 1250)
   assert.equal(payload.original_price_cent, 1500)
-  assert.equal(payload.cover_url, 'https://img.example.com/pen.png')
   assert.equal(payload.description, '<p>好写</p>')
+  assert.equal('cover_url' in payload, false)
   assert.equal('stock_quantity' in payload, false)
   assert.equal('status' in payload, false)
   assert.equal('images' in payload, false)
 })
 
-test('buildProductSavePayload includes stock_quantity only when changed on edit', () => {
+test('buildProductSavePayload sends explicit empty cover_url when clearing existing cover and includes changed stock', () => {
   const payload = buildProductSavePayload(
     {
       id: 12,
@@ -75,16 +77,42 @@ test('buildProductSavePayload includes stock_quantity only when changed on edit'
       priceYuan: 9.9,
       originalPriceYuan: null,
       stock_quantity: 25,
-      cover_url: '',
+      cover_url: '   ',
       description: '',
     },
-    { isEdit: true, originalStock: 10 }
+    { isEdit: true, originalStock: 10, originalCoverUrl: 'https://img.example.com/old.png' }
   )
 
   assert.equal(payload.stock_quantity, 25)
   assert.equal(payload.original_price_cent, null)
-  assert.equal(payload.cover_url, null)
+  assert.equal(payload.cover_url, '')
   assert.equal('status' in payload, false)
+})
+
+test('parseTargetStock rejects empty/invalid inputs and allows explicit 0 or positive integers', () => {
+  assert.equal(parseTargetStock(null).valid, false)
+  assert.equal(parseTargetStock(undefined).valid, false)
+  assert.equal(parseTargetStock('').valid, false)
+  assert.equal(parseTargetStock(-1).valid, false)
+  assert.equal(parseTargetStock(1.5).valid, false)
+  assert.equal(parseTargetStock('abc').valid, false)
+
+  assert.deepEqual(parseTargetStock(0), { valid: true, value: 0 })
+  assert.deepEqual(parseTargetStock(12), { valid: true, value: 12 })
+})
+
+test('createEmptyOverviewStats resets all overview metrics to null', () => {
+  const empty = createEmptyOverviewStats()
+  assert.deepEqual(empty, {
+    user_count: null,
+    today_new_user_count: null,
+    product_count: null,
+    on_sale_count: null,
+    off_sale_count: null,
+    low_stock_count: null,
+    category_count: null,
+    address_count: null,
+  })
 })
 
 test('buildProductSavePayload includes default stock and ON_SALE status on create', () => {

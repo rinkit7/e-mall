@@ -194,6 +194,7 @@ const detailLoading = ref(false)
 const submitLoading = ref(false)
 const formRef = ref()
 const originalStock = ref(null)
+const originalCoverUrl = ref('')
 
 const emptyForm = () => ({
   id: null,
@@ -225,11 +226,13 @@ async function loadAll() {
 async function openDialog(row = null) {
   Object.assign(form, emptyForm())
   originalStock.value = null
+  originalCoverUrl.value = ''
   if (row) {
     detailLoading.value = true
     try {
       const d = await getProduct(row.id)
       originalStock.value = d.stock_quantity ?? 0
+      originalCoverUrl.value = (d.cover_url || '').trim()
       Object.assign(form, {
         id: d.id,
         name: d.name || '',
@@ -260,6 +263,7 @@ async function submit() {
     const payload = buildProductSavePayload(form, {
       isEdit,
       originalStock: originalStock.value,
+      originalCoverUrl: originalCoverUrl.value,
     })
     if (isEdit) {
       await updateProduct(form.id, payload)

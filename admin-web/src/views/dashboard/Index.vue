@@ -82,6 +82,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 
 echarts.use([BarChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 import { getCategoryStats, getOverviewStats } from '@/api'
+import { createEmptyOverviewStats } from '@/utils/domain'
 import { formatMetric } from '@/utils/format'
 
 const router = useRouter()
@@ -89,16 +90,7 @@ const loading = ref(false)
 const overviewFailed = ref(false)
 const categoryFailed = ref(false)
 
-const stats = reactive({
-  user_count: null,
-  today_new_user_count: null,
-  product_count: null,
-  on_sale_count: null,
-  off_sale_count: null,
-  low_stock_count: null,
-  category_count: null,
-  address_count: null,
-})
+const stats = reactive(createEmptyOverviewStats())
 const categoryStats = ref([])
 
 const cards = computed(() => [
@@ -200,9 +192,10 @@ async function load() {
     ])
 
     if (overviewRes.status === 'fulfilled' && overviewRes.value) {
-      Object.assign(stats, overviewRes.value)
+      Object.assign(stats, createEmptyOverviewStats(), overviewRes.value)
     } else {
       overviewFailed.value = true
+      Object.assign(stats, createEmptyOverviewStats())
     }
 
     if (categoryRes.status === 'fulfilled') {
