@@ -4,7 +4,7 @@
  *   2) 未登录访问受保护路由被路由守卫重定向到 /login?redirect=...
  *   3) 未知路由先命中 catch-all，再被守卫拦到登录页
  *   4) 深链接在静态托管下回退到 index.html（history 模式），刷新不白屏
- *   5) 全程无控制台报错与未捕获异常
+ *   5) 全程（登录页 + 4 次受保护路由导航）无控制台报错与未捕获异常
  *
  * 本脚本不需要后端：只验证「能从干净环境构建启动」，不覆盖登录后的数据页。
  * 数据页用例（IT-ADMIN-01 ~ 08）需要独立 MySQL 与后端，见
@@ -49,9 +49,12 @@ if (!page) throw new Error('找不到页面调试目标')
 const ws = new WebSocket(page.webSocketDebuggerUrl)
 let seq = 0
 const pending = new Map()
+// 全程累积，不按导航清空：任何一步报错都要带到第 5 项断言里
 const consoleErrors = []
 const exceptions = []
 let loaded = false
+let currentPath = '(启动前)'
+const visited = []
 
 ws.addEventListener('message', (ev) => {
   const msg = JSON.parse(ev.data)
@@ -63,11 +66,12 @@ ws.addEventListener('message', (ev) => {
   }
   if (msg.method === 'Page.loadEventFired') loaded = true
   if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
-    consoleErrors.push(msg.params.args.map((a) => a.value ?? a.description ?? a.type).join(' '))
+    const text = msg.params.args.map((a) => a.value ?? a.description ?? a.type).join(' ')
+    consoleErrors.push(`${currentPath} :: ${text}`)
   }
   if (msg.method === 'Runtime.exceptionThrown') {
     const d = msg.params.exceptionDetails
-    exceptions.push(d.text + ' ' + (d.exception?.description || ''))
+    exceptions.push(`${currentPath} :: ${d.text} ${d.exception?.description || ''}`)
   }
 })
 
@@ -84,8 +88,8 @@ await send('Runtime.enable')
 
 async function goto(path) {
   loaded = false
-  consoleErrors.length = 0
-  exceptions.length = 0
+  currentPath = path
+  visited.push(path)
   await send('Page.navigate', { url: BASE + path })
   for (let i = 0; i < 60 && !loaded; i++) await sleep(50)
   await sleep(700)
@@ -154,9 +158,15 @@ record(
   `HTTP ${deepRes.status} · ${deepHtml.length} 字节`
 )
 
-// 5. 控制台与未捕获异常
+// 5. 控制台与未捕获异常：登录页与四次受保护路由导航全程累积，只在这里判定一次
 const bad = [...exceptions, ...consoleErrors].filter((e) => !/favicon|DevTools|Download the Vue/i.test(e))
-record('全程无控制台报错与未捕获异常', bad.length === 0, bad.length ? bad[0].slice(0, 120) : '无')
+record(
+  '全程无控制台报错与未捕获异常',
+  bad.length === 0,
+  bad.length
+    ? `${bad.length} 条，首条 ${bad[0].slice(0, 140)}`
+    : `0 条，覆盖 ${visited.length} 次导航`
+)
 
 ws.close()
 
