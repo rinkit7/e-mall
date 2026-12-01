@@ -230,7 +230,8 @@ async function loadCategoriesTree() {
 }
 
 async function loadAll() {
-  await Promise.all([loadProductPage(), loadCategoriesTree()])
+  // 分类树单独失败不应连带阻断商品列表，两个请求各自提示
+  await Promise.allSettled([loadProductPage(), loadCategoriesTree()])
 }
 
 function onDialogClose() {
@@ -269,6 +270,9 @@ async function openDialog(row = null) {
     })
     dialogVisible.value = true
     nextTick(() => formRef.value?.clearValidate())
+  } catch {
+    // 详情拉取失败时不打开弹窗，避免用空表单覆盖原商品
+    if (dialogGuard.isCurrent(token)) dialogVisible.value = false
   } finally {
     if (dialogGuard.isCurrent(token)) {
       detailLoading.value = false
@@ -299,6 +303,8 @@ async function submit() {
     ElMessage.success('保存成功')
     dialogVisible.value = false
     loadProductPage()
+  } catch {
+    // 接口错误由请求层提示，弹窗保持打开以便修正后重试
   } finally {
     submitLoading.value = false
   }
@@ -306,7 +312,11 @@ async function submit() {
 
 async function toggleStatus(row) {
   const next = row.status === 'ON_SALE' ? 'OFF_SALE' : 'ON_SALE'
-  await updateProductStatus(row.id, next)
+  try {
+    await updateProductStatus(row.id, next)
+  } catch {
+    return
+  }
   ElMessage.success(next === 'ON_SALE' ? '已上架' : '已下架')
   loadProductPage()
 }
@@ -317,7 +327,11 @@ async function remove(row) {
   } catch {
     return
   }
-  await deleteProduct(row.id)
+  try {
+    await deleteProduct(row.id)
+  } catch {
+    return
+  }
   ElMessage.success('删除成功')
   loadProductPage()
 }

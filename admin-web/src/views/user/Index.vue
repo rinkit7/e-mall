@@ -105,7 +105,12 @@ async function toggleStatus(row) {
     return
   }
 
-  await updateUserStatus(row.id, next)
+  try {
+    await updateUserStatus(row.id, next)
+  } catch {
+    // 请求层已提示失败原因，保持列表原状
+    return
+  }
   ElMessage.success(`已${actionText}`)
   load()
 }

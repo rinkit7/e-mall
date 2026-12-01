@@ -205,6 +205,8 @@ async function submit() {
     ElMessage.success('库存已更新')
     dialogVisible.value = false
     load()
+  } catch {
+    // 接口错误由请求层提示，弹窗保持打开以便重试
   } finally {
     submitLoading.value = false
   }
