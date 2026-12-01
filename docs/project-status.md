@@ -43,4 +43,4 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 | [#27](https://github.com/rinkit7/e-mall/pull/27) | 测试。把用户端 40 条集成用例落成可重复执行脚本（`docs/testing/scripts`），新增关闭 Mock 的浏览器复验入口 `npm run test:real`，并在真实后端 + 独立 MySQL 测试库上执行登记结果。复核后加固：重置改为按库归属标记判定（新增 `init.cjs` 接管入口与 `guard.cjs` 反向用例）、DATA 组改跑独立库、管理员状态随备份保留、迁移与 GUARD 每次使用独立临时库、SQL 失败即抛错、销量断言改精确增量、浏览器按页累积控制台错误。 | 真实接口联调 **164 项断言全 PASS**：DATA 16、MAIN 53、STOCK/CANCEL/IDEM 30、REV/MSG 34、REC 18、重置保护反向用例 13，加浏览器复验 14。GUARD 补验通过，已有同名库数据保留，建库撞名时仅清理本轮已创建的库。用户端 40 条用例执行 39 条，仅 IT-CANCEL-03 因自动关单未交付阻塞。 |
 | [#28](https://github.com/rinkit7/e-mall/pull/28) | 交易履约。交付管理端订单分页、详情和发货，接入发货通知。 | Maven 64 项测试通过。MySQL 与 Chrome 验证管理员接口发货、并发与回滚，以及同单收货评价。 |
 | [#30](https://github.com/rinkit7/e-mall/pull/30) | 交易售后。登记 Issue #29 已确认的申请资格、模拟退款、通知及验收规则。 | 核对 5 份文档、42 处本地链接、6 个 JSON 示例及 5 个售后用例编号。 |
-| feat/order/user-after-sales | 交易售后。交付用户端申请、列表与详情，补后台订单用户筛选和发货边界单测。 | Maven 68 项测试通过，独立 MySQL 和关闭 Mock 的 Chrome 实测通过。 |
+| [#31](https://github.com/rinkit7/e-mall/pull/31) | 交易售后。交付用户端申请、列表与详情，补后台订单用户筛选和发货边界单测。 | Maven 68 项测试通过，独立 MySQL 和关闭 Mock 的 Chrome 实测通过。 |
