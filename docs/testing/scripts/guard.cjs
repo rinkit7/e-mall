@@ -8,6 +8,7 @@
  * GUARD-06 会重置主测试库，脚本末尾把管理员状态恢复成运行前的值，因此
  * 需要放在执行顺序的最后（见 README）。前置：主库已由 init.cjs 接管。
  */
+const { randomBytes } = require('node:crypto')
 const {
   record,
   sql,
@@ -15,7 +16,6 @@ const {
   resetDb,
   importSql,
   listTables,
-  ensureDatabase,
   assertResettable,
   captureAdmins,
   mysql,
@@ -28,9 +28,34 @@ const {
 
 const SCHEMA = 'docs/database/sql/schema.sql'
 const SEED = 'docs/database/sql/seed.sql'
-const newDb = (suffix) => `${DB}_guard_${suffix}`
-const dropDb = (db) => mysql(['-e', `DROP DATABASE IF EXISTS \`${db}\``])
+const runId = randomBytes(8).toString('hex')
+const emptyDb = `emall_test_guard_empty_${runId}`
+const sharedDb = `emall_test_guard_shared_${runId}`
+const plainDb = `emall_guard_plain_${runId}`
+const createdDatabases = []
 const hasMarker = (db) => listTables(db).some((t) => t.toLowerCase() === MARKER_TABLE)
+
+function createTemporaryDatabase(db) {
+  const result = mysql([
+    '-e',
+    `CREATE DATABASE \`${db}\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`
+  ])
+  if (result.status !== 0) throw new Error(`创建临时库 ${db} 失败：${result.err.slice(0, 150)}`)
+  createdDatabases.push(db)
+}
+
+function cleanupTemporaryDatabases() {
+  const failures = []
+  for (const db of createdDatabases) {
+    try {
+      const result = mysql(['-e', `DROP DATABASE IF EXISTS \`${db}\``])
+      if (result.status !== 0) throw new Error(result.err)
+    } catch (e) {
+      failures.push(`${db}（${e.message.slice(0, 150)}）`)
+    }
+  }
+  return failures
+}
 
 /** 断言某次调用被拒绝，且原因里包含期望的关键词 */
 const expectReject = (fn, keyword) => {
@@ -42,17 +67,12 @@ const expectReject = (fn, keyword) => {
   }
 }
 
-const sharedDb = newDb('shared')
-const emptyDb = newDb('empty')
-const plainDb = newDb('plain').replace(/_test_?/g, '_') // 去掉 test 标识，用于库名校验
-
 /** 记录 GUARD-06 开始前的管理员状态，异常中断时按它兜底恢复 */
 let adminGuard = null // { loginName, status }
 
 const main = async () => {
   /* ---------- GUARD-01 空库首次接管 ---------- */
-  dropDb(emptyDb)
-  ensureDatabase(emptyDb)
+  createTemporaryDatabase(emptyDb)
   await resetDb({ db: emptyDb })
   const t1 = sqlNum(
     `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name<>'${MARKER_TABLE}'`,
@@ -72,8 +92,7 @@ const main = async () => {
   record('GUARD-02 已接管库可重复重置', again.ok && t2 === 5, again.ok ? `商品数=${t2}` : again.msg.slice(0, 90))
 
   /* ---------- GUARD-03 同结构但无标记的库拒绝重置（P1 反向用例） ---------- */
-  dropDb(sharedDb)
-  ensureDatabase(sharedDb)
+  createTemporaryDatabase(sharedDb)
   importSql(SCHEMA, sharedDb)
   importSql(SEED, sharedDb)
   sql("UPDATE product SET name='共享联调库商品，不得被删' WHERE id=1", sharedDb)
@@ -152,13 +171,9 @@ const main = async () => {
   }
 
   /* ---------- 清理 ---------- */
-  for (const db of [sharedDb, emptyDb, plainDb]) dropDb(db)
-  const remaining = [sharedDb, emptyDb, plainDb].filter((db) => {
-    const r = mysql(['-N', '-B', '-e', `SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name='${db}'`])
-    return r.out !== '0'
-  })
-  record('GUARD 清理临时库', remaining.length === 0,
-    remaining.length ? `未删除：${remaining.join(', ')}` : `${sharedDb} / ${emptyDb} / ${plainDb} 已删除`)
+  const cleanupFailures = cleanupTemporaryDatabases()
+  record('GUARD 清理临时库', cleanupFailures.length === 0,
+    cleanupFailures.length ? `未删除 ${cleanupFailures.join('、')}` : `已删除本次创建的 ${createdDatabases.length} 个库`)
 
   const code = summary()
   process.exit(code ? 1 : 0)
@@ -173,10 +188,7 @@ main().catch((e) => {
       console.log(`[guard] 已恢复 ${adminGuard.loginName} 为 ${adminGuard.status}`)
     }
   } catch {}
-  for (const db of [sharedDb, emptyDb, plainDb]) {
-    try {
-      dropDb(db)
-    } catch {}
-  }
+  const cleanupFailures = cleanupTemporaryDatabases()
+  if (cleanupFailures.length) console.log('ERR 未删除临时库', cleanupFailures.join('、'))
   process.exit(1)
 })
