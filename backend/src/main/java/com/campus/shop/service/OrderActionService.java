@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -80,14 +81,42 @@ public class OrderActionService {
         return queries.detail(userId, id);
     }
 
+    @Transactional(rollbackFor = Exception.class)
+    public OrderResponse ship(long id, String carrierName, String trackingNo) {
+        SalesOrder order = lockOrder(id, new LambdaQueryWrapper<>());
+        if (PENDING_RECEIPT.equals(order.getStatus()) || COMPLETED.equals(order.getStatus())) {
+            if (order.getShippedAt() == null || !Objects.equals(order.getCarrierName(), carrierName)
+                    || !Objects.equals(order.getTrackingNo(), trackingNo)) {
+                throw new BizException(ErrorCode.BUSINESS_ERROR, "订单已发货，不能修改物流信息");
+            }
+            return queries.adminDetail(id);
+        }
+        if (!PENDING_SHIPMENT.equals(order.getStatus())) {
+            throw new BizException(ErrorCode.BUSINESS_ERROR, "只有待发货订单可以发货");
+        }
+
+        LocalDateTime shippedAt = LocalDateTime.now(ZoneOffset.ofHours(8)).withNano(0);
+        orders.update(null, new LambdaUpdateWrapper<SalesOrder>()
+                .eq(SalesOrder::getId, id)
+                .set(SalesOrder::getStatus, PENDING_RECEIPT)
+                .set(SalesOrder::getCarrierName, carrierName)
+                .set(SalesOrder::getTrackingNo, trackingNo)
+                .set(SalesOrder::getShippedAt, shippedAt));
+        messages.notifyOrderShipped(order.getUserId(), id, order.getOrderNo(), carrierName, trackingNo);
+        return queries.adminDetail(id);
+    }
+
     private SalesOrder lockOwnedOrder(long userId, long id) {
+        return lockOrder(id, new LambdaQueryWrapper<SalesOrder>().eq(SalesOrder::getUserId, userId));
+    }
+
+    private SalesOrder lockOrder(long id, LambdaQueryWrapper<SalesOrder> query) {
         if (id < 1) {
             throw new BizException(ErrorCode.PARAM_INVALID, "订单 ID 必须是正整数");
         }
         // Each order action must read the state left by the previous transaction.
-        SalesOrder order = orders.selectOne(new LambdaQueryWrapper<SalesOrder>()
+        SalesOrder order = orders.selectOne(query
                 .eq(SalesOrder::getId, id)
-                .eq(SalesOrder::getUserId, userId)
                 .last("FOR UPDATE"));
         if (order == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "订单不存在");

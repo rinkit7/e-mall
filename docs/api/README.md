@@ -36,7 +36,7 @@
 | [分类与商品](user-web-product.md) | 已实现：分类树、商品分页检索、商品详情（均公开只读）。 |
 | [购物车](user-web-cart.md) | 已实现：列表查询、加购合并、修改数量、移除条目。 |
 | [订单与售后](user-web-order.md) | 已实现：创建订单、订单列表和详情、取消、模拟支付、确认收货。售后接口待实现。 |
-| [评价与站内消息](review-message-api.md) | 已实现：提交评价、公开查询商品评价、查询消息列表、标记已读；模拟支付已触发订单通知；发货及售后通知待接入。 |
+| [评价与站内消息](review-message-api.md) | 已实现：提交评价、公开查询商品评价、查询消息列表、标记已读、支付和发货通知。售后通知待接入。 |
 | [商品智能推荐](user-web-recommendation.md) | 已实现：支持游客冷启动热门推荐与登录用户五维混合个性化推荐。 |
 
 ## 管理端接口
@@ -49,9 +49,10 @@
 | 用户 | `GET /users`（支持 `keyword`、`status`、分页）、`PUT /users/{id}/status` | [AdminUserController](../../backend/src/main/java/com/campus/shop/controller/AdminUserController.java) |
 | 分类 | `GET /categories`、`POST /categories`、`PUT /categories/{id}`、`DELETE /categories/{id}` | [AdminCategoryController](../../backend/src/main/java/com/campus/shop/controller/AdminCategoryController.java) |
 | 商品与库存 | `GET /products`、`POST /products`、`GET /products/{id}`、`PUT /products/{id}`、`DELETE /products/{id}`、`GET /products/low-stock`、`PUT /products/{id}/status`、`PUT /products/{id}/stock` | [AdminProductController](../../backend/src/main/java/com/campus/shop/controller/AdminProductController.java) |
+| [订单与发货](user-web-order.md#管理端订单查询与发货已实现) | `GET /orders`（支持 `keyword`、`status`、分页）、`GET /orders/{id}`、`POST /orders/{id}/ship` | [AdminOrderController](../../backend/src/main/java/com/campus/shop/controller/AdminOrderController.java) |
 | 统计 | `GET /stats/overview`、`GET /stats/categories` | [AdminStatsController](../../backend/src/main/java/com/campus/shop/controller/AdminStatsController.java) |
 | 系统配置 | `GET /configs`、`PUT /configs/{key}`（请求 `{"value":"..."}`） | [AdminConfigController](../../backend/src/main/java/com/campus/shop/controller/AdminConfigController.java) |
 
-管理端请求与响应数据结构见 [Dtos.java](../../backend/src/main/java/com/campus/shop/dto/Dtos.java)。管理端订单查询、录入物流与发货、售后审核等交易履约接口待交付。前后端交付顺序见[项目进度与下一步](../project-status.md)。
+管理端基础接口数据结构见 [Dtos.java](../../backend/src/main/java/com/campus/shop/dto/Dtos.java)。售后审核接口待交付。前后端交付顺序见[项目进度与下一步](../project-status.md)。
 
 新增或编辑顶级分类时传 `parent_id: 0`，分类状态使用数字 `1`（启用）和 `0`（停用）。商品列表的 `page_size` 上限为 50。运营后台编辑普通商品字段时省略未修改的 `stock_quantity`、`status` 和 `cover_url`（保留原封面与图库），清空封面时显式传 `cover_url: ""`（未改动时须省略该字段，不能传空串）；上下架和日常调库分别走对应的专用接口。

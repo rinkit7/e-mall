@@ -22,4 +22,5 @@
 - [ProductMapper](../../backend/src/main/java/com/campus/shop/mapper/ProductMapper.java) 中的原子扣减语句同时校验 `ON_SALE` 状态与剩余库存；`stock_log` 通过唯一键 `(order_no,product_id,type)` 保障幂等，流水类型包括 `DEDUCT`、`RELEASE`、`SALES`、`ADJUST`。
 - `release` 仅在同笔订单对应商品存在 `DEDUCT` 流水时执行回补；订单取消或超时关闭须在同一事务内更新订单状态并调用 `release`，防止重复回补。
 - 支付流程须在同一事务内完成订单状态流转、`paid_at` 记录与 `increaseSales` 调用。支付、发货与售后处理的站内通知接入方式见 [评价与站内消息](../api/review-message-api.md#3-联调与事件通知)。
+- 管理端发货与用户端支付、取消和收货使用同一订单行锁。首次发货在同一事务内更新状态、物流字段和发货时间，并调用 `notifyOrderShipped`。匹配首次物流信息的重试读回当前订单。发货流程不调用库存服务。
 - 事务注解统一声明在 Service 层，库存服务默认沿用外层事务传播；共享数据库结构变更遵循 [已有库升级](../database/design.md#已有库升级)。
