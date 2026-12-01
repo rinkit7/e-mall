@@ -43,6 +43,7 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 
 - 2026-12-01 根据[谢的确认](https://github.com/rinkit7/e-mall/issues/29#issuecomment-7312054487)与 [PR #30](https://github.com/rinkit7/e-mall/pull/30) 补齐售后数据约束。独立 MySQL 8.0.43 执行 `node docs/testing/scripts/data.cjs`，24 项断言通过。空库和 `001 → 002 → 003` 升级库均验证订单唯一键与状态检查。含重复申请或非法状态时，`003` 分别以 `1062` 和 `3819` 失败，核对原表和记录完整保留。
 - 在独立 MySQL 8.0.42 上验证用户端售后申请与查询、越权、并发和驳回后重复申请，以及后台按用户筛选订单。用户端关闭 Mock 后提交售后申请，刷新仍可查到记录。后台审核与退款的 `IT-AFTER-02`（驳回步骤）及 `IT-AFTER-03` 至 `IT-AFTER-05` 随审核接口交付后执行。
+- 2026-12-01 在 Windows、JDK 21、Node.js 24 和独立 MySQL 8.0.43 上，对 `main@e5f9c79` 后端执行 `node docs/testing/scripts/after-sales.cjs`，**PASS 22 / FAIL 0**，覆盖 `IT-AFTER-01` 与 `IT-AFTER-02`（含未登录/管理员鉴权隔离、资格与参数边界、同单并发仅成功一笔、本人列表/超页/详情隔离、订单详情内嵌售后省略 `order_no` 及驳回夹具防重申）。
 
 ## PR 交付记录
 
@@ -59,3 +60,4 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 | [#31](https://github.com/rinkit7/e-mall/pull/31) | 交易售后。交付用户端申请、列表与详情，补后台订单用户筛选和发货边界单测。 | Maven 68 项测试通过，独立 MySQL 和关闭 Mock 的 Chrome 实测通过。 |
 | [#32](https://github.com/rinkit7/e-mall/pull/32) | 测试与数据约束。将 IT-ADMIN-07 脚本化，准备双端验收数据及步骤；按 [Issue #29](https://github.com/rinkit7/e-mall/issues/29) 与 [PR #30](https://github.com/rinkit7/e-mall/pull/30) 补齐新建库与旧库的售后数据约束及自动化校验。 | 独立 MySQL 8.0.43 上订单查询 18 项断言通过，成功准备待发货订单。DATA 组 24 项断言通过。双端页面验收与售后审核接口验收分别等待对应页面和接口交付。 |
 | [#33](https://github.com/rinkit7/e-mall/pull/33) | 测试。补 IT-ADMIN-07 的下单用户筛选、列表与详情用户 ID、非法用户 ID 断言。 | 独立 MySQL 8.0.42 上，新增待发货订单前后各通过 22 项断言。 |
+| [#34](https://github.com/rinkit7/e-mall/pull/34) | 测试。新增用户端售后集成测试脚本 `docs/testing/scripts/after-sales.cjs`，将 `IT-AFTER-01` 与 `IT-AFTER-02` 自动化（驳回步骤用夹具预验，管理端审核接口交付后补真实路径）。 | 独立 MySQL 8.0.43 + `main@e5f9c79` 后端执行 `node docs/testing/scripts/after-sales.cjs`，**PASS 22 / FAIL 0**。管理端审核与退款（`IT-AFTER-03 ~ 05`）随审核接口交付后补齐。 |
