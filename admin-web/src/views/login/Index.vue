@@ -3,15 +3,41 @@
     <div class="login-card">
       <h2 class="title">校园购物系统 · 运营后台</h2>
       <p class="subtitle">ADMIN CONSOLE</p>
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="0" @keyup.enter="onSubmit">
+      <el-form
+        ref="formRef"
+        :model="form"
+        :rules="rules"
+        label-width="0"
+        @submit.prevent="onSubmit"
+      >
         <el-form-item prop="username">
-          <el-input v-model="form.username" placeholder="请输入管理员账号" size="large" prefix-icon="User" />
+          <el-input
+            v-model="form.username"
+            placeholder="请输入管理员账号"
+            size="large"
+            prefix-icon="User"
+            autocomplete="username"
+          />
         </el-form-item>
         <el-form-item prop="password">
-          <el-input v-model="form.password" type="password" placeholder="请输入密码" size="large" prefix-icon="Lock" show-password />
+          <el-input
+            v-model="form.password"
+            type="password"
+            placeholder="请输入密码"
+            size="large"
+            prefix-icon="Lock"
+            show-password
+            autocomplete="current-password"
+          />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" size="large" class="submit-btn" :loading="loading" @click="onSubmit">
+          <el-button
+            type="primary"
+            size="large"
+            native-type="submit"
+            class="submit-btn"
+            :loading="loading"
+          >
             登录
           </el-button>
         </el-form-item>
@@ -22,11 +48,12 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { login } from '@/api/auth'
+import { login } from '@/api'
 import { useAdminStore } from '@/stores/admin'
+import { safeRedirectPath } from '@/utils/domain'
 
 const route = useRoute()
 const router = useRouter()
@@ -40,19 +67,24 @@ const rules = {
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
 }
 
-function safeRedirect(path) {
-  return path && path.startsWith('/') && !path.startsWith('//') ? path : '/dashboard'
-}
-
 async function onSubmit() {
-  await formRef.value.validate()
+  try {
+    await formRef.value.validate()
+  } catch {
+    return
+  }
+
   loading.value = true
   try {
-    // 后端成功响应经拦截器 returns data，形如 { token, admin }
-    const data = await login({ username: form.username, password: form.password })
+    const data = await login({
+      username: form.username.trim(),
+      password: form.password,
+    })
     store.setAuth(data.token, data.admin)
     ElMessage.success('登录成功')
-    router.replace(safeRedirect(route.query.redirect))
+    router.replace(safeRedirectPath(route.query.redirect))
+  } catch {
+    // 错误已由请求拦截器统一提示
   } finally {
     loading.value = false
   }

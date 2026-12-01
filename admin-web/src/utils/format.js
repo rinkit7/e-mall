@@ -1,21 +1,49 @@
-// 金额：后端一律传整数分，页面展示元
+/** 金额：后端一律传整数分，页面展示元 */
 export function formatPrice(cent) {
   if (cent === null || cent === undefined) return '-'
-  return `¥${(cent / 100).toFixed(2)}`
+  return `¥${(Number(cent) / 100).toFixed(2)}`
 }
 
-// 时间：ISO 8601 带时区字符串
+export function yuanToCent(yuan) {
+  if (yuan === null || yuan === undefined || yuan === '') return null
+  return Math.round(Number(yuan) * 100)
+}
+
+export function centToYuan(cent) {
+  if (cent === null || cent === undefined) return null
+  return Number(cent) / 100
+}
+
+/** 指标数值格式化：未返回时显示「—」，不以 0 冒充 */
+export function formatMetric(value, unit = '') {
+  if (value === null || value === undefined) return '—'
+  return `${value}${unit}`
+}
+
+/** 时间：ISO 8601 带时区字符串 */
 export function formatTime(value) {
   if (!value) return '-'
   const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return value
+  if (Number.isNaN(d.getTime())) return String(value)
   const pad = (n) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
-export const ROLE_TEXT = {
-  USER: '普通用户',
-  ADMIN: '管理员',
+/** 清理查询参数中的空字符串、null 和 undefined，避免后端按空串筛选 */
+export function cleanQueryParams(params) {
+  if (!params || typeof params !== 'object') return params
+  const cleaned = {}
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null) continue
+    if (typeof value === 'string') {
+      const trimmed = value.trim()
+      if (!trimmed) continue
+      cleaned[key] = trimmed
+      continue
+    }
+    cleaned[key] = value
+  }
+  return cleaned
 }
 
 export const PRODUCT_STATUS = {
@@ -28,19 +56,27 @@ export const USER_STATUS = {
   DISABLED: { text: '禁用', type: 'danger' },
 }
 
+export const USER_GENDER = {
+  MALE: '男',
+  FEMALE: '女',
+  UNKNOWN: '未知',
+}
+
+export const CATEGORY_STATUS = {
+  1: { text: '启用', type: 'success' },
+  0: { text: '停用', type: 'info' },
+}
+
 export const ORDER_STATUS = {
   PENDING_PAYMENT: { text: '待支付', type: 'warning' },
   PENDING_SHIPMENT: { text: '待发货', type: 'primary' },
   PENDING_RECEIPT: { text: '待收货', type: 'primary' },
   COMPLETED: { text: '已完成', type: 'success' },
   CANCELLED: { text: '已取消', type: 'info' },
-  REFUNDING: { text: '退款中', type: 'warning' },
-  REFUNDED: { text: '已退款', type: 'info' },
 }
 
 export const AFTER_SALE_STATUS = {
   PENDING: { text: '待处理', type: 'warning' },
-  APPROVED: { text: '已同意', type: 'success' },
   REJECTED: { text: '已拒绝', type: 'danger' },
-  COMPLETED: { text: '已完成', type: 'info' },
+  REFUNDED: { text: '已退款', type: 'success' },
 }

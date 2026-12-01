@@ -15,7 +15,12 @@
       >
         <el-menu-item v-for="item in menus" :key="item.path" :index="item.path">
           <el-icon><component :is="item.icon" /></el-icon>
-          <template #title>{{ item.title }}</template>
+          <template #title>
+            <span class="menu-title">{{ item.title }}</span>
+            <el-tag v-if="item.pending && !isCollapse" size="small" type="info" effect="dark" class="menu-tag">
+              待联调
+            </el-tag>
+          </template>
         </el-menu-item>
       </el-menu>
     </el-aside>
@@ -35,7 +40,7 @@
           <el-dropdown @command="onCommand">
             <span class="admin-info">
               <el-icon><UserFilled /></el-icon>
-              {{ admin?.username || '管理员' }}
+              {{ store.displayName }}
               <el-icon><ArrowDown /></el-icon>
             </span>
             <template #dropdown>
@@ -55,42 +60,39 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAdminStore } from '@/stores/admin'
-import { logout } from '@/api/auth'
-import { ElMessageBox } from 'element-plus'
 
 const route = useRoute()
 const router = useRouter()
 const store = useAdminStore()
-const admin = computed(() => store.admin)
 const isCollapse = ref(false)
 
 const menus = [
   { path: '/dashboard', title: '数据看板', icon: 'DataLine' },
-  { path: '/users', title: '用户与权限', icon: 'User' },
+  { path: '/users', title: '用户管理', icon: 'User' },
   { path: '/product/category', title: '商品分类', icon: 'Files' },
   { path: '/product/list', title: '商品管理', icon: 'Goods' },
   { path: '/product/stock', title: '库存管理', icon: 'Box' },
-  { path: '/order/list', title: '订单管理', icon: 'List' },
-  { path: '/order/after-sale', title: '售后管理', icon: 'RefreshLeft' },
-  { path: '/coupon', title: '优惠券管理', icon: 'Ticket' },
-  { path: '/message', title: '消息管理', icon: 'Bell' },
   { path: '/config', title: '系统配置', icon: 'Setting' },
+  { path: '/order/list', title: '订单管理', icon: 'List', pending: true },
+  { path: '/order/after-sale', title: '售后管理', icon: 'RefreshLeft', pending: true },
+  { path: '/coupon', title: '优惠券管理', icon: 'Ticket', pending: true },
+  { path: '/message', title: '消息管理', icon: 'Bell', pending: true },
 ]
 
 async function onCommand(cmd) {
-  if (cmd === 'logout') {
+  if (cmd !== 'logout') return
+  try {
     await ElMessageBox.confirm('确认退出登录？', '提示', { type: 'warning' })
-    try {
-      await logout()
-    } catch (e) {
-      // 退出接口失败也应清除本地登录态
-    }
-    store.clearAuth()
-    router.replace('/login')
+  } catch {
+    return
   }
+  store.clearAuth()
+  ElMessage.success('已退出登录')
+  router.replace('/login')
 }
 </script>
 
@@ -115,6 +117,12 @@ async function onCommand(cmd) {
 }
 .el-menu {
   border-right: none;
+}
+.menu-title {
+  margin-right: 6px;
+}
+.menu-tag {
+  transform: scale(0.85);
 }
 .header {
   background: #fff;

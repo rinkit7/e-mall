@@ -25,7 +25,7 @@ const routes = [
         path: 'users',
         name: 'Users',
         component: () => import('@/views/user/Index.vue'),
-        meta: { title: '用户与权限', icon: 'User' },
+        meta: { title: '用户管理', icon: 'User' },
       },
       {
         path: 'product/category',
@@ -49,25 +49,25 @@ const routes = [
         path: 'order/list',
         name: 'OrderList',
         component: () => import('@/views/order/Index.vue'),
-        meta: { title: '订单管理', icon: 'List' },
+        meta: { title: '订单管理', icon: 'List', pending: true },
       },
       {
         path: 'order/after-sale',
         name: 'AfterSale',
         component: () => import('@/views/order/AfterSale.vue'),
-        meta: { title: '售后管理', icon: 'RefreshLeft' },
+        meta: { title: '售后管理', icon: 'RefreshLeft', pending: true },
       },
       {
         path: 'coupon',
         name: 'Coupon',
         component: () => import('@/views/coupon/Index.vue'),
-        meta: { title: '优惠券管理', icon: 'Ticket' },
+        meta: { title: '优惠券管理', icon: 'Ticket', pending: true },
       },
       {
         path: 'message',
         name: 'Message',
         component: () => import('@/views/message/Index.vue'),
-        meta: { title: '消息管理', icon: 'Bell' },
+        meta: { title: '消息管理', icon: 'Bell', pending: true },
       },
       {
         path: 'config',
@@ -90,11 +90,18 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const { token } = useAdminStore()
-  if (to.meta.requiresAuth && !token) {
+  const needsAuth = to.matched.some((record) => record.meta.requiresAuth)
+  if (needsAuth && !token) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
-  if (to.path === '/login' && token) return '/dashboard'
+  if (to.path === '/login' && token) {
+    return '/dashboard'
+  }
   return true
+})
+
+router.afterEach((to) => {
+  document.title = to.meta?.title ? `${to.meta.title} - 校园购物运营后台` : '校园购物系统 · 运营后台'
 })
 
 export default router
