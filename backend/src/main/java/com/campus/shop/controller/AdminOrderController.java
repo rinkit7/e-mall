@@ -29,18 +29,19 @@ public class AdminOrderController {
     public Result<PageResult<OrderResponse.Summary>> list(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String status,
+            @RequestParam(name = "user_id", required = false) Long userId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(name = "page_size", defaultValue = "10") int pageSize) {
-        return Result.ok(queries.adminList(keyword, status, page, pageSize));
+        return Result.ok(queries.adminList(keyword, status, userId, page, pageSize));
     }
 
     @GetMapping("/{id}")
-    public Result<OrderResponse> detail(@PathVariable long id) {
+    public Result<OrderResponse.AdminDetail> detail(@PathVariable long id) {
         return Result.ok(queries.adminDetail(id));
     }
 
     @PostMapping("/{id}/ship")
-    public Result<OrderResponse> ship(@PathVariable long id, @Valid @RequestBody ShipOrder request) {
+    public Result<OrderResponse.AdminDetail> ship(@PathVariable long id, @Valid @RequestBody ShipOrder request) {
         return Result.ok(actions.ship(id, request.carrierName(), request.trackingNo()));
     }
 
