@@ -58,3 +58,4 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 | [#30](https://github.com/rinkit7/e-mall/pull/30) | 交易售后。登记 Issue #29 已确认的申请资格、模拟退款、通知及验收规则。 | 核对 5 份文档、42 处本地链接、6 个 JSON 示例及 5 个售后用例编号。 |
 | [#31](https://github.com/rinkit7/e-mall/pull/31) | 交易售后。交付用户端申请、列表与详情，补后台订单用户筛选和发货边界单测。 | Maven 68 项测试通过，独立 MySQL 和关闭 Mock 的 Chrome 实测通过。 |
 | [#32](https://github.com/rinkit7/e-mall/pull/32) | 测试与数据约束。将 IT-ADMIN-07 脚本化，准备双端验收数据及步骤；按 [Issue #29](https://github.com/rinkit7/e-mall/issues/29) 与 [PR #30](https://github.com/rinkit7/e-mall/pull/30) 补齐新建库与旧库的售后数据约束及自动化校验。 | 独立 MySQL 8.0.43 上订单查询 18 项断言通过，成功准备待发货订单。DATA 组 24 项断言通过。双端页面验收与售后审核接口验收分别等待对应页面和接口交付。 |
+| [#33](https://github.com/rinkit7/e-mall/pull/33) | 测试。补 IT-ADMIN-07 的下单用户筛选、列表与详情用户 ID、非法用户 ID 断言。 | 独立 MySQL 8.0.42 上，新增待发货订单前后各通过 22 项断言。 |
