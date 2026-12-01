@@ -1,6 +1,6 @@
 # 智能化校园购物系统
 
-面向校园购物场景的五人课程设计项目，包含单体后端（`backend/`）、用户端前端（`user-web/`）、数据库脚本（`docs/database/sql/`）与运营后台前端（`admin-web/`，PR #16 复核中）。首版覆盖商品管理与浏览检索、收货地址、购物车、结算下单、模拟支付、后台录入物流并发货、确认收货、商品评价、售后申请、站内消息及基础统计配置；商品推荐与优惠券作为扩展方向。各模块接口交付状态见 [API 索引](docs/api/README.md)。
+面向校园购物场景的五人课程设计项目，包含单体后端（`backend/`）、用户端前端（`user-web/`）和数据库脚本（`docs/database/sql/`），运营后台前端（`admin-web/`）仍在草稿 PR #16。首版计划覆盖商品管理与浏览检索、收货地址、购物车、结算下单、模拟支付、后台录入物流并发货、确认收货、商品评价、售后申请、站内消息和基础统计配置。商品推荐后端已合入，用户端首页待接入。当前阻塞和验收顺序见[项目进度与下一步](docs/project-status.md)，接口交付状态见 [API 索引](docs/api/README.md)。
 
 | 成员 | 负责模块 |
 | --- | --- |
@@ -63,6 +63,7 @@ npm run dev
 ## 项目文档
 
 - [协作规范](AGENTS.md)
+- [项目进度与下一步](docs/project-status.md)
 - [API 索引与公共约定](docs/api/README.md)
 - [数据库设计与迁移](docs/database/design.md)
 - [交易后端内部约定](docs/backend/trade-conventions.md)
