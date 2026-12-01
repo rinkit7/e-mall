@@ -12,10 +12,12 @@
         <el-select v-model="query.status" placeholder="订单状态" clearable style="width: 150px">
           <el-option v-for="(v, k) in ORDER_STATUS" :key="k" :label="v.text" :value="k" />
         </el-select>
+        <!-- min 取 0 而非 1：输入 0 或负数交给 normalizeUserIdFilter 归为「未填」。
+             若在这里夹到 1，用户以为清空了筛选，实际查的是用户 1 的订单。 -->
         <el-input-number
           v-model="query.user_id"
           placeholder="用户 ID"
-          :min="1"
+          :min="0"
           :precision="0"
           :controls="false"
           :value-on-clear="null"
