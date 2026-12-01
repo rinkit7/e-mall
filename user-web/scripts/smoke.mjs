@@ -10,6 +10,10 @@
  *   1. npm run dev -- --port 5199 --host 127.0.0.1
  *   2. chrome --headless=new --remote-debugging-port=9222 --user-data-dir=<临时目录> about:blank
  * 然后：npm run test:smoke
+ *
+ * 默认代理须无法访问真实后端。8080 有真实后端时，演示账号可能命中真库同名账号，
+ * 后续断言会读到真实购物车与推荐数据。每轮请用新的 --user-data-dir，
+ * 避免上一轮登录态影响结果。
  */
 const DEV = process.env.SMOKE_BASE || 'http://127.0.0.1:5199'
 const CDP = process.env.SMOKE_CDP || 'http://127.0.0.1:9222'

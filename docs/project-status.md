@@ -10,7 +10,7 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 
 | 优先级 | 任务 | 牵头与协作 | 交付验收 |
 | --- | --- | --- | --- |
-| P0 | 双端订单页面验收（已通过） | 饶组织，郭、张、朱、谢配合 | 关闭 Mock 后，以同一笔新订单完成页面上架、下单支付、查单发货、查看通知、收货和评价。24 项断言通过，见[正式验收记录](testing/dual-order-acceptance-2026-12-02.md)。 |
+| P0 | 双端订单页面验收（已通过） | 张接入（已完成），饶组织，郭、朱、谢配合 | 关闭 Mock 后，以同一笔新订单完成页面上架、下单支付、查单发货、查看通知、收货和评价。24 项断言通过，见[正式验收记录](testing/dual-order-acceptance-2026-12-02.md)。 |
 | P1 | 交付售后审核与模拟退款 | 谢实现接口并接入通知，郭、张接入页面，饶组织验收 | 用户端申请、列表和详情接口已实现，空库与已有库售后约束已验证。后台审核与模拟退款及两端联调待交付：管理端售后列表与审核接口的方法、路径和返回结构尚未写入契约，后台页面保持占位，不发起无效请求。见[售后契约](api/user-web-order.md#售后接口)与[验收用例](testing/integration-test-cases.md#售后与模拟退款)。 |
 | P1 | 回归测试、部署与演示 | 饶汇总验证，朱牵头部署，各模块负责人执行 | 按[集成测试用例](testing/integration-test-cases.md)完成关键回归，两端可从干净环境构建启动，提交验收结果和演示步骤。 |
 | P2 | 确认扩展范围 | 谢、张评估券和关单，朱、张评估额外后台能力 | 优惠券、未支付超时关单及额外报表或运营能力单独定范围与验收标准，再据此拆分任务。 |
@@ -27,8 +27,9 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 | --- | --- | --- |
 | 后台基础模块 [#16](https://github.com/rinkit7/e-mall/pull/16) | 独立 MySQL 8.0.43，执行 [IT-ADMIN-01 至 06](testing/integration-test-cases.md#运营后台) | 管理员登录、分类、商品编辑与上架、库存分页与调整、配置修改通过。 |
 | 用户端及全量接口 [#27](https://github.com/rinkit7/e-mall/pull/27)，`742af9a` | 独立 MySQL 8.0.43，后端 `mysql,dev`，关闭 Mock。按[脚本执行顺序](testing/scripts/README.md#执行)运行接口与数据库用例，在用户端执行 `npm run test:real` | 用户端 39/40 条通过，164 项接口及数据库断言和 14 项浏览器断言全过。推荐、分类、排序和资料编辑通过。`IT-CANCEL-03` 待超时自动关单交付。 |
-| 管理端发货 [#28](https://github.com/rinkit7/e-mall/pull/28)，`bd0efe1` | JDK 21 下 `mvn -o verify` 通过 64 项测试。独立 MySQL 8.0.42 与 Chrome 按 `IT-ADMIN-07`、`IT-MAIN-07~09`、`IT-IDEM-05`、`IT-MSG-04` 复验 | 同一新订单完成下单、支付、管理员接口发货、用户端查看运单、收货和评价。分页与鉴权、并发发货、通知去重、通知异常回滚均通过。后续页面留证见双端验收记录。 |
-| 购物主流程双端页面验收，`ff29f05` | 2026-12-02，独立 MySQL 8.0.43、Spring Boot 和两个 Chrome 配置，关闭用户端 Mock | 同一新订单从页面上架、下单到后台发货、用户收货和评价，24 项断言全部通过，留存 12 张截图。见[正式验收记录](testing/dual-order-acceptance-2026-12-02.md)。 |
+| 管理端发货 [#28](https://github.com/rinkit7/e-mall/pull/28)，`bd0efe1` | JDK 21 下 `mvn -o verify` 通过 64 项测试。独立 MySQL 8.0.42 与 Chrome 按 `IT-ADMIN-07`、`IT-MAIN-07~09`、`IT-IDEM-05`、`IT-MSG-04` 复验 | 同一新订单完成下单、支付、管理员接口发货、用户端查看运单、收货和评价。分页与鉴权、并发发货、通知去重、通知异常回滚均通过。当时待补的后台订单页查单和发货证据见下列两行。 |
+| 发货通知页面复验 [#36](https://github.com/rinkit7/e-mall/pull/36)，`ff29f05` | 2026-12-02，谢使用独立 MySQL 8.0.42、Spring Boot 和两个 Chrome 配置。关闭用户端 Mock，用真实接口上架、下单并支付，再操作双端页面。 | 订单 `EM20261202ca92d1c038bcb20b`（订单 ID 4、明细 ID 6）通过后台查单、空值拦截和发货，买家从通知打开该单收货、评价。两次相同物流并发重试保留首次发货时间，原下单人仅收到一条通知，另一用户查询不到。独立库从同一份 `seed.sql` 初始化，数字 ID 与另一轮一致，订单号分别生成。 |
+| 购物主流程双端页面验收 [#39](https://github.com/rinkit7/e-mall/pull/39)，`ff29f05` | 2026-12-02，饶组织，使用独立 MySQL 8.0.43、Spring Boot 和两个 Chrome 配置，关闭用户端 Mock。 | 订单 `EM20261202a7369d8a5a2c9473`（订单 ID 4、明细 ID 6）从后台页面上架、用户端结算支付开始，完成同单发货、收货和五星评价。24 项断言和 12 张截图见[正式验收记录](testing/dual-order-acceptance-2026-12-02.md)。独立库从同一份 `seed.sql` 初始化，数字 ID 与另一轮一致，订单号分别生成。 |
 
 ### 用户端全量联调详情
 - **用户端全量联调（2026-12-01，郭）**。环境：Windows + JDK 21 + MySQL 8.0.43 独立库 `emall_test`（`schema.sql` + `seed.sql` 基线）+ 后端 `mysql,dev` 档 8080 + 前端 `VITE_USE_MOCK=false`。脚本见 [集成测试脚本](testing/scripts/README.md)。用户端 40 条用例执行 39 条、共 178 项断言全部通过：DATA 5/5（16 项，跑在独立库 `emall_test_data`）、MAIN 10/10（53 项）、STOCK 3/3 + CANCEL 2/3 + IDEM 5/5（30 项）、REV 5/5 + MSG 4/4（34 项）、REC 5/5（18 项）、重置保护反向用例 13 项，加关闭 Mock 的浏览器复验 14 项。
@@ -64,5 +65,7 @@ P0 关系到购物主流程演示能否跑通。P1 是首版完整验收与可�
 | [#33](https://github.com/rinkit7/e-mall/pull/33) | 测试。补 IT-ADMIN-07 的下单用户筛选、列表与详情用户 ID、非法用户 ID 断言。 | 独立 MySQL 8.0.42 上，新增待发货订单前后各通过 22 项断言。 |
 | [#34](https://github.com/rinkit7/e-mall/pull/34) | 测试。新增用户端售后集成测试脚本 `docs/testing/scripts/after-sales.cjs`，将 `IT-AFTER-01` 与 `IT-AFTER-02` 自动化（驳回步骤用夹具预验，管理端审核接口交付后补真实路径）。 | 独立 MySQL 8.0.43 + `main@e5f9c79` 后端执行 `node docs/testing/scripts/after-sales.cjs`，**PASS 22 / FAIL 0**。管理端审核与退款（`IT-AFTER-03 ~ 05`）随审核接口交付后补齐。 |
 | [#35](https://github.com/rinkit7/e-mall/pull/35) | 运营后台。订单管理页接入管理端订单列表 / 详情 / 发货，新增 `api/orders.js` 与发货表单校验纯函数；列表与详情补 `user_id`，工具栏按用户 ID 筛选，详情请求加竞态守卫；看板「待发货」改取订单总数；移除订单页待联调标记并同步 README 与进度页。 | `npm test` 14 项通过（新增用户 ID 筛选参数归一化，扩展订单页接线断言），`npm run build` 通过。真实后端页面级联调待主流程验收一并执行。 |
+| [#36](https://github.com/rinkit7/e-mall/pull/36) | 发货通知。登记后台发货、用户端通知与收货评价的本地页面复验。 | 后台 14 项契约测试通过，独立 MySQL 和关闭 Mock 的 Chrome 完成同单复验与通知去重核对。 |
 | [#37](https://github.com/rinkit7/e-mall/pull/37) | 维护。售后管理页的契约提示原先指向不存在的锚点，改指「售后接口」；新增契约测试校验所有 `contract-hint` 的文档路径与标题锚点；同步刷新进度页核对基线到 `ff29f05`、P0 与 #35 的合并状态、售后 P1 的契约阻塞说明。 | `npm test` 15 项通过（新增 1 项），`npm run build` 通过。 |
-| [#39](https://github.com/rinkit7/e-mall/pull/39) | 测试验收。独立发布[购物主流程双端验收记录](testing/dual-order-acceptance-2026-12-02.md)，登记 P0 通过。 | `main@ff29f05`、独立 MySQL 8.0.43 与两端 Chrome，关闭 Mock，24 项断言全部通过。 |
+| [#38](https://github.com/rinkit7/e-mall/pull/38) | 用户端。售后申请保留非本人或不存在订单的 `40401`，区分通用路由缺失并保留演示降级。补 `IT-AFTER-06` 和纯 Mock 冒烟前置条件。 | `npm run build` 通过，`test:after-sale` **PASS 5 / FAIL 0**，纯 Mock 冒烟 **PASS 46 / FAIL 0**。独立 MySQL 8.0.43 和真实后端验证同号他人订单拒绝、缺路由仍降级，并核对真实库无新增申请。 |
+| [#39](https://github.com/rinkit7/e-mall/pull/39) | 测试验收。发布[购物主流程双端验收记录](testing/dual-order-acceptance-2026-12-02.md)，登记 P0 通过。 | `main@ff29f05`、独立 MySQL 8.0.43 与两端 Chrome，关闭用户端 Mock。24 项断言全部通过，12 张截图随记录提交。 |
