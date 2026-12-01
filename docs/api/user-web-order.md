@@ -49,7 +49,7 @@
 {"code":0,"message":"ok","data":{"list":[],"total":1,"page":99,"page_size":10}}
 ```
 
-明细以订单快照为准。存在对应评价时 `items[].reviewed` 为 `true`。无售后记录时 `after_sale` 为 `null`，如历史上有多条申请，则展示最近一条。
+明细以订单快照为准。存在对应评价时 `items[].reviewed` 为 `true`。首版每笔订单最多一条售后记录，无记录时 `after_sale` 为 `null`。迁移前的旧库如有多条申请，订单详情展示最近一条，升级时按[历史数据核查](../database/design.md#已有库升级)处理。
 
 | HTTP / 业务码 | 触发场景 |
 | --- | --- |

@@ -21,14 +21,15 @@
 | `IT_MYSQL_BIN` | 否 | mysql 客户端路径，默认取 `PATH` 中的 `mysql` |
 | `IT_API_BASE` | 否 | 默认 `http://127.0.0.1:8080/api/v1` |
 | `IT_JWT_SECRET` | 否 | 与后端 `EMALL_JWT_SECRET` 一致；缺失时跳过过期令牌与 ADMIN 凭证两条断言 |
-| `IT_ADMIN_USER` / `IT_ADMIN_PASSWORD` | 否 | 管理端账号，默认 `admin`。缺失时 `MAIN-07`、`IDEM-04`、`IDEM-05`、`MSG-04` 的发货相关断言记为阻塞 |
+| `IT_ADMIN_USER` / `IT_ADMIN_PASSWORD` | 订单查询脚本需要有效管理员密码 | 管理端账号，默认 `admin`。缺少密码时 `admin-orders.cjs` 会失败退出，`MAIN-07`、`IDEM-04`、`IDEM-05`、`MSG-04` 的发货相关断言记为阻塞 |
 
 ## 脚本与覆盖范围
 
 | 脚本 | 覆盖用例 | 断言数 |
 | --- | --- | --- |
 | `init.cjs` | 初始化/接管测试库，写入库归属标记（不是用例） | — |
-| `data.cjs` | IT-DATA-01 ~ 05（跑在独立库 `IT_DATA_DB`） | 16 |
+| `data.cjs` | IT-DATA-01 ~ 06（含 003 迁移和售后约束，跑在独立库 `IT_DATA_DB`） | 24 |
+| `admin-orders.cjs` | IT-ADMIN-07（订单搜索、状态、分页、详情快照、权限和参数错误） | 18 |
 | `main.cjs` | IT-MAIN-01 ~ 10（07 走 PR #28 的后台发货接口） | 53 |
 | `flow.cjs` | IT-STOCK-01 ~ 03、IT-CANCEL-01 ~ 02、IT-IDEM-01 ~ 05（CANCEL-03 依赖自动关单，未覆盖） | 30 |
 | `revmsg.cjs` | IT-REV-01 ~ 05、IT-MSG-01 ~ 04（含支付与发货两类事件通知） | 34 |
@@ -50,12 +51,15 @@ export IT_ADMIN_PASSWORD='<管理员密码>'
 IT_DB_ALLOW_RESET=1 node docs/testing/scripts/init.cjs
 
 node docs/testing/scripts/data.cjs
+node docs/testing/scripts/admin-orders.cjs
 node docs/testing/scripts/main.cjs
 node docs/testing/scripts/flow.cjs
 node docs/testing/scripts/revmsg.cjs
 node docs/testing/scripts/recommend.cjs
 node docs/testing/scripts/guard.cjs
 ```
+
+`node docs/testing/scripts/admin-orders.cjs` 可单独运行。先导入 `schema.sql` 和 `seed.sql`，按[根 README](../../../README.md#2-构建与启动后端)初始化管理员。脚本通过管理员和种子用户登录后查询真实后端，用同一测试库核对收货人筛选。脚本不重置库，不推进订单状态。种子订单 1、2、3 须保持初始状态，新增联调订单可以留在原库。[双端验收准备](../integration-test-cases.md#双端订单页面验收)
 
 浏览器侧复验需另开两个进程：
 

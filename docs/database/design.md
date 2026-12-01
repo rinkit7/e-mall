@@ -17,7 +17,7 @@ erDiagram
     product ||--o{ sales_order_item : purchased_as
     product ||..o{ stock_log : has
     orders ||--|{ sales_order_item : contains
-    orders ||--o{ after_sale_request : has
+    orders ||--o| after_sale_request : has
     orders |o--o{ user_message : referenced_by
     sales_order_item ||--o| product_review : receives
     sys_config {
@@ -39,7 +39,7 @@ erDiagram
 | `cart_item` | 外键关联用户与商品，`(user_id,product_id)` 联合唯一，`quantity > 0`；仅存储加购数量，不存储前端勾选状态。 |
 | `orders` | `order_no` 唯一，外键关联下单用户；记录五种订单状态、`total_amount_cent`、收货快照（`recipient_name`、`recipient_phone`、`address_line`）、物流信息（`carrier_name`、`tracking_no`）及下单、支付、发货、收货时间。 |
 | `sales_order_item` | 外键关联 `orders` 与 `product`；保存下单时 `product_name`、`product_cover_url`（可空）、`unit_price_cent` 与 `quantity > 0` 快照，预留可空 `sku_id`。 |
-| `after_sale_request` | 外键关联 `orders`；记录申请理由 `reason`、处理状态 `status`、`refunded_amount_cent`（可空或非负）及创建与完结时间。 |
+| `after_sale_request` | `order_id` 外键关联 `orders` 且唯一。记录申请理由 `reason`、状态 `PENDING` / `REJECTED` / `REFUNDED`、`refunded_amount_cent`（可空或非负）及创建与完结时间。 |
 | `product_review` | `order_item_id` 外键关联 `sales_order_item` 且唯一；`rating` 限定 `1`–`5`，`content` 最长 500 字符，作者与商品通过订单明细关联。 |
 | `user_message` | `recipient_user_id` 外键关联接收用户，`order_id` 可空外键关联 `orders`；记录 `title`、`content`、`created_at` 与可空 `read_at`（空值表示未读）。 |
 | `stock_log` | 记录商品库存与销量变更流水，`(order_no,product_id,type)` 联合唯一。 |
@@ -56,5 +56,17 @@ erDiagram
 1. **备份与前置核查**：升级前备份数据库并暂停应用写入，核对现有表结构与已执行的迁移记录。空库直接执行当前 `schema.sql` 后已包含全部迁移结果，无需再运行增量脚本。[001](sql/migrations/001_align_order_schema.sql) 与 [002](sql/migrations/002_integrate_platform.sql) 均以初版 10 表结构（提交 `769356f`，已含 `cart_item`、`after_sale_request`、`product_review`、`user_message`）为前提，不会新建 `cart_item` 或 `user_message`；若历史独立库缺少上述基础表，由数据库负责人核对实际表结构后补充增量迁移脚本。
 2. **执行 001 订单迁移**：若订单主表仍为 `sales_order` 且 `sales_order_item` 尚未包含 `sku_id`、`product_cover_url`，执行 [001_align_order_schema.sql](sql/migrations/001_align_order_schema.sql)。MySQL 中两条 DDL 独立提交；若新增列已生效而表重命名失败，排查表名冲突后仅补执行 `RENAME TABLE` 语句。
 3. **执行 002 基础平台迁移**：若订单表已为 `orders`，但用户、地址、分类、商品扩展列及 `product_image`、`stock_log`、`sys_config` 三张表尚未建立，执行 [002_integrate_platform.sql](sql/migrations/002_integrate_platform.sql)。对部分执行过的环境，先逐条比对 DDL 与实际表结构，再补齐缺失项。
-4. **迁移后校验**：核对订单、明细、售后与消息表的记录数、主键及指向 `orders.id` 的外键约束。`002` 允许历史账号的 `student_no`、`phone` 为空；若历史账号需通过现行认证接口登录，须先补齐唯一且合法的学号或手机号。
-5. **后续变更原则**：已在共享环境执行过的迁移脚本保持只读，后续表结构变更统一通过新增编号脚本交付。
+4. **执行 003 售后约束迁移**。完成 `001`、`002` 后，执行下方两条查询核查现有数据。若有结果，保留原数据并由饶和谢核对重复记录及状态映射。两项为空时，执行 [003_enforce_after_sale_constraints.sql](sql/migrations/003_enforce_after_sale_constraints.sql)，在同一条 DDL 内用唯一键替换普通索引并加入状态检查。若迁移因数据冲突失败，原表结构及记录会保留。
+5. **迁移后校验**。核对订单、明细、售后与消息表的记录数、主键及指向 `orders.id` 的外键。用 `SHOW CREATE TABLE after_sale_request` 核对 `uk_aftersale_order` 和 `chk_aftersale_status`。`002` 允许历史账号的 `student_no`、`phone` 为空，有登录需求时先补齐唯一且合法的学号或手机号。
+6. **后续变更原则**。新的表结构变更通过新增编号脚本交付。
+
+```sql
+SELECT order_id, COUNT(*) AS request_count
+FROM after_sale_request
+GROUP BY order_id
+HAVING COUNT(*) > 1;
+
+SELECT id, order_id, status
+FROM after_sale_request
+WHERE CAST(status AS BINARY) NOT IN ('PENDING', 'REJECTED', 'REFUNDED');
+```

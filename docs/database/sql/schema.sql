@@ -176,16 +176,17 @@ CREATE TABLE sales_order_item (
 
 CREATE TABLE after_sale_request (
     id                   BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    order_id             BIGINT       NOT NULL COMMENT '关联订单，首版按整单申请',
+    order_id             BIGINT       NOT NULL COMMENT '关联订单，整单仅可申请一次',
     reason               VARCHAR(500) NOT NULL COMMENT '申请理由',
-    status               VARCHAR(24)  NOT NULL COMMENT '处理状态，正式枚举定稿后补充 CHECK 约束',
+    status               VARCHAR(24)  NOT NULL COMMENT '待审核 PENDING、已驳回 REJECTED、已退款 REFUNDED',
     refunded_amount_cent INT          NULL COMMENT '实退金额(分),可空',
     created_at           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '申请时间',
     resolved_at          DATETIME     NULL COMMENT '处理完成时间',
     PRIMARY KEY (id),
-    KEY idx_aftersale_order (order_id),
+    UNIQUE KEY uk_aftersale_order (order_id),
     CONSTRAINT fk_aftersale_order FOREIGN KEY (order_id) REFERENCES orders (id),
-    CONSTRAINT chk_aftersale_refund CHECK (refunded_amount_cent >= 0)
+    CONSTRAINT chk_aftersale_refund CHECK (refunded_amount_cent >= 0),
+    CONSTRAINT chk_aftersale_status CHECK (CAST(status AS BINARY) IN ('PENDING', 'REJECTED', 'REFUNDED'))
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '售后申请';
 
 -- ---------------------------------------------------------------------------
