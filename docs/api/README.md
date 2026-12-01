@@ -52,4 +52,4 @@
 | 统计 | `GET /stats/overview`、`GET /stats/categories` | [AdminStatsController](../../backend/src/main/java/com/campus/shop/controller/AdminStatsController.java) |
 | 系统配置 | `GET /configs`、`PUT /configs/{key}`（请求 `{"value":"..."}`） | [AdminConfigController](../../backend/src/main/java/com/campus/shop/controller/AdminConfigController.java) |
 
-管理端请求与响应数据结构见 [Dtos.java](../../backend/src/main/java/com/campus/shop/dto/Dtos.java)。管理端订单查询与录入物流发货、售后审核等交易履约接口待交付，运营后台前端（`admin-web/`）在 PR #16 复核与联调中。
+管理端请求与响应数据结构见 [Dtos.java](../../backend/src/main/java/com/campus/shop/dto/Dtos.java)。管理端订单查询、录入物流与发货、售后审核等交易履约接口待交付。前后端交付顺序见[项目进度与下一步](../project-status.md)。

@@ -1,6 +1,6 @@
 # 智能化校园购物系统
 
-面向校园购物场景的五人课程设计项目，包含单体后端（`backend/`）、用户端前端（`user-web/`）、数据库脚本（`docs/database/sql/`）与运营后台前端（`admin-web/`，PR #16 复核中）。首版覆盖商品管理与浏览检索、收货地址、购物车、结算下单、模拟支付、后台录入物流并发货、确认收货、商品评价、售后申请、站内消息及基础统计配置；商品推荐与优惠券作为扩展方向。各模块接口交付状态见 [API 索引](docs/api/README.md)。
+面向校园购物场景的五人课程设计项目。首版计划覆盖商品管理与浏览检索、收货地址、购物车、结算下单、模拟支付、后台录入物流并发货、确认收货、商品评价、售后申请、站内消息和基础统计配置。
 
 | 成员 | 负责模块 |
 | --- | --- |
@@ -12,7 +12,7 @@
 
 ## 本地运行
 
-环境要求：JDK 17+、Maven 3.6.3+、MySQL 8.0.16+、Node.js 18+ 与 npm。技术栈采用 Spring Boot 4.1.3、MyBatis-Plus、Spring JDBC、Vue 3 与 Vite。
+后端需要 JDK 17+、Maven 3.6.3+ 和 MySQL 8.0.16+。技术栈采用 Spring Boot 4.1.3、MyBatis-Plus、Spring JDBC、Vue 3 与 Vite。
 
 ### 1. 初始化本地开发库
 
@@ -52,7 +52,7 @@ mvn "-Dspring-boot.run.jvmArguments=-Duser.timezone=Asia/Shanghai" spring-boot:r
 
 ### 3. 启动前端
 
-从仓库根目录启动用户端开发服务器，默认监听 `http://localhost:5173`，代理与联调配置见 [用户端说明](user-web/README.md)。运营后台前端（`admin-web/`）待 PR #16 复核合入后补充运行说明。
+用户端开发与构建使用 Node.js 18.x 或 20+，并需要 npm。从仓库根目录启动用户端开发服务器，默认监听 `http://localhost:5173`。代理与联调配置见[用户端说明](user-web/README.md)。
 
 ```bash
 cd user-web
@@ -60,9 +60,14 @@ npm ci
 npm run dev
 ```
 
+#### 浏览器冒烟测试
+
+运行 `npm run test:smoke` 使用 Node.js 22+ 和 Chrome。Node.js 22 默认提供脚本所需的全局 `WebSocket`。启动与运行步骤见[用户端构建与测试](user-web/README.md#构建与测试)。
+
 ## 项目文档
 
 - [协作规范](AGENTS.md)
+- [项目进度与下一步](docs/project-status.md)
 - [API 索引与公共约定](docs/api/README.md)
 - [数据库设计与迁移](docs/database/design.md)
 - [交易后端内部约定](docs/backend/trade-conventions.md)
