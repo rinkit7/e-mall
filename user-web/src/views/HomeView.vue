@@ -24,8 +24,8 @@ const assistantWidget = ref()
 const recommendations = ref([])
 const recommendLoading = ref(false)
 
-/** 首页「猜你喜欢」最多展示 2 件，并与下方商品列表去重，避免同一批商品及图片在首页重复出现 */
-const featuredRecommendations = computed(() => recommendations.value.slice(0, 2))
+/** 首页「猜你喜欢」最多展示 4 件，并与下方商品列表去重，避免同一批商品及图片在首页重复出现 */
+const featuredRecommendations = computed(() => recommendations.value.slice(0, 4))
 const displayedProducts = computed(() => {
   if (activeCategory.value !== 0 || !featuredRecommendations.value.length) {
     return products.value
@@ -52,7 +52,7 @@ async function load() {
   try {
     const [cats, page] = await Promise.all([
       fetchCategories(),
-      fetchProducts({ page: 1, page_size: 10, category_id: activeCategory.value || undefined })
+      fetchProducts({ page: 1, page_size: 20, category_id: activeCategory.value || undefined })
     ])
     categories.value = cats || []
     products.value = page?.list || []

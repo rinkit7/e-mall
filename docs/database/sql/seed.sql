@@ -31,20 +31,33 @@ INSERT INTO user_address (id, user_id, recipient_name, recipient_phone, address_
     (1, 1, '小明', '13800000001', '南区宿舍 6 栋 302'),
     (2, 2, '小红', '13800000002', '北区宿舍 3 栋 108');
 
--- 商品分类(一级分类 1/2,文具用品下设二级分类 11 笔类、12 本册)
+-- 商品分类(一级分类 1/2/3/4,文具用品下设二级分类 11 笔类、12 本册)
 INSERT INTO product_category (id, name, parent_id, icon_url, sort, status) VALUES
     (1, '文具用品', 0, NULL, 1, 1),
     (2, '数码配件', 0, NULL, 2, 1),
+    (3, '生活日用', 0, NULL, 3, 1),
+    (4, '运动户外', 0, NULL, 4, 1),
     (11, '笔类', 1, NULL, 1, 1),
     (12, '本册', 1, NULL, 2, 1);
 
--- 商品(商品 1/2 归属二级分类 11/12;商品 1/3 含划线价;商品 4 下架;商品 5 库存为 1)
+-- 商品(保留 1-5 既有用例夹具：1/2 归属二级分类 11/12，1/3 含划线价，4 下架，5 库存为 1；新增 6-16 丰富校园商品库)
 INSERT INTO product (id, category_id, name, description, cover_url, price_cent, original_price_cent, sales_count, stock_quantity, status) VALUES
-    (1, 11, '中性笔 12 支装', NULL, '/images/products/pen-set.svg', 1299, 1599, 128, 100, 'ON_SALE'),
-    (2, 12, 'B5 笔记本 3 本装', '胶装笔记本,80 页,适合课堂笔记。', '/images/products/notebook-b5.svg', 899, NULL, 64, 50, 'ON_SALE'),
-    (3, 2, '蓝牙耳机 校园版', '单次续航 6 小时,支持通话。', '/images/products/headset-campus.svg', 12900, 15900, 9, 20, 'ON_SALE'),
-    (4, 2, '手机支架 折叠款', '桌面折叠支架。', '/images/products/phone-stand.svg', 1990, NULL, 0, 30, 'OFF_SALE'),
-    (5, 1, '校园限定 锦鲤书签礼盒', '期末限定款,仅此一件,售完即止。', '/images/products/bookmark-koi.svg', 990, NULL, 0, 1, 'ON_SALE');
+    (1, 11, '中性笔 12 支装', '0.5mm 顺滑速干黑色中性笔，考试与课堂笔记常备。', '/images/products/pen-set.jpg', 1299, 1599, 128, 100, 'ON_SALE'),
+    (2, 12, 'B5 笔记本 3 本装', '胶装笔记本,80 页,适合课堂笔记。', '/images/products/notebook-b5.jpg', 899, NULL, 64, 50, 'ON_SALE'),
+    (3, 2, '蓝牙耳机 校园版', '单次续航 6 小时,支持通话。', '/images/products/headset-campus.jpg', 12900, 15900, 9, 20, 'ON_SALE'),
+    (4, 2, '手机支架 折叠款', '桌面折叠支架。', '/images/products/phone-stand.jpg', 1990, NULL, 0, 30, 'OFF_SALE'),
+    (5, 1, '校园限定 锦鲤书签礼盒', '期末限定款,仅此一件,售完即止。', '/images/products/bookmark-koi.jpg', 990, NULL, 0, 1, 'ON_SALE'),
+    (6, 11, '莫兰迪荧光笔 6 色套装', '柔和护眼双头斜角荧光笔，划重点不透墨。', '/images/products/highlighter-set.jpg', 1490, 1990, 86, 75, 'ON_SALE'),
+    (7, 12, '考研错题本 A4 活页夹', '加厚可拆卸活页夹，附带 120 页横线与网格内芯。', '/images/products/binder-notebook.jpg', 1850, 2400, 52, 60, 'ON_SALE'),
+    (8, 2, '无线静音鼠标 宿舍学习版', '低噪微动按键，2.4G 与蓝牙双模连接，图书馆不扰人。', '/images/products/wireless-mouse.jpg', 4990, 6900, 47, 40, 'ON_SALE'),
+    (9, 2, '65W 氮化镓快充头 + Type-C 线', '三口快充兼容笔记本与手机，体积小巧适合宿舍插排。', '/images/products/gan-charger.jpg', 7900, 9900, 35, 32, 'ON_SALE'),
+    (10, 2, '便携 10000mAh 充电宝', '轻薄数显电量，支持 22.5W 双向快充，早八满电出行。', '/images/products/power-bank.jpg', 8900, 10900, 41, 28, 'ON_SALE'),
+    (11, 2, '机械键盘 87 键宿舍静音轴', '紧凑 87 键布局，静音线性轴体，敲代码与写论文兼顾。', '/images/products/mechanical-keyboard.jpg', 16900, 21900, 23, 18, 'ON_SALE'),
+    (12, 3, '护眼 LED 充电台灯', '国 AA 级无频闪照明，三档色温触控调光，断电可续航。', '/images/products/desk-lamp.jpg', 5900, 7900, 74, 45, 'ON_SALE'),
+    (13, 3, '316 不锈钢保温杯 500ml', '长效保温保冷 12 小时，一键弹盖防漏，自习室必备。', '/images/products/thermos-bottle.jpg', 4500, 5900, 93, 65, 'ON_SALE'),
+    (14, 3, '宿舍桌面多层收纳盒', '抽屉+笔筒一体分区收纳，轻松整理书桌文具与杂物。', '/images/products/desk-organizer.jpg', 2990, 3990, 61, 55, 'ON_SALE'),
+    (15, 3, '校园大容量双肩电脑背包', '防泼水面料，独立 15.6 英寸电脑隔层，减压背负。', '/images/products/campus-backpack.jpg', 11900, 14900, 38, 25, 'ON_SALE'),
+    (16, 4, '专业防滑加厚瑜伽垫', '10mm 加厚高密度回弹，附赠绑带与网袋，宿舍锻炼适用。', '/images/products/yoga-mat.jpg', 5500, 6900, 29, 36, 'ON_SALE');
 
 -- 购物车(小明加购商品 1 和 3,小红加购商品 2;组合唯一键保证同一商品一行)
 INSERT INTO cart_item (id, user_id, product_id, quantity, updated_at) VALUES
@@ -79,11 +92,11 @@ INSERT INTO orders (id, order_no, user_id, status, total_amount_cent,
 
 -- 订单明细(名称、封面地址和单价为下单时快照;明细 4、5 未评价,供正向评价验证)
 INSERT INTO sales_order_item (id, order_id, product_id, sku_id, product_name, product_cover_url, unit_price_cent, quantity) VALUES
-    (1, 1, 1, NULL, '中性笔 12 支装', '/images/products/pen-set.svg', 1299, 2),
-    (2, 1, 3, NULL, '蓝牙耳机 校园版', '/images/products/headset-campus.svg', 12900, 1),
-    (3, 2, 2, NULL, 'B5 笔记本 3 本装', '/images/products/notebook-b5.svg', 899, 1),
-    (4, 3, 1, NULL, '中性笔 12 支装', '/images/products/pen-set.svg', 1299, 1),
-    (5, 3, 2, NULL, 'B5 笔记本 3 本装', '/images/products/notebook-b5.svg', 899, 1);
+    (1, 1, 1, NULL, '中性笔 12 支装', '/images/products/pen-set.jpg', 1299, 2),
+    (2, 1, 3, NULL, '蓝牙耳机 校园版', '/images/products/headset-campus.jpg', 12900, 1),
+    (3, 2, 2, NULL, 'B5 笔记本 3 本装', '/images/products/notebook-b5.jpg', 899, 1),
+    (4, 3, 1, NULL, '中性笔 12 支装', '/images/products/pen-set.jpg', 1299, 1),
+    (5, 3, 2, NULL, 'B5 笔记本 3 本装', '/images/products/notebook-b5.jpg', 899, 1);
 
 -- 售后申请(挂在已完成的订单 2 上;PENDING 为初始状态)
 INSERT INTO after_sale_request (id, order_id, reason, status, refunded_amount_cent, created_at, resolved_at) VALUES
