@@ -48,7 +48,6 @@ npm run smoke                                                  # 终端 C
 | `/config` | 系统配置 | 已对接（仅支持修改配置值） | `GET /configs`、`PUT /configs/{key}` |
 | `/order/list` | 订单管理 | 已对接（列表 / 详情 / 发货 / 按用户筛选） | [`GET /orders`、`GET /orders/{id}`、`POST /orders/{id}/ship`](../docs/api/user-web-order.md#管理端订单查询与发货已实现) |
 | `/order/after-sale` | 售后管理 | 管理端列表与审核 API 已实现，页面待接入 [售后契约](../docs/api/user-web-order.md#管理端售后列表与审核) | 待联调 |
-| `/coupon` | 优惠券管理 | 待 P2 范围确认与交付 | 待交付 |
 | `/message` | 消息管理 | 待后端交付（页面已禁用无效请求） | 待交付 |
 
 ## 目录结构

@@ -32,7 +32,7 @@
 | `data.cjs` | IT-DATA-01 ~ 06（含 003 迁移和售后约束，跑在独立库 `IT_DATA_DB`） | 24 |
 | `admin-orders.cjs` | IT-ADMIN-07（订单搜索、按下单用户和状态筛选、分页、详情快照、权限和参数错误） | 22 |
 | `main.cjs` | IT-MAIN-01 ~ 10（07 走 PR #28 的后台发货接口） | 53 |
-| `flow.cjs` | IT-STOCK-01 ~ 03、IT-CANCEL-01 ~ 02、IT-IDEM-01 ~ 05（CANCEL-03 依赖自动关单，未覆盖） | 30 |
+| `flow.cjs` | IT-STOCK-01 ~ 03、IT-CANCEL-01 ~ 03、IT-IDEM-01 ~ 05。自动关单用例缩短真库截止时间，由真实调度完成状态流转。 | 34 |
 | `revmsg.cjs` | IT-REV-01 ~ 05、IT-MSG-01 ~ 04（含支付与发货两类事件通知） | 34 |
 | `after-sales.cjs` | IT-AFTER-01 ~ 05（用户端申请与查询、管理端分页与审核、模拟退款、并发幂等和通知回滚） | 36 |
 | `recommend.cjs` | IT-REC-01 ~ 05 | 18 |

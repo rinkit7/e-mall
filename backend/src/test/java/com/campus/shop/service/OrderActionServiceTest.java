@@ -111,6 +111,20 @@ class OrderActionServiceTest {
         assertShippingRejected(ORDER_ID, ErrorCode.NOT_FOUND);
     }
 
+    @Test
+    void refusesPaymentAtAnExpiredDeadlineBeforeAnyWrite() {
+        order.setStatus("PENDING_PAYMENT");
+        order.setPaymentExpiresAt(LocalDateTime.of(2000, 1, 1, 0, 0));
+
+        assertThatThrownBy(() -> actions.pay(order.getUserId(), ORDER_ID))
+                .isInstanceOfSatisfying(BizException.class, error -> {
+                    assertThat(error.getCode()).isEqualTo(ErrorCode.BUSINESS_ERROR);
+                    assertThat(error.getMessage()).contains("超时");
+                });
+        verify(orders, never()).update(isNull(), any());
+        verifyNoInteractions(messages, stock, queries);
+    }
+
     private void assertShippingRejected(long id, int code) {
         assertThatThrownBy(() -> actions.ship(id, CARRIER, TRACKING))
                 .isInstanceOfSatisfying(BizException.class, error -> assertThat(error.getCode()).isEqualTo(code));

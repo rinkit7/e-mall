@@ -105,6 +105,42 @@ const main = async () => {
     after2.data?.status === 'PENDING_SHIPMENT' && stockOf(1) === stockP,
     `status=${after2.data?.status} 库存=${stockOf(1)}`)
 
+  /* ================= IT-CANCEL-03 支付超时自动关单 ================= */
+  const added = await post('/cart/items', { token: t1, body: { product_id: 1, quantity: 1 } })
+  const expiring = await post('/orders', { token: t1, body: { cart_item_ids: [added.data?.cart_item_id], address_id: 1 } })
+  if (expiring.code !== 0 || !Number.isSafeInteger(expiring.data?.id)) {
+    throw new Error('自动关单用例无法创建待支付订单')
+  }
+  const { id: expiringId, order_no: expiryNo, payment_expires_at: deadline, created_at: createdAt } = expiring.data
+  const detail = await get(`/orders/${expiringId}`, { token: t1 })
+  const unpaid = await get('/orders?status=PENDING_PAYMENT', { token: t1 })
+  record('CANCEL-03 下单三分钟到期，列表与详情返回相同的支付截止时间',
+    Date.parse(deadline) - Date.parse(createdAt) === 180000 &&
+    detail.data?.payment_expires_at === deadline &&
+    unpaid.data?.list?.some((row) => row.id === expiringId && row.payment_expires_at === deadline),
+    `created=${createdAt} deadline=${deadline}`)
+
+  // 缩短真库等待时间，仍由真实调度任务完成关单。已支付订单用同一截止时间作对照。
+  sql(`UPDATE orders SET payment_expires_at = DATE_SUB(payment_expires_at, INTERVAL 4 MINUTE)
+       WHERE id IN (${expiringId}, ${o2.data.id})`)
+  const expiredPay = await post(`/orders/${expiringId}/pay`, { token: t1 })
+  record('CANCEL-03 到期订单拒绝支付', expiredPay.status === 400 && expiredPay.code === 40003)
+  let deadlineStatus
+  for (let attempt = 0; attempt < 30; attempt++) {
+    deadlineStatus = (await get(`/orders/${expiringId}`, { token: t1 })).data?.status
+    if (deadlineStatus === 'CANCELLED') break
+    await new Promise((resolve) => setTimeout(resolve, 500))
+  }
+  record('CANCEL-03 调度自动关单并回补库存，已支付订单保留',
+    deadlineStatus === 'CANCELLED' && stockOf(1) === stockP &&
+    (await get(`/orders/${o2.data.id}`, { token: t1 })).data?.status === 'PENDING_SHIPMENT',
+    `status=${deadlineStatus} stock=${stockOf(1)}`)
+
+  const expiredCancel = await post(`/orders/${expiringId}/cancel`, { token: t1 })
+  record('CANCEL-03 自动关闭后重复取消只保留一次 RELEASE 流水',
+    expiredCancel.code === 0 && expiredCancel.data?.status === 'CANCELLED' &&
+    stockOf(1) === stockP && sqlNum(`SELECT COUNT(*) FROM stock_log WHERE order_no='${expiryNo}' AND type='RELEASE'`) === 1)
+
   /* ================= IT-IDEM-01 重复下单 ================= */
   await resetDb({ keepAdmin: true })
   t1 = await login('2023001')

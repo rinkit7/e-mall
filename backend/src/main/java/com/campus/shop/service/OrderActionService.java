@@ -43,10 +43,26 @@ public class OrderActionService {
             if (!PENDING_PAYMENT.equals(order.getStatus())) {
                 throw new BizException(ErrorCode.BUSINESS_ERROR, "只有待支付订单可以取消");
             }
-            updateStatus(order, CANCELLED, null);
-            stock.release(order.getOrderNo(), stockItems(id));
+            cancelOrder(order);
         }
         return queries.detail(userId, id);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void expireUnpaidOrder(long id, LocalDateTime cutoff) {
+        SalesOrder order = orders.selectOne(new LambdaQueryWrapper<SalesOrder>()
+                .eq(SalesOrder::getId, id)
+                .eq(SalesOrder::getStatus, PENDING_PAYMENT)
+                .le(SalesOrder::getPaymentExpiresAt, cutoff)
+                .last("FOR UPDATE"));
+        if (order != null) {
+            cancelOrder(order);
+        }
+    }
+
+    private void cancelOrder(SalesOrder order) {
+        updateStatus(order, CANCELLED, null);
+        stock.release(order.getOrderNo(), stockItems(order.getId()));
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -57,6 +73,9 @@ public class OrderActionService {
                 throw new BizException(ErrorCode.BUSINESS_ERROR, "当前订单状态不可支付");
             }
             LocalDateTime paidAt = LocalDateTime.now(ZoneOffset.ofHours(8)).withNano(0);
+            if (order.getPaymentExpiresAt() != null && !paidAt.isBefore(order.getPaymentExpiresAt())) {
+                throw new BizException(ErrorCode.BUSINESS_ERROR, "订单支付已超时，请重新下单");
+            }
             updateStatus(order, PENDING_SHIPMENT, paidAt);
             stock.increaseSales(order.getOrderNo(), stockItems(id));
             messages.notifyOrderPaid(userId, id, order.getOrderNo());

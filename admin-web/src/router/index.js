@@ -58,12 +58,6 @@ const routes = [
         meta: { title: '售后管理', icon: 'RefreshLeft', pending: true },
       },
       {
-        path: 'coupon',
-        name: 'Coupon',
-        component: () => import('@/views/coupon/Index.vue'),
-        meta: { title: '优惠券管理', icon: 'Ticket', pending: true },
-      },
-      {
         path: 'message',
         name: 'Message',
         component: () => import('@/views/message/Index.vue'),

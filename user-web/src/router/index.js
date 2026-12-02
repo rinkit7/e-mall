@@ -84,6 +84,12 @@ const routes = [
         name: 'address',
         component: () => import('@/views/AddressView.vue'),
         meta: { title: '收货地址', requiresAuth: true }
+      },
+      {
+        path: 'assistant',
+        name: 'assistant',
+        component: () => import('@/views/AssistantView.vue'),
+        meta: { title: 'AI 助手', requiresAuth: true }
       }
     ]
   },

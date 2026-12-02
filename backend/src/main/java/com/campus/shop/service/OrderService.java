@@ -30,6 +30,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class OrderService {
 
     private static final ZoneId ORDER_ZONE = ZoneId.of("Asia/Shanghai");
+    private static final int PAYMENT_WINDOW_MINUTES = 3;
 
     private final CartItemMapper cartItems;
     private final SalesOrderMapper orders;
@@ -89,6 +90,7 @@ public class OrderService {
         order.setRecipientPhone(address.getReceiverPhone());
         order.setAddressLine(address.getFullAddress());
         order.setCreatedAt(createdAt.toLocalDateTime());
+        order.setPaymentExpiresAt(createdAt.plusMinutes(PAYMENT_WINDOW_MINUTES).toLocalDateTime());
 
         orders.insert(order);
         // Deduct before inserting FK-linked details to avoid shared-to-exclusive product lock upgrades.

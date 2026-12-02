@@ -31,7 +31,8 @@ const entries = [
   { label: '我的订单', path: '/orders' },
   { label: '收货地址', path: '/address' },
   { label: '售后申请', path: '/aftersale' },
-  { label: '消息中心', path: '/messages' }
+  { label: '消息中心', path: '/messages' },
+  { label: 'AI 助手', path: '/assistant' }
 ]
 
 function startEdit() {
