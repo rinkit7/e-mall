@@ -1,12 +1,13 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import EmptyState from '@/components/EmptyState.vue'
-import { createAfterSale, fetchAfterSales, fetchOrders } from '@/api/order'
-import { AFTER_SALE_STATUS_TEXT, formatCent, ORDER_STATUS, ORDER_STATUS_TEXT } from '@/config/api'
+import { createAfterSale, fetchAfterSales, fetchOrderDetail, fetchOrders } from '@/api/order'
+import { AFTER_SALE_STATUS_TEXT, formatCent, ORDER_STATUS } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 
 const route = useRoute()
+const router = useRouter()
 const toast = useToast()
 
 const orders = ref([])
@@ -15,6 +16,10 @@ const orderId = ref(null)
 const reason = ref('')
 const submitting = ref(false)
 const loading = ref(false)
+const orderLoadError = ref('')
+const hasTargetOrder = computed(() => route.query.order_id !== undefined)
+let selectedOrderIsDemo
+let loadVersion = 0
 
 /** 只允许对已完成、且尚无售后记录的订单申请 */
 const availableOrders = computed(() =>
@@ -23,31 +28,69 @@ const availableOrders = computed(() =>
   )
 )
 
-async function load() {
-  loading.value = true
-  try {
-    const [orderPage, salePage] = await Promise.all([
-      fetchOrders({ page: 1, page_size: 50 }),
-      fetchAfterSales({ page: 1, page_size: 20 })
-    ])
-    orders.value = orderPage?.list || []
-    records.value = salePage?.list || []
-
-    const preselect = Number(route.query.order_id)
-    if (preselect && availableOrders.value.some((order) => order.id === preselect)) {
-      orderId.value = preselect
-    } else {
-      orderId.value = availableOrders.value[0]?.id ?? null
-    }
-  } catch (error) {
-    toast.error(error?.message || '加载失败')
-  } finally {
-    loading.value = false
+async function loadOrderOptions(rawId, expectedIsDemo) {
+  if (rawId === undefined) {
+    const page = await fetchOrders({ page: 1, page_size: 50 })
+    return { list: page?.list || [] }
   }
+
+  const id = Number(rawId)
+  if (typeof rawId !== 'string' || !/^[1-9]\d*$/.test(rawId) || !Number.isSafeInteger(id)) {
+    throw new Error('订单编号无效')
+  }
+
+  const { order, isDemo } = await fetchOrderDetail(id)
+  if (expectedIsDemo !== undefined && isDemo !== expectedIsDemo) {
+    throw new Error('订单数据来源已变化，请返回订单详情后重试')
+  }
+  if (order?.id !== id) throw new Error('订单不存在')
+  return { list: [order], isDemo }
+}
+
+async function load() {
+  const version = ++loadVersion
+  const rawId = route.query.order_id
+  const expectedIsDemo = hasTargetOrder.value
+    ? router.options.history.state?.afterSaleOrderIsDemo
+    : undefined
+  loading.value = true
+  orderId.value = null
+  orderLoadError.value = ''
+  reason.value = ''
+
+  const orderOptions = loadOrderOptions(rawId, expectedIsDemo)
+  const recordSource = hasTargetOrder.value && expectedIsDemo === undefined
+    ? orderOptions.then(({ isDemo }) => isDemo, () => undefined)
+    : Promise.resolve(expectedIsDemo)
+  const [orderResult, saleResult] = await Promise.allSettled([
+    orderOptions,
+    recordSource.then((isDemo) => fetchAfterSales({ page: 1, page_size: 20 }, isDemo))
+  ])
+  if (version !== loadVersion) return
+
+  if (orderResult.status === 'fulfilled') {
+    orders.value = orderResult.value.list
+    selectedOrderIsDemo = orderResult.value.isDemo
+    orderId.value = availableOrders.value[0]?.id ?? null
+    if (hasTargetOrder.value && !orderId.value) {
+      orderLoadError.value = '此订单尚未完成或已有售后申请'
+    }
+  } else {
+    orders.value = []
+    orderLoadError.value = orderResult.reason?.message || '订单加载失败'
+  }
+  if (saleResult.status === 'fulfilled') {
+    records.value = saleResult.value?.list || []
+  } else {
+    records.value = []
+    toast.error(saleResult.reason?.message || '售后记录加载失败')
+  }
+  loading.value = false
 }
 
 async function submit() {
-  if (!orderId.value) {
+  if (submitting.value || loading.value) return
+  if (!availableOrders.value.some((order) => order.id === orderId.value)) {
     toast.error('请选择要申请售后的订单')
     return
   }
@@ -61,11 +104,11 @@ async function submit() {
     return
   }
   submitting.value = true
+  const version = loadVersion
   try {
-    await createAfterSale({ order_id: orderId.value, reason: text })
+    await createAfterSale({ order_id: orderId.value, reason: text }, selectedOrderIsDemo)
     toast.success('售后申请已提交')
-    reason.value = ''
-    await load()
+    if (version === loadVersion) await load()
   } catch (error) {
     // 40003：已有售后申请
     toast.error(error?.message || '提交失败')
@@ -78,7 +121,7 @@ function orderNo(id) {
   return orders.value.find((order) => order.id === id)?.order_no || `#${id}`
 }
 
-onMounted(load)
+watch(() => route.query.order_id, load, { immediate: true })
 </script>
 
 <template>
@@ -90,15 +133,16 @@ onMounted(load)
     <div class="section">
       <div class="section__title">申请售后</div>
       <div class="section__body stack">
+        <p v-if="loading" class="muted" role="status">加载中…</p>
         <EmptyState
-          v-if="!availableOrders.length && !loading"
-          text="暂无可申请售后的订单"
+          v-else-if="!availableOrders.length"
+          :text="orderLoadError || '暂无可申请售后的订单'"
           hint="只有已完成的订单可以申请，且每单只能申请一次"
         />
         <template v-else>
           <div class="field">
             <label class="field__label">选择订单</label>
-            <select v-model.number="orderId" class="input">
+            <select v-model.number="orderId" class="input" :disabled="hasTargetOrder || submitting">
               <option v-for="order in availableOrders" :key="order.id" :value="order.id">
                 {{ order.order_no }} · ¥{{ formatCent(order.total_amount_cent) }}
               </option>
@@ -135,7 +179,7 @@ onMounted(load)
       <EmptyState v-if="!records.length" text="暂无售后记录" />
       <div v-for="record in records" :key="record.id" class="record">
         <div class="row">
-          <span class="muted">{{ orderNo(record.order_id) }}</span>
+          <span class="muted">{{ record.order_no || orderNo(record.order_id) }}</span>
           <span class="tag tag--warn">{{ AFTER_SALE_STATUS_TEXT[record.status] || record.status }}</span>
         </div>
         <p class="record__reason">{{ record.reason }}</p>

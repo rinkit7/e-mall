@@ -10,7 +10,9 @@
 
 购物车勾选状态按用户 ID 保存在本地 `localStorage`（键名 `emall_cart_checked_<userId>`），结算仅提交已勾选条目 ID 与收货地址 ID。
 
-> **注意事项**：开启默认降级时，服务不可用的写请求可能回退到演示数据。订单详情和售后申请会直接显示后端的订单归属或存在性错误。正式联调与验收须设置 `VITE_USE_MOCK=false` 关闭降级。
+从订单详情进入售后中心时，页面按链接中的 ID 查询并锁定该订单，包括订单列表首页之外的旧单。订单不可申请时显示原因。提交沿用已校验订单的数据源。直接从「我的 → 售后申请」进入时，仍可在可申请订单中选择。
+
+> **注意事项**：开启默认降级时，部分写请求可能回退到演示数据。订单详情和售后申请会直接显示后端的订单归属或存在性错误。正式联调与验收须设置 `VITE_USE_MOCK=false` 关闭降级。
 
 演示顺序、讲解口径与「不要承诺」清单见 [用户端演示动线](../docs/testing/user-demo-script.md)。
 
@@ -49,7 +51,7 @@ npm run test:smoke
 
 冒烟须在**默认代理无法访问真实后端**时执行，`PATH_TO_TEMP_PROFILE` 每轮换新目录。8080 有真实后端时，演示账号可能命中真库同名账号并签发真实 JWT，后续断言会读到真实购物车与推荐数据。使用新目录可避免上一轮登录态影响结果。
 
-执行 `npm run test:after-sale` 可单独复验售后 404 降级。脚本用可控 HTTP 响应运行实际 Axios 客户端、降级适配器和售后入口，无需启动后端或 Chrome。用例见 [IT-AFTER-06](../docs/testing/integration-test-cases.md#售后与模拟退款)。
+执行 `npm run test:after-sale` 复验售后 404 降级和从订单详情进入售后的预选、提交与状态刷新。脚本用可控 HTTP 响应运行实际 Axios 客户端、降级适配器和 Vue 页面逻辑，无需启动后端或 Chrome。用例见 [IT-AFTER-06 与 IT-AFTER-07](../docs/testing/integration-test-cases.md#售后与模拟退款)。
 
 ## 自测记录
 

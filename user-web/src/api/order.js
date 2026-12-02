@@ -47,10 +47,14 @@ export async function shipOrderDemo(id, isDemo) {
 }
 
 /** 售后 */
-export const createAfterSale = (payload) =>
-  withFallback(
-    () => http.post('/after-sales', payload),
-    () => mock.createAfterSale(payload),
+export function createAfterSale(payload, isDemo) {
+  const real = () => http.post('/after-sales', payload)
+  const demo = () => mock.createAfterSale(payload)
+  // 从指定订单进入时，申请与已校验的订单使用同一数据源。
+  if (isDemo !== undefined) return isDemo ? demo() : real()
+  return withFallback(
+    real,
+    demo,
     {
       module: 'order',
       keepCodes: [CODE.RULE_REJECTED, CODE.PARAM_INVALID, CODE.NOT_FOUND],
@@ -59,10 +63,11 @@ export const createAfterSale = (payload) =>
         error.httpStatus === 404 && error.code === CODE.NOT_FOUND && error.rawMessage === '资源不存在'
     }
   )
+}
 
-export const fetchAfterSales = (params = {}) =>
-  withFallback(
-    () => http.get('/after-sales', { params }),
-    () => mock.listAfterSales(params),
-    { module: 'order' }
-  )
+export function fetchAfterSales(params = {}, isDemo) {
+  const real = () => http.get('/after-sales', { params })
+  const demo = () => mock.listAfterSales(params)
+  if (isDemo !== undefined) return isDemo ? demo() : real()
+  return withFallback(real, demo, { module: 'order' })
+}

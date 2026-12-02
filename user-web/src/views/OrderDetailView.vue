@@ -86,6 +86,14 @@ const onPay = () => run(() => payOrder(orderId, isDemo.value), '支付成功')
 const onReceive = () => run(() => confirmReceipt(orderId, isDemo.value), '已确认收货')
 const onShipDemo = () => run(() => shipOrderDemo(orderId, isDemo.value), '已模拟发货')
 
+function openAfterSale() {
+  router.push({
+    name: 'aftersale',
+    query: { order_id: order.value.id },
+    state: { afterSaleOrderIsDemo: isDemo.value }
+  })
+}
+
 function openReview(item) {
   reviewItemId.value = item.id
 }
@@ -196,7 +204,7 @@ onMounted(load)
         >
           取消订单
         </button>
-        <button v-if="canAfterSale" class="btn btn--plain" type="button" @click="router.push(`/aftersale?order_id=${order.id}`)">
+        <button v-if="canAfterSale" class="btn btn--plain" type="button" @click="openAfterSale">
           申请售后
         </button>
         <!-- 演示专用按钮：真实项目里发货由运营后台（张）完成，用户端不出现入口 -->
