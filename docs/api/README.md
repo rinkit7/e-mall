@@ -2,7 +2,7 @@
 
 ## 公共约定
 
-业务接口统一挂载于 `/api/v1`（需启用 `mysql` profile），成功响应统一使用 HTTP 200。健康检查独立使用 `GET /api/health`。前端请求封装与开发代理配置见 [http.js](../../user-web/src/api/http.js) 与 [vite.config.js](../../user-web/vite.config.js)。
+业务接口统一挂载于 `/api/v1`（需启用 `mysql` profile），成功响应统一使用 HTTP 200。健康检查独立使用 `GET /api/health`，启动任务未完成时返回 HTTP 503 与 `{"status":"NOT_READY"}`，就绪后返回 HTTP 200 与 `{"status":"UP"}`。前端请求封装与开发代理配置见 [http.js](../../user-web/src/api/http.js) 与 [vite.config.js](../../user-web/vite.config.js)。
 
 | 项目 | 约定 |
 | --- | --- |

@@ -50,7 +50,7 @@ cd backend
 mvn "-Dspring-boot.run.jvmArguments=-Duser.timezone=Asia/Shanghai" spring-boot:run
 ```
 
-服务启动后，`GET http://localhost:8080/api/health` 返回 `{"status":"UP"}`，`GET http://localhost:8080/api/v1/categories` 可验证数据库连接。若仅验证 Web 容器启动，可不配置上述环境变量并直接运行 `mvn spring-boot:run` 访问健康检查接口。在 `backend/` 目录执行 `mvn test` 运行自动化测试，执行 `mvn package` 构建可执行 JAR。
+等 `GET http://localhost:8080/api/health` 返回 HTTP 200 和 `{"status":"UP"}` 后再登录。启动任务未完成时返回 HTTP 503。`GET http://localhost:8080/api/v1/categories` 可验证数据库连接。仅验证 Web 容器时，可直接运行 `mvn spring-boot:run`。在 `backend/` 目录执行 `mvn test` 运行自动化测试，执行 `mvn package` 构建可执行 JAR。
 
 AI 助手在启用 MySQL 的后端中提供站内指南。启用模型问答时，仅在后端环境中设置以下变量。
 
