@@ -2,7 +2,7 @@
   <div class="page">
     <PendingModuleNotice
       title="售后退款审核"
-      description="售后申请与管理端退款审核接口尚在后端待交付列表中（口径按整单申请、PENDING / REJECTED / REFUNDED），当前页面不发起无效请求。"
+      description="管理端退款审核接口尚在后端待交付列表中（用户端申请、列表与详情已实现；口径按整单申请、PENDING / REJECTED / REFUNDED），当前页面不发起无效请求。"
       contract-hint="docs/api/user-web-order.md#售后接口"
     />
 
