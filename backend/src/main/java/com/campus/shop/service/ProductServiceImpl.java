@@ -17,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.jsoup.Jsoup;
 import org.jsoup.safety.Safelist;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -134,7 +135,6 @@ public class ProductServiceImpl implements ProductService {
         if (!categoryService.exists(request.getCategoryId())) {
             throw new BizException(ErrorCode.BUSINESS_ERROR, "分类不存在");
         }
-        int oldStock = product.getStockQuantity() == null ? 0 : product.getStockQuantity();
         var update = new LambdaUpdateWrapper<Product>()
                 .eq(Product::getId, id)
                 .set(Product::getName, request.getName().trim())
@@ -150,7 +150,7 @@ public class ProductServiceImpl implements ProductService {
         }
         productMapper.update(null, update);
         replaceImages(id, request.getImages());
-        if (request.getStockQuantity() != null && request.getStockQuantity() != oldStock) {
+        if (request.getStockQuantity() != null) {
             stockService.adjust(id, request.getStockQuantity());
         }
     }
@@ -172,7 +172,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        Product product = productMapper.selectById(id);
+        Product product = productMapper.lockStockRow(id);
         if (product == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "商品不存在");
         }
@@ -181,7 +181,11 @@ public class ProductServiceImpl implements ProductService {
         }
         productImageMapper.delete(new LambdaQueryWrapper<ProductImage>()
                 .eq(ProductImage::getProductId, id));
-        productMapper.deleteById(id);
+        try {
+            productMapper.deleteById(id);
+        } catch (DataIntegrityViolationException e) {
+            throw new BizException(ErrorCode.BUSINESS_ERROR, "商品已被订单或购物车引用，请保留下架状态");
+        }
     }
 
     @Override

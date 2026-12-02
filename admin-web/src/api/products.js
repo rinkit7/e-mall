@@ -39,3 +39,7 @@ export function listLowStock(threshold = 10) {
 export function updateStock(id, stock_quantity) {
   return request.put(`/admin/products/${id}/stock`, { stock_quantity })
 }
+
+export function listStockLogs(id, params) {
+  return request.get(`/admin/products/${id}/stock-logs`, { params })
+}

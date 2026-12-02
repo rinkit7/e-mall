@@ -49,12 +49,54 @@
 | 认证 | `POST /auth/login`，请求 `{username,password}`，返回 `{token,token_type,expires_in,admin}` | [AuthController](../../backend/src/main/java/com/campus/shop/controller/AuthController.java) |
 | 用户 | `GET /users`（支持 `keyword`、`status`、分页）、`PUT /users/{id}/status` | [AdminUserController](../../backend/src/main/java/com/campus/shop/controller/AdminUserController.java) |
 | 分类 | `GET /categories`、`POST /categories`、`PUT /categories/{id}`、`DELETE /categories/{id}` | [AdminCategoryController](../../backend/src/main/java/com/campus/shop/controller/AdminCategoryController.java) |
-| 商品与库存 | `GET /products`、`POST /products`、`GET /products/{id}`、`PUT /products/{id}`、`DELETE /products/{id}`、`GET /products/low-stock`、`PUT /products/{id}/status`、`PUT /products/{id}/stock` | [AdminProductController](../../backend/src/main/java/com/campus/shop/controller/AdminProductController.java) |
+| 商品与库存 | `GET /products`、`POST /products`、`GET /products/{id}`、`PUT /products/{id}`、`DELETE /products/{id}`、`GET /products/low-stock`、`PUT /products/{id}/status`、`PUT /products/{id}/stock`、[库存流水](#商品库存流水) | [AdminProductController](../../backend/src/main/java/com/campus/shop/controller/AdminProductController.java) |
 | [订单与发货](user-web-order.md#管理端订单查询与发货已实现) | `GET /orders`（支持 `keyword`、`status`、`user_id`、分页）、`GET /orders/{id}`、`POST /orders/{id}/ship` | [AdminOrderController](../../backend/src/main/java/com/campus/shop/controller/AdminOrderController.java) |
 | [售后审核](user-web-order.md#管理端售后列表与审核) | `GET /after-sales`（支持 `status`、分页）、`POST /after-sales/{id}/resolve`（按 `status` 驳回或模拟退款） | [AdminAfterSaleController](../../backend/src/main/java/com/campus/shop/controller/AdminAfterSaleController.java) |
-| 统计 | `GET /stats/overview`、`GET /stats/categories` | [AdminStatsController](../../backend/src/main/java/com/campus/shop/controller/AdminStatsController.java) |
+| 统计 | [`GET /stats/overview`](#看板交易统计)、`GET /stats/categories` | [AdminStatsController](../../backend/src/main/java/com/campus/shop/controller/AdminStatsController.java) |
 | 系统配置 | `GET /configs`、`PUT /configs/{key}`（请求 `{"value":"..."}`） | [AdminConfigController](../../backend/src/main/java/com/campus/shop/controller/AdminConfigController.java) |
 
 管理端基础接口数据结构见 [Dtos.java](../../backend/src/main/java/com/campus/shop/dto/Dtos.java)。前后端交付顺序见[项目进度与下一步](../project-status.md)。
 
 新增或编辑顶级分类时传 `parent_id: 0`，分类状态使用数字 `1`（启用）和 `0`（停用）。商品列表的 `page_size` 上限为 50。运营后台编辑普通商品字段时省略未修改的 `stock_quantity`、`status` 和 `cover_url`（保留原封面与图库），清空封面时显式传 `cover_url: ""`（未改动时须省略该字段，不能传空串）；上下架和日常调库分别走对应的专用接口。
+
+删除商品前须下架。若仍被购物车或订单引用，接口返回 `400 / 40003` 并保留商品和图片。
+
+### 看板交易统计
+
+`GET /api/v1/admin/stats/overview` 的 `data` 在现有字段之外返回以下两项。采用北京时间当天零点至次日零点前的范围。
+
+| 字段 | 统计口径 |
+| --- | --- |
+| `today_sales_amount_cent` | 按 `orders.paid_at` 汇总支付金额 `total_amount_cent`，单位为分。已退款订单也计入原支付日的支付总额。 |
+| `today_order_count` | 按 `orders.created_at` 统计订单笔数，包含待支付与已取消。 |
+
+两项均返回非负整数，无记录时为 `0`。例如，昨天创建且今天支付 2198 分的订单计入今天销售额。今天创建且超时关闭的订单计入今天订单数。待处理售后继续取 `GET /after-sales?status=PENDING&page_size=1` 的 `total`。
+
+### 商品库存流水
+
+`GET /api/v1/admin/products/{id}/stock-logs` 按商品 ID 查询，支持可选的 `type`（`DEDUCT`、`RELEASE`、`SALES`、`ADJUST`）及 `page`、`page_size`。记录按流水 ID 倒序，超页保留总数并返回空列表。一个合法 ID 没有记录时返回空页。
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "list": [
+      {
+        "id": 2,
+        "product_id": 7,
+        "order_no": "EM202612020001",
+        "type": "DEDUCT",
+        "quantity": 2,
+        "stock_delta": -2,
+        "created_at": "2026-12-02T13:15:30+08:00"
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "page_size": 10
+  }
+}
+```
+
+`quantity` 是库存流水的原始业务数量。下单扣减的 `stock_delta` 为负数，取消或超时回补为正数，手工调库为新库存减旧库存，支付销量流水为 `0`。手工调库的 `order_no` 字段为调整单号。非法 ID、分页或类型返回 `40001`，未登录、角色不符、管理员停用分别返回 `40101`、`40301`、`40302`。

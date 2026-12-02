@@ -3,6 +3,7 @@ package com.campus.shop.controller;
 import com.campus.shop.common.PageResult;
 import com.campus.shop.common.Result;
 import com.campus.shop.dto.Dtos;
+import com.campus.shop.dto.StockLogResponse;
 import com.campus.shop.service.ProductService;
 import com.campus.shop.service.StockService;
 import jakarta.validation.Valid;
@@ -71,6 +72,15 @@ public class AdminProductController {
                                     @Valid @RequestBody Dtos.StockAdjustRequest request) {
         stockService.adjust(id, request.getStockQuantity());
         return Result.ok(null);
+    }
+
+    @GetMapping("/{id}/stock-logs")
+    public Result<PageResult<StockLogResponse>> stockLogs(
+            @PathVariable long id,
+            @RequestParam(required = false) String type,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(name = "page_size", defaultValue = "10") int pageSize) {
+        return Result.ok(stockService.logs(id, type, page, pageSize));
     }
 
     @DeleteMapping("/{id}")

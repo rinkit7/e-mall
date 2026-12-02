@@ -122,6 +122,8 @@ test('createEmptyOverviewStats resets all overview metrics to null', () => {
     low_stock_count: null,
     category_count: null,
     address_count: null,
+    today_sales_amount_cent: null,
+    today_order_count: null,
   })
 })
 
@@ -573,16 +575,22 @@ test('coupon stays out of scope with no leftover entry', () => {
   }
 })
 
-test('dashboard reads pending after-sale count from the list total', () => {
+test('dashboard reads trading metrics from the overview and after-sale contracts', () => {
   const view = fs.readFileSync(path.join(adminWebRoot, 'src/views/dashboard/Index.vue'), 'utf8')
   // 后端 OverviewVO 没有该字段，只能借售后列表的 total 计数，且只取 1 条
   assert.match(view, /listAfterSales\(\{ status: 'PENDING', page: 1, page_size: 1 \}/)
   assert.match(view, /formatMetric\(pendingAfterSaleCount/)
   // 取不到时必须显示「—」：写死「未接入」会让已完成的部分看起来没做，退回 0 会被读成「没有待处理」
   assert.equal(view.includes('label="待处理售后">未接入'), false, '待处理售后已接入，不应再写未接入')
-  for (const label of ['今日销售额', '今日订单数']) {
-    assert.match(view, new RegExp(`label="${label}">未接入<`), `${label} 仍缺后端字段，应保持未接入`)
-  }
-  // 剩下两格要说明原因，否则演示时被问住
-  assert.match(view, /今日销售额与今日订单数依赖后端新增统计字段/)
+  assert.match(view, /formatPrice\(stats\.today_sales_amount_cent\)/)
+  assert.match(view, /formatMetric\(stats\.today_order_count, ' 笔'\)/)
+})
+
+test('stock log drawer pages product-specific stock events', () => {
+  const view = fs.readFileSync(path.join(adminWebRoot, 'src/views/product/Stock.vue'), 'utf8')
+  const api = fs.readFileSync(path.join(adminWebRoot, 'src/api/products.js'), 'utf8')
+  assert.ok(api.includes('/admin/products/${id}/stock-logs'))
+  assert.match(view, /listStockLogs\(logProduct\.value\.id, params\)/)
+  assert.match(view, /onLogPageChange/)
+  assert.match(view, /row\.stock_delta/)
 })

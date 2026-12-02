@@ -10,6 +10,7 @@ export {
   updateProductStatus,
   deleteProduct,
   listLowStock,
+  listStockLogs,
   updateStock,
 } from './products'
 export { listConfigs, updateConfig } from './configs'

@@ -35,6 +35,7 @@
 | `flow.cjs` | IT-STOCK-01 ~ 03、IT-CANCEL-01 ~ 03、IT-IDEM-01 ~ 05。自动关单用例缩短真库截止时间，由真实调度完成状态流转。 | 34 |
 | `revmsg.cjs` | IT-REV-01 ~ 05、IT-MSG-01 ~ 04（含支付与发货两类事件通知） | 34 |
 | `after-sales.cjs` | IT-AFTER-01 ~ 05（用户端申请与查询、管理端分页与审核、模拟退款、并发幂等和通知回滚） | 36 |
+| `platform-handoff.cjs` | IT-ADMIN-01 / 04 的真库接口验证（跨日统计、流水分页、并发调库、商品引用保护） | 9 |
 | `recommend.cjs` | IT-REC-01 ~ 05 | 18 |
 | `guard.cjs` | 重置保护、账号状态与售后错库防护的反向用例（见下） | 16 |
 | `user-web/scripts/verify-real.mjs` | 关闭 Mock 的浏览器侧复验：首页推荐、分类两级筛选、价格排序、资料编辑 | 14 |
@@ -61,6 +62,7 @@ node docs/testing/scripts/main.cjs
 node docs/testing/scripts/flow.cjs
 node docs/testing/scripts/revmsg.cjs
 node docs/testing/scripts/after-sales.cjs
+node docs/testing/scripts/platform-handoff.cjs
 node docs/testing/scripts/recommend.cjs
 node docs/testing/scripts/guard.cjs
 ```

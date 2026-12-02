@@ -19,7 +19,7 @@ npm run dev
 > **生产部署说明**：`src/api/request.js` 使用相对路径 `/api/v1`。纯静态托管部署 `dist/`（不经过 Vite 代理）时，须与后端同源部署，或通过 Nginx 等反向代理将 `/api/` 转发至后端服务。
 
 ```bash
-npm test       # 契约与纯函数单元测试（node --test），当前 24 项
+npm test       # 契约与纯函数单元测试（node --test），当前 25 项
 npm run build  # 构建生产产物
 ```
 
@@ -40,11 +40,11 @@ npm run smoke                                                  # 终端 C
 | 路由 | 页面 | 对接状态 | 对应后端接口（`/api/v1/admin`） |
 | --- | --- | --- | --- |
 | `/login` | 后台登录 | 已对接 | `POST /auth/login` |
-| `/dashboard` | 数据看板 | 已对接（待发货笔数取自订单列表，待处理售后取自售后列表；今日销售额/订单数待后端补字段） | `GET /stats/overview`、`GET /stats/categories`、`GET /orders?status=PENDING_SHIPMENT`、`GET /after-sales?status=PENDING` |
+| `/dashboard` | 数据看板 | 已对接基础统计、今日销售额、今日订单数、待发货与待处理售后 | `GET /stats/overview`、`GET /stats/categories`、`GET /orders`、`GET /after-sales` |
 | `/users` | 用户管理 | 已对接（角色调整待联调） | `GET /users`、`PUT /users/{id}/status` |
 | `/product/category` | 商品分类 | 已对接 | `GET/POST/PUT/DELETE /categories` |
 | `/product/list` | 商品管理 | 已对接（支持树形分类筛选与选择） | `GET/POST/PUT/DELETE /products`、`PUT /products/{id}/status` |
-| `/product/stock` | 库存管理 | 已对接（流水待联调） | `GET /products`、`GET /products/low-stock`、`PUT /products/{id}/stock` |
+| `/product/stock` | 库存管理 | 已对接低库存、调库与商品流水 | `GET /products`、`GET /products/low-stock`、`PUT /products/{id}/stock`、`GET /products/{id}/stock-logs` |
 | `/config` | 系统配置 | 已对接（仅支持修改配置值） | `GET /configs`、`PUT /configs/{key}` |
 | `/order/list` | 订单管理 | 已对接（列表 / 详情 / 发货 / 按用户筛选） | [`GET /orders`、`GET /orders/{id}`、`POST /orders/{id}/ship`](../docs/api/user-web-order.md#管理端订单查询与发货已实现) |
 | `/order/after-sale` | 售后管理 | 已对接（列表 / 状态筛选 / 驳回 / 全额模拟退款） | [`GET /after-sales`、`POST /after-sales/{id}/resolve`](../docs/api/user-web-order.md#管理端售后列表与审核) |
