@@ -55,7 +55,7 @@ const routes = [
         path: 'order/after-sale',
         name: 'AfterSale',
         component: () => import('@/views/order/AfterSale.vue'),
-        meta: { title: '售后管理', icon: 'RefreshLeft', pending: true },
+        meta: { title: '售后管理', icon: 'RefreshLeft' },
       },
       {
         path: 'coupon',

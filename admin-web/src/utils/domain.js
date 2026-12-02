@@ -229,3 +229,21 @@ export function normalizeShipPayload(form) {
 
   return { valid: true, message: '', payload: { carrier_name: carrierName, tracking_no: trackingNo } }
 }
+
+/** 售后审核的两个结论，与后端 AfterSaleService.resolve 接受的取值一致 */
+export const AFTER_SALE_RESOLVE_STATUS = { REJECTED: 'REJECTED', REFUNDED: 'REFUNDED' }
+
+/**
+ * 仅「待审核」的售后申请允许审核；已驳回、已退款都表示已处理完结。
+ * 后端对已完结记录的相同结论是幂等的，但改判会返回 40003，页面不该给出这个入口。
+ */
+export function canResolveAfterSale(status) {
+  return status === 'PENDING'
+}
+
+/** 不可审核时操作列禁用按钮的提示文案 */
+export function afterSaleActionHint(status) {
+  if (status === 'REJECTED') return '已驳回，不可再审核'
+  if (status === 'REFUNDED') return '已退款，不可再审核'
+  return '当前状态不可审核'
+}
