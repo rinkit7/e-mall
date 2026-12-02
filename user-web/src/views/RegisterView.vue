@@ -138,11 +138,6 @@ async function submit() {
 </template>
 
 <style scoped>
-.auth {
-  min-height: 100vh;
-  padding: 24px 24px 40px;
-  background: #fff;
-}
 
 .auth__head {
   margin-bottom: 12px;

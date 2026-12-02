@@ -1,33 +1,14 @@
 <script setup>
-import { computed } from 'vue'
-import { useRoute } from 'vue-router'
-import TabBar from '@/components/TabBar.vue'
-
-const route = useRoute()
-const showTabBar = computed(() => Boolean(route.meta.tab))
+import StoreNav from '@/components/StoreNav.vue'
 </script>
 
 <template>
-  <div class="app-shell">
-    <main class="app-main" :class="{ 'has-tabbar': showTabBar }">
-      <router-view />
-    </main>
-    <TabBar v-if="showTabBar" :active="route.meta.tab" />
-  </div>
+  <StoreNav />
+  <main class="app-main">
+    <router-view :key="$route.path" />
+  </main>
 </template>
 
 <style scoped>
-.app-shell {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.app-main {
-  flex: 1;
-}
-
-.app-main.has-tabbar {
-  padding-bottom: calc(56px + env(safe-area-inset-bottom));
-}
+.app-main { max-width: 1240px; margin: auto; padding: 20px 32px 64px; }
 </style>

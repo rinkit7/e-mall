@@ -86,7 +86,6 @@ function loadMore() {
 onMounted(async () => {
   try {
     categories.value = await fetchCategories()
-    activeId.value = categories.value[0]?.id || null
   } catch (error) {
     toast.error(error?.message || '分类加载失败')
   }
@@ -97,6 +96,7 @@ onMounted(async () => {
 <template>
   <div class="page category">
     <aside class="category__side">
+      <h1>商品分类</h1>
       <button
         class="category__item"
         :class="{ 'is-active': activeId === null }"
@@ -117,7 +117,7 @@ onMounted(async () => {
       </button>
     </aside>
 
-    <main class="category__main">
+    <section class="category__main">
       <!-- 二级分类：只有当前一级分类真的有子分类时才出现 -->
       <div v-if="subCategories.length" class="category__subs">
         <button
@@ -159,35 +159,42 @@ onMounted(async () => {
       </div>
 
       <EmptyState v-if="!loading && !products.length" text="该分类暂无商品" />
-      <ProductCard v-for="product in products" :key="product.id" :product="product" />
+      <div class="product-grid">
+        <ProductCard v-for="product in products" :key="product.id" :product="product" />
+      </div>
       <div v-if="products.length < total" class="category__more">
         <button class="btn btn--plain btn--sm" type="button" :disabled="loading" @click="loadMore">
           {{ loading ? '加载中…' : '加载更多' }}
         </button>
       </div>
       <div v-else-if="products.length" class="category__end muted">已全部加载（{{ total }} 件）</div>
-    </main>
+    </section>
   </div>
 </template>
 
 <style scoped>
 .category {
   display: flex;
-  min-height: 100vh;
-  background: #fff;
+  align-items: flex-start;
+  gap: 24px;
 }
 
 .category__side {
   flex: none;
-  width: 88px;
-  background: #f7f8fa;
-  border-right: 1px solid #ebedf0;
+  width: 174px;
+  background: #fff;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
 }
 
+.category__side h1 { margin: 4px 8px 14px; font-size: 20px; }
 .category__item {
   display: block;
   width: 100%;
-  padding: 14px 8px;
+  padding: 12px;
+  text-align: left;
+  border-radius: 6px;
   border: 0;
   background: transparent;
   color: #646566;
@@ -196,10 +203,10 @@ onMounted(async () => {
 }
 
 .category__item.is-active {
-  background: #fff;
-  color: #ee0a24;
+  background: var(--color-tint);
+  color: var(--color-text);
   font-weight: 600;
-  box-shadow: inset 3px 0 0 #ee0a24;
+
 }
 
 .category__main {
@@ -226,9 +233,9 @@ onMounted(async () => {
 }
 
 .chip.is-active {
-  border-color: #ee0a24;
-  background: #fff1f0;
-  color: #ee0a24;
+  border-color: var(--color-primary);
+  background: var(--color-tint);
+  color: var(--color-primary);
 }
 
 .category__sort {
@@ -253,13 +260,13 @@ onMounted(async () => {
 }
 
 .sort-btn.is-active {
-  background: #fff1f0;
-  color: #ee0a24;
+  background: var(--color-tint);
+  color: var(--color-primary);
   font-weight: 600;
 }
 
 .category__hint {
-  padding: 8px 12px 0;
+  padding: 8px 0 14px;
   font-size: 12px;
 }
 

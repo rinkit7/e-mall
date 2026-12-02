@@ -388,7 +388,7 @@ onBeforeUnmount(() => {
 .countdown {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  color: #ee0a24;
+  color: var(--color-primary);
 }
 
 .countdown--over {
@@ -441,7 +441,7 @@ onBeforeUnmount(() => {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #ee0a24;
+  background: var(--color-primary);
 }
 
 .timeline__label {

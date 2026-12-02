@@ -163,8 +163,8 @@ onMounted(() => load(true))
 }
 
 .tabs__item.is-active {
-  background: #ffecee;
-  color: #ee0a24;
+  background: var(--color-tint);
+  color: var(--color-primary);
   font-weight: 600;
 }
 
@@ -197,7 +197,7 @@ onMounted(() => load(true))
 }
 
 .message__dot.is-on {
-  background: #ee0a24;
+  background: var(--color-primary);
 }
 
 .message__title {

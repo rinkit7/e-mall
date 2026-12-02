@@ -1,9 +1,11 @@
 :root {
-  --color-primary: #ee0a24;
-  --color-text: #323233;
-  --color-text-secondary: #646566;
-  --color-border: #ebedf0;
-  --color-bg: #f7f8fa;
+  --color-primary: #0066cc;
+  --color-tint: #eaf3fc;
+  --color-danger: #b42332;
+  --color-text: #1d1d1f;
+  --color-text-secondary: #6e6e73;
+  --color-border: #dedee3;
+  --color-bg: #f5f5f7;
 }
 
 * {
@@ -38,9 +40,28 @@ button {
 /* ---------------- 通用布局 ---------------- */
 
 .page {
-  min-height: 100vh;
+  min-height: calc(100vh - 150px);
   background: var(--color-bg);
 }
+
+.auth {
+  max-width: 480px;
+  margin: 7vh auto;
+  padding: 36px 40px;
+  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  box-shadow: 0 12px 40px #0000000a;
+}
+
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(222px, 100%), 1fr));
+  align-items: stretch;
+  gap: 16px;
+}
+
+:focus-visible { outline: 3px solid #0071e3; outline-offset: 3px; }
 
 .page-header {
   position: sticky;
@@ -49,7 +70,7 @@ button {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 44px;
+  height: 56px;
   padding: 0 12px;
   background: #fff;
   border-bottom: 1px solid var(--color-border);
@@ -62,7 +83,8 @@ button {
 }
 
 .section {
-  margin-top: 10px;
+  border-radius: 18px;
+  margin-top: 14px;
   background: #fff;
 }
 
@@ -77,7 +99,7 @@ button {
 }
 
 .section__body {
-  padding: 12px;
+  padding: 18px;
 }
 
 /* ---------------- 按钮 ---------------- */
@@ -148,7 +170,7 @@ button {
 .input:focus,
 .textarea:focus {
   outline: none;
-  border-color: #ffb3bd;
+  border-color: var(--color-primary);
 }
 
 .textarea {
@@ -165,7 +187,7 @@ button {
 .field__error {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--color-primary);
+  color: var(--color-danger);
 }
 
 /* ---------------- 标签 ---------------- */
@@ -198,8 +220,8 @@ button {
 }
 
 .tag--danger {
-  background: #ffecee;
-  color: var(--color-primary);
+  background: #fff0f0;
+  color: var(--color-danger);
 }
 
 /* ---------------- 其它 ---------------- */
@@ -210,7 +232,7 @@ button {
 }
 
 .price {
-  color: var(--color-primary);
+  color: var(--color-text);
   font-weight: 600;
 }
 

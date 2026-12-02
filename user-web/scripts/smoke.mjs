@@ -134,6 +134,40 @@ async function flowAuth() {
     `path=${cart.path} 商品=${cart.hasItem} 合计=${cart.hasTotal}`)
 }
 
+async function flowStorefrontCart() {
+  await goto('/search?keyword=' + encodeURIComponent('中性笔'))
+  const selector = '.product-grid .add-cart'
+  const baseline = 2 // 小明的种子购物车已有两件中性笔
+  await evaluate(`document.querySelector('${selector}').click(); document.querySelector('${selector}').click()`)
+  await sleep(900)
+  const stayed = await evaluate("location.pathname === '/search' && !!document.querySelector('.toast-link')")
+  await evaluate("document.querySelector('.toast-link')?.click()")
+  await sleep(900)
+  const penRow = "[...document.querySelectorAll('.cart-item')].find(el => el.textContent.includes('中性笔'))"
+  const quantity = await evaluate(`Number(${penRow}?.querySelector('.stepper span').textContent)`)
+  record('搜索卡片连续点击仅加购一次', stayed && quantity === baseline + 1, `购物车数量=${quantity}`)
+
+  await evaluate(`${penRow}?.querySelector('.cart-item__name').click()`)
+  await sleep(900)
+  await evaluate("document.querySelector('[aria-label=增加购买数量]').click()")
+  await evaluate("document.querySelector('.add-cart').click()")
+  await sleep(700)
+  await evaluate("document.querySelector('.detail-actions a').click()")
+  await sleep(900)
+  const merged = await evaluate(`Number(${penRow}?.querySelector('.stepper span').textContent)`)
+  record('详情页按选定数量合并到同一购物车条目', merged === quantity + 2, `合并后数量=${merged}`)
+
+  await evaluate("document.querySelector('.select-all[aria-pressed=false]')?.click()")
+  await evaluate("document.querySelector('.select-all').click()")
+  await goto('/cart')
+  const empty = await evaluate("document.querySelector('.cart-bar .btn').disabled && document.querySelector('.cart-bar__total .price').textContent === '¥0.00'")
+  record('取消全选后刷新保留选择，零金额禁止结算', empty)
+  await evaluate("document.querySelector('.select-all').click()")
+  await goto('/product/4')
+  const off = await evaluate("document.querySelector('.add-cart')?.disabled")
+  record('下架商品停用加购', off)
+}
+
 async function flowCheckout() {
   // 勾选全部后去结算
   const pick = await evaluate(`(() => {
@@ -219,6 +253,9 @@ async function flowAfterSale() {
 async function flowReview() {
   // 商品详情评价区（此处仍是新加载，评价区结构可校验）
   await goto('/product/2')
+  for (let i = 0; i < 50 && !await evaluate("!!document.querySelector('.review-filters')"); i++) {
+    await sleep(100)
+  }
   const detail = await evaluate(`(() => {
     const t = document.body.innerText.replace(/\\s+/g, ' ')
     return { hasStars: /★/.test(t), hasReview: /评价/.test(t), head: t.slice(0, 80) }
@@ -242,7 +279,7 @@ async function flowTradeChain() {
   const paid = await clickAndWait(/^去支付$/)
   const shipped = await clickAndWait(/^模拟发货/)
   const received = await clickAndWait(/^确认收货$/)
-  const status = await evaluate(`document.body.innerText.replace(/\\s+/g, ' ').slice(0, 40)`)
+  const status = await evaluate("document.querySelector('.status')?.textContent.trim()")
   record('订单状态流转到已完成', paid.clicked && shipped.clicked && received.clicked && /已完成/.test(status),
     `支付=${paid.clicked} 发货=${shipped.clicked} 收货=${received.clicked} · ${status}`)
 
@@ -360,7 +397,7 @@ async function flowCatalog() {
   })()`)
   await sleep(900)
   const subNames = await evaluate(`[...document.querySelectorAll('.card__name')].map((n) => n.textContent.trim())`)
-  record('二级分类精确筛选', subNames.length > 0 && subNames.every((n) => n.includes('中性笔')), subNames.join(' / '))
+  record('二级分类精确筛选', subNames.length === 2 && ['中性笔 12 支装', '莫兰迪荧光笔 6 色套装'].every((name) => subNames.includes(name)), subNames.join(' / '))
 
   // 3. 价格降序排序生效
   await evaluate(`(() => {
@@ -509,6 +546,10 @@ await send('Page.navigate', { url: DEV + '/' })
 await sleep(1500)
 
 await flowRecommendationGuest()
+await evaluate("document.querySelector('.recommend .add-cart').click()")
+await sleep(350)
+const guestReturn = await evaluate("location.pathname === '/login' && new URLSearchParams(location.search).get('redirect') === '/'")
+record('游客点击推荐卡片加购后进入登录并保留返回地址', guestReturn)
 await smokeRoutes()
 await flowSearch()
 await flowAuth()
@@ -520,6 +561,7 @@ await flowMessage()
 await flowCatalog()
 await flowProfileEdit()
 await flowRecommendationPersonal()
+await flowStorefrontCart()
 await flowRecommendationRealTokenFallback()
 
 ws.close()

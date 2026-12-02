@@ -7,7 +7,7 @@ import { fetchAddresses } from '@/api/auth'
 import { fetchCart } from '@/api/cart'
 import { createOrder } from '@/api/order'
 import { formatCent } from '@/config/api'
-import { loadSelection, saveSelection } from '@/utils/cartSelection'
+import { clearSelection, loadSelection } from '@/utils/cartSelection'
 import { useUserStore } from '@/stores/user'
 import { useToast } from '@/composables/useToast'
 
@@ -38,7 +38,13 @@ async function load() {
     const [cart, list] = await Promise.all([fetchCart(), fetchAddresses()])
     const selected = new Set(loadSelection(userId.value))
     // 只结算勾选条目；勾选为空时视为异常，回购物车重选
-    items.value = cart.filter((item) => selected.has(item.id))
+    const valid = cart.filter((item) => selected.has(item.id) && item.available !== false)
+    if (valid.length !== selected.size) {
+      toast.error('部分商品已失效，请重新确认购物车')
+      await router.replace('/cart')
+      return
+    }
+    items.value = valid
     addresses.value = list || []
     addressId.value = addresses.value.find((address) => address.is_default)?.id ?? addresses.value[0]?.id ?? null
   } catch (error) {
@@ -49,6 +55,7 @@ async function load() {
 }
 
 async function submit() {
+  if (submitting.value || !items.value.length) return
   if (!addressId.value) {
     toast.error('请先选择收货地址')
     return
@@ -60,7 +67,7 @@ async function submit() {
       cart_item_ids: items.value.map((item) => item.id),
       address_id: addressId.value
     })
-    saveSelection(userId.value, [])
+    clearSelection(userId.value)
     toast.success('下单成功，请完成支付')
     router.replace(`/orders/${order.id}`)
   } catch (error) {
@@ -78,7 +85,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="page">
+  <div class="page checkout">
     <div class="page-header">
       <button class="btn btn--plain btn--sm" type="button" @click="router.back()">返回</button>
       <div class="page-header__title">确认订单</div>
@@ -127,7 +134,8 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div class="section">
+    <aside class="section checkout-summary">
+      <h2>结算明细</h2>
       <div class="section__body stack">
         <div class="row">
           <span>商品金额</span>
@@ -135,34 +143,36 @@ onMounted(async () => {
         </div>
         <div class="row">
           <span>运费</span>
-          <span class="muted">首版无运费</span>
+          <span class="muted">免运费</span>
         </div>
         <div class="divider" />
         <div class="row">
           <span>应付金额</span>
           <span class="price total">¥{{ formatCent(previewCent) }}</span>
         </div>
-        <p class="muted tip">金额以后端计算为准，此处仅为展示</p>
+        <p class="muted tip">实际应付金额以提交订单时为准</p>
       </div>
-    </div>
-
-    <div class="submit-bar">
-      <div class="submit-bar__total">
-        应付 <span class="price">¥{{ formatCent(previewCent) }}</span>
+      <div class="submit-bar">
+        <button
+          class="btn btn--primary"
+          type="button"
+          :disabled="submitting || !items.length || !addressId"
+          @click="submit"
+        >
+          {{ submitting ? '提交中…' : '提交订单' }}
+        </button>
       </div>
-      <button
-        class="btn btn--primary"
-        type="button"
-        :disabled="submitting || !items.length || !addressId"
-        @click="submit"
-      >
-        {{ submitting ? '提交中…' : '提交订单' }}
-      </button>
-    </div>
+    </aside>
   </div>
 </template>
 
 <style scoped>
+.checkout { display: grid; gap: 16px 24px; grid-template-columns: minmax(0, 1fr) minmax(230px, 30%); align-content: start; align-items: start; }
+.checkout > .page-header { grid-column: 1 / -1; }
+.checkout > .section { grid-column: 1; margin: 0; padding: 8px; border: 1px solid var(--color-border); }
+.checkout > .checkout-summary { grid-column: 2; grid-row: 2 / span 2; position: sticky; top: 18px; padding: 14px; }
+.checkout-summary h2 { margin: 4px 12px; font-size: 20px; }
+.checkout-summary .btn { width: 100%; border-radius: 999px; padding: 12px; }
 .addr-line {
   display: flex;
   align-items: center;
@@ -214,8 +224,6 @@ onMounted(async () => {
 }
 
 .submit-bar {
-  position: sticky;
-  bottom: 0;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -224,8 +232,4 @@ onMounted(async () => {
   border-top: 1px solid #ebedf0;
 }
 
-.submit-bar__total {
-  flex: 1;
-  font-size: 13px;
-}
 </style>

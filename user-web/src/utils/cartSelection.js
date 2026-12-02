@@ -11,13 +11,13 @@ function key(userId) {
 }
 
 /** @returns {number[]} 已勾选的购物车条目 id */
-export function loadSelection(userId) {
+export function loadSelection(userId, fallback = []) {
   try {
     const raw = localStorage.getItem(key(userId))
-    const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed.map(Number) : []
+    const parsed = raw ? JSON.parse(raw) : fallback
+    return Array.isArray(parsed) ? parsed.map(Number) : fallback
   } catch {
-    return []
+    return fallback
   }
 }
 
@@ -25,7 +25,7 @@ export function saveSelection(userId, ids) {
   localStorage.setItem(key(userId), JSON.stringify([...new Set(ids.map(Number))]))
 }
 
-/** 退出登录或全部取消时清理 */
+/** 订单提交后清除本次勾选记录。 */
 export function clearSelection(userId) {
   localStorage.removeItem(key(userId))
 }

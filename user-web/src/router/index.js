@@ -4,7 +4,6 @@ import DefaultLayout from '@/layouts/DefaultLayout.vue'
 
 /**
  * 路由约定
- * - meta.tab：对应底部 TabBar 的高亮项；有值才显示 TabBar
  * - meta.requiresAuth：需要登录（守卫只判断有没有 token，不解析 JWT —— 朱的口径）
  * - meta.guestOnly：已登录时不允许再进（登录、注册页）
  */
@@ -17,13 +16,13 @@ const routes = [
         path: '',
         name: 'home',
         component: () => import('@/views/HomeView.vue'),
-        meta: { title: '首页', tab: 'home' }
+        meta: { title: '首页' }
       },
       {
         path: 'category',
         name: 'category',
         component: () => import('@/views/CategoryView.vue'),
-        meta: { title: '分类', tab: 'category' }
+        meta: { title: '分类' }
       },
       {
         path: 'search',
@@ -41,7 +40,7 @@ const routes = [
         path: 'cart',
         name: 'cart',
         component: () => import('@/views/CartView.vue'),
-        meta: { title: '购物车', tab: 'cart', requiresAuth: true }
+        meta: { title: '购物车', requiresAuth: true }
       },
       {
         path: 'checkout',
@@ -71,13 +70,13 @@ const routes = [
         path: 'messages',
         name: 'messages',
         component: () => import('@/views/MessageView.vue'),
-        meta: { title: '消息', tab: 'messages', requiresAuth: true }
+        meta: { title: '消息', requiresAuth: true }
       },
       {
         path: 'profile',
         name: 'profile',
         component: () => import('@/views/ProfileView.vue'),
-        meta: { title: '我的', tab: 'profile', requiresAuth: true }
+        meta: { title: '我的', requiresAuth: true }
       },
       {
         path: 'address',

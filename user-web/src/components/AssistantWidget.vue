@@ -162,7 +162,7 @@ onBeforeUnmount(() => request?.abort())
 .ai-fab {
   position: fixed;
   right: 16px;
-  bottom: 72px;
+  bottom: 24px;
   z-index: 120;
   display: inline-flex;
   align-items: center;
@@ -170,11 +170,11 @@ onBeforeUnmount(() => request?.abort())
   padding: 10px 14px;
   border: 0;
   border-radius: 999px;
-  background: linear-gradient(135deg, #ee0a24, #b71936);
+  background: var(--color-text);
   color: #fff;
   font-size: 13px;
   font-weight: 600;
-  box-shadow: 0 6px 18px rgba(183, 25, 54, 0.32);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
   cursor: pointer;
 }
 
@@ -215,20 +215,20 @@ onBeforeUnmount(() => request?.abort())
   align-items: center;
   justify-content: space-between;
   padding: 12px 14px;
-  background: #fff3f5;
-  border-bottom: 1px solid #f5d5dc;
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .ai-drawer__head h3 {
   margin: 0;
   font-size: 15px;
-  color: #9b1935;
+  color: var(--color-primary);
 }
 
 .ai-drawer__head p {
   margin: 2px 0 0;
   font-size: 11px;
-  color: #7d5c64;
+  color: var(--color-text-secondary);
 }
 
 .ai-drawer__actions {
@@ -242,7 +242,7 @@ onBeforeUnmount(() => request?.abort())
   border: 1px solid #e7b8c2;
   border-radius: 6px;
   font-size: 12px;
-  color: #9b1935;
+  color: var(--color-primary);
   background: #fff;
 }
 
@@ -252,7 +252,7 @@ onBeforeUnmount(() => request?.abort())
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #7d5c64;
+  color: var(--color-text-secondary);
   font-size: 15px;
   cursor: pointer;
 }
@@ -261,7 +261,7 @@ onBeforeUnmount(() => request?.abort())
   flex: 1;
   overflow-y: auto;
   padding: 12px;
-  background: #fbf8f8;
+  background: var(--color-bg);
 }
 
 .ai-drawer__welcome {
@@ -272,7 +272,7 @@ onBeforeUnmount(() => request?.abort())
   border: 1px solid #f0e1e4;
   font-size: 12px;
   line-height: 1.6;
-  color: #4b3d41;
+  color: var(--color-text);
 }
 
 .ai-drawer__chips {
@@ -287,7 +287,7 @@ onBeforeUnmount(() => request?.abort())
   border: 1px solid #ebc8cf;
   border-radius: 999px;
   background: #fff;
-  color: #9b1935;
+  color: var(--color-primary);
   font-size: 12px;
   cursor: pointer;
 }
@@ -305,13 +305,13 @@ onBeforeUnmount(() => request?.abort())
 .ai-msg--user {
   margin-left: auto;
   border-radius: 12px 4px 12px 12px;
-  background: #fce8ec;
-  border-color: #edc7ce;
+  background: var(--color-tint);
+  border-color: var(--color-border);
 }
 
 .ai-msg__role {
   font-size: 11px;
-  color: #7d5c64;
+  color: var(--color-text-secondary);
 }
 
 .ai-msg p {
@@ -332,15 +332,15 @@ onBeforeUnmount(() => request?.abort())
   padding: 3px 8px;
   border: 1px solid #ebc8cf;
   border-radius: 6px;
-  color: #9b1935;
+  color: var(--color-primary);
   font-size: 12px;
-  background: #fff8f8;
+  background: var(--color-bg);
 }
 
 .ai-drawer__status {
   margin: 4px 0;
   font-size: 12px;
-  color: #7d5c64;
+  color: var(--color-text-secondary);
 }
 
 .ai-drawer__form {
@@ -352,7 +352,7 @@ onBeforeUnmount(() => request?.abort())
 .ai-drawer__error {
   margin: 0 0 6px;
   font-size: 12px;
-  color: #ee0a24;
+  color: var(--color-primary);
 }
 
 .ai-drawer__compose {
@@ -377,7 +377,7 @@ onBeforeUnmount(() => request?.abort())
   padding: 0 14px;
   border: 0;
   border-radius: 8px;
-  background: #b71b3b;
+  background: var(--color-primary);
   color: #fff;
   font-size: 13px;
   font-weight: 600;

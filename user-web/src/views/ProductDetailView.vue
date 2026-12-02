@@ -5,10 +5,9 @@ import CoverThumb from '@/components/CoverThumb.vue'
 import RatingStars from '@/components/RatingStars.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { fetchProductDetail } from '@/api/product'
-import { addToCart } from '@/api/cart'
+import AddToCartButton from '@/components/AddToCartButton.vue'
 import { listProductReviews } from '@/api/review'
-import { getToken } from '@/api/http'
-import { formatCent, isSoldOut, PAGE_SIZE_DEFAULT, PRODUCT_STATUS } from '@/config/api'
+import { CART_QUANTITY_MAX, formatCent, isSoldOut, PAGE_SIZE_DEFAULT, PRODUCT_STATUS } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 
 const route = useRoute()
@@ -18,7 +17,6 @@ const toast = useToast()
 const productId = Number(route.params.id)
 const product = ref(null)
 const loading = ref(false)
-const adding = ref(false)
 const quantity = ref(1)
 
 /* ------- 评价（契约 4.2，公开只读） ------- */
@@ -31,6 +29,7 @@ const reviewing = ref(false)
 
 const offSale = computed(() => product.value?.status === PRODUCT_STATUS.OFF_SALE)
 const soldOut = computed(() => (product.value ? isSoldOut(product.value) : false))
+const maxQuantity = computed(() => Math.min(CART_QUANTITY_MAX, product.value?.stock_quantity ?? 0))
 const canBuy = computed(() => !offSale.value && !soldOut.value)
 
 async function loadProduct() {
@@ -77,30 +76,13 @@ function loadMoreReviews() {
   loadReviews()
 }
 
-async function onAddToCart() {
-  if (!getToken()) {
-    router.push({ path: '/login', query: { redirect: route.fullPath } })
-    return
-  }
-  adding.value = true
-  try {
-    await addToCart({ product_id: productId, quantity: quantity.value })
-    toast.success('已加入购物车')
-  } catch (error) {
-    toast.error(error?.message || '加入购物车失败')
-  } finally {
-    adding.value = false
-  }
-}
-
 function step(delta) {
-  const stock = product.value?.stock_quantity ?? 1
-  quantity.value = Math.min(Math.max(1, quantity.value + delta), Math.max(1, stock))
+  quantity.value = Math.max(1, Math.min(maxQuantity.value, quantity.value + delta))
 }
 
 onMounted(async () => {
   await loadProduct()
-  await loadReviews(true)
+  if (product.value) await loadReviews(true)
 })
 </script>
 
@@ -111,11 +93,11 @@ onMounted(async () => {
       <div class="page-header__title">商品详情</div>
     </div>
 
-    <div v-if="product" class="section">
+    <div v-if="product" class="section product-panel">
+      <div class="detail-photo"><CoverThumb :url="product.cover_url" fluid /></div>
       <div class="detail-top">
-        <CoverThumb :url="product.cover_url" :size="96" :radius="10" />
         <div class="detail-info">
-          <div class="detail-name">{{ product.name }}</div>
+          <h1 class="detail-name">{{ product.name }}</h1>
           <div class="detail-price">¥{{ formatCent(product.price_cent) }}</div>
           <div class="detail-tags">
             <span v-if="offSale" class="tag tag--off">已下架</span>
@@ -124,31 +106,30 @@ onMounted(async () => {
             <span class="muted">库存 {{ product.stock_quantity }}</span>
           </div>
         </div>
-      </div>
-
-      <div class="section__body">
-        <!-- 朱 B3：description 为后端已做 XSS 白名单过滤的 HTML 片段 -->
-        <p v-if="product.description" class="detail-desc" v-html="product.description" />
-        <p v-else class="detail-desc">暂无商品描述</p>
-        <div class="row detail-buy">
-          <div class="stepper">
-            <button type="button" :disabled="!canBuy" @click="step(-1)">−</button>
-            <span>{{ quantity }}</span>
-            <button type="button" :disabled="!canBuy" @click="step(1)">＋</button>
+        <div class="section__body">
+          <!-- 朱 B3：description 为后端已做 XSS 白名单过滤的 HTML 片段 -->
+          <p v-if="product.description" class="detail-desc" v-html="product.description" />
+          <p v-else class="detail-desc">暂无商品描述</p>
+          <div class="detail-buy">
+            <label>购买数量</label>
+            <div class="stepper">
+              <button type="button" aria-label="减少购买数量" :disabled="!canBuy || quantity <= 1" @click="step(-1)">−</button>
+              <span>{{ quantity }}</span>
+              <button type="button" aria-label="增加购买数量" :disabled="!canBuy || quantity >= maxQuantity" @click="step(1)">＋</button>
+            </div>
           </div>
-          <button
-            class="btn btn--primary"
-            type="button"
-            :disabled="!canBuy || adding"
-            @click="onAddToCart"
-          >
-            {{ adding ? '加入中…' : canBuy ? '加入购物车' : '不可购买' }}
-          </button>
+          <div class="detail-actions">
+            <AddToCartButton :product="product" :quantity="quantity" />
+            <RouterLink class="btn btn--plain" to="/cart">查看购物车</RouterLink>
+          </div>
         </div>
       </div>
     </div>
 
-    <div class="section">
+    <div v-else-if="loading" class="section section__body" role="status">正在加载商品…</div>
+    <EmptyState v-else text="商品暂不可查看"><RouterLink to="/category">浏览其他商品 →</RouterLink></EmptyState>
+
+    <div v-if="product" class="section">
       <div class="section__title">
         <span>商品评价</span>
         <span class="muted">
@@ -210,11 +191,14 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.detail-top {
-  display: flex;
-  gap: 12px;
-  padding: 12px;
-}
+.product-panel { display: grid; grid-template-columns: minmax(240px, .85fr) 1.4fr; gap: 28px; padding: 32px; border-radius: 24px; }
+.detail-photo { min-height: 310px; overflow: hidden; border-radius: 10px; position: relative; }
+.detail-photo .cover { position: absolute; inset: 0; }
+.detail-top { padding: 8px 0; }
+.detail-top .section__body { padding: 16px 0 0; }
+.detail-actions, .detail-buy { display: flex; gap: 12px; align-items: center; }
+.detail-actions { margin-top: 20px; }
+.detail-buy label { color: var(--color-text-secondary); font-size: 13px; }
 
 .detail-info {
   flex: 1;
@@ -222,15 +206,16 @@ onMounted(async () => {
 }
 
 .detail-name {
-  font-size: 16px;
+  margin: 0;
+  font-size: 32px;
   font-weight: 600;
   line-height: 1.4;
 }
 
 .detail-price {
   margin-top: 8px;
-  color: #ee0a24;
-  font-size: 20px;
+  color: var(--color-text);
+  font-size: 30px;
   font-weight: 700;
 }
 
@@ -295,9 +280,9 @@ onMounted(async () => {
 }
 
 .review-filters__item.is-active {
-  border-color: #ee0a24;
-  background: #ffecee;
-  color: #ee0a24;
+  border-color: var(--color-primary);
+  background: var(--color-tint);
+  color: var(--color-primary);
 }
 
 .review-item {

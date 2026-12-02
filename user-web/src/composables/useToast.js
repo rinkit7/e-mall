@@ -4,19 +4,19 @@ import { ref } from 'vue'
 const toasts = ref([])
 let seq = 0
 
-function push(message, type) {
+function push(message, type, action) {
   const id = ++seq
-  toasts.value.push({ id, message, type })
+  toasts.value.push({ id, message, type, action })
   setTimeout(() => {
     toasts.value = toasts.value.filter((t) => t.id !== id)
-  }, 2600)
+  }, action ? 5000 : 2600)
 }
 
 export function useToast() {
   return {
     toasts,
     show: (message) => push(message, 'info'),
-    success: (message) => push(message, 'success'),
+    success: (message, action) => push(message, 'success', action),
     // 契约要求：失败时 message 直接用于 toast
     error: (message) => push(message, 'error')
   }
