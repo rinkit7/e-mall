@@ -32,6 +32,7 @@
 | `recipient_name`、`recipient_phone`、`address_line` | 下单时的收货信息快照 |
 | `carrier_name`、`tracking_no` | 承运方与运单号，发货前为 `null` |
 | `created_at` | 下单时间 |
+| `payment_expires_at` | 支付截止时间，ISO 8601（`+08:00`）。新订单为 `created_at` 加 3 分钟。旧的已完结或已支付订单可能为 `null`。前端只在 `PENDING_PAYMENT` 时显示倒计时。 |
 | `paid_at`、`shipped_at`、`received_at` | 支付、发货、确认收货时间，未发生时为 `null` |
 | `items` | 订单明细数组，每项含明细 `id`（用于提交评价）、`product_id`、`sku_id`（首版为 `null`）、`product_name`、`product_cover_url`（可空）、`unit_price_cent`、`quantity`、`reviewed` |
 | `after_sale` | 关联售后对象，无售后记录时为 `null` |
@@ -74,6 +75,7 @@
     "carrier_name": "校园驿站",
     "tracking_no": "SD20261122000012",
     "created_at": "2026-11-21T12:00:00+08:00",
+    "payment_expires_at": null,
     "paid_at": "2026-11-21T12:05:00+08:00",
     "shipped_at": "2026-11-22T09:30:00+08:00",
     "received_at": "2026-11-23T18:20:00+08:00",
@@ -109,10 +111,14 @@
 | 方法与路径 | 业务规则 |
 | --- | --- |
 | `POST /api/v1/orders/{id}/cancel` | 仅 `PENDING_PAYMENT` 可转为 `CANCELLED`。已扣减的库存会回补并写 `RELEASE` 流水；已取消订单重试返回当前对象。 |
-| `POST /api/v1/orders/{id}/pay` | 仅 `PENDING_PAYMENT` 可转为 `PENDING_SHIPMENT`。写入首次 `paid_at`、累加销量，并向订单用户发一条「订单已支付」站内消息。已处于 `PENDING_SHIPMENT` 时重试返回当前对象。 |
+| `POST /api/v1/orders/{id}/pay` | 仅未到支付截止时间的 `PENDING_PAYMENT` 可转为 `PENDING_SHIPMENT`。到期返回 `40003`。成功后写入首次 `paid_at`、累加销量并写支付通知。已处于 `PENDING_SHIPMENT` 时重试返回当前对象。 |
 | `POST /api/v1/orders/{id}/receive` | 仅 `PENDING_RECEIPT` 可转为 `COMPLETED`，同时写入 `received_at`。已完成订单重试返回当前对象，保留首次收货时间。 |
 
 未登录返回 `40101`，非法 ID 返回 `40001`，订单不存在或属于其他用户均返回 `40401`。其余不允许操作的状态返回 `40003`。同一订单并发取消和支付时，只会有一种状态变更成功。各操作在事务内提交，包括相应的库存、销量和支付通知变更。
+
+### 待支付订单三分钟自动关闭
+
+创建、列表和详情响应都包含 `payment_expires_at`。前端以该时间渲染倒计时。到期后可停用支付按钮，并刷新原有列表或详情接口确认状态。服务器约每 5 秒扫描并关闭到期的待支付订单。到期与状态刷新的间隔内，支付接口仍会返回 `40003`。关闭后的状态为 `CANCELLED`，已扣库存只回补一次。
 
 ## 管理端订单查询与发货（已实现）
 

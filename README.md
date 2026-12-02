@@ -1,6 +1,6 @@
 # 智能化校园购物系统
 
-面向校园购物场景的五人课程设计项目。首版计划覆盖商品管理与浏览检索、收货地址、购物车、结算下单、模拟支付、后台录入物流并发货、确认收货、商品评价、售后申请、站内消息和基础统计配置。
+面向校园购物场景的五人课程设计项目。项目覆盖商品管理与浏览检索、收货地址、购物车、结算下单、模拟支付、未支付三分钟关单、发货与确认收货、商品评价、售后申请、站内消息、基础统计和用户端 AI 助手。
 
 | 成员 | 负责模块 |
 | --- | --- |
@@ -31,6 +31,8 @@ SOURCE docs/database/sql/seed.sql;
 
 ### 2. 构建与启动后端
 
+已初始化的数据库须执行 [004 支付截止时间迁移](docs/database/design.md#已有库升级) 后再启动当前后端。新库使用当前 `schema.sql` 即可。种子待支付订单的截止时间为导入时刻加三分钟。
+
 在当前终端配置以下环境变量（PowerShell 使用 `$env:变量名 = '值'`，Bash 使用 `export 变量名='值'`）：
 
 | 环境变量 | 说明 |
@@ -49,6 +51,16 @@ mvn "-Dspring-boot.run.jvmArguments=-Duser.timezone=Asia/Shanghai" spring-boot:r
 ```
 
 服务启动后，`GET http://localhost:8080/api/health` 返回 `{"status":"UP"}`，`GET http://localhost:8080/api/v1/categories` 可验证数据库连接。若仅验证 Web 容器启动，可不配置上述环境变量并直接运行 `mvn spring-boot:run` 访问健康检查接口。在 `backend/` 目录执行 `mvn test` 运行自动化测试，执行 `mvn package` 构建可执行 JAR。
+
+AI 助手在启用 MySQL 的后端中提供站内指南。启用模型问答时，仅在后端环境中设置以下变量。
+
+| 环境变量 | 说明 |
+| --- | --- |
+| `EMALL_ASSISTANT_API_URL` | 模型服务的完整 Chat Completions 地址，例如 `https://api.openai.com/v1/chat/completions` |
+| `EMALL_ASSISTANT_MODEL` | 所选模型标识，服务须支持 JSON 对象输出 |
+| `EMALL_ASSISTANT_API_KEY` | 服务需要鉴权时使用的密钥，仅由后端读取 |
+
+配置模型后，用户输入及最近的对话会发送给该服务。未配置模型或模型暂不可用时，助手显示「站内指南」并提供系统内操作帮助和入口。详见[助手接口契约](docs/api/user-web-assistant.md)。
 
 ### 3. 启动前端
 

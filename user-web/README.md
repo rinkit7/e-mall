@@ -16,6 +16,8 @@
 
 演示顺序、讲解口径与「不要承诺」清单见 [用户端演示动线](../docs/testing/user-demo-script.md)。
 
+登录后可从首页顶部或「我的」进入 AI 助手，输入中文请求并通过回复中的按钮打开搜索、物流查询、售后等对应页面。助手对话只保留在页面会话中。使用真实登录与项目后端即可演示站内指南，启用模型问答见[后端配置](../README.md#2-构建与启动后端)和[助手接口契约](../docs/api/user-web-assistant.md)。
+
 ## 路由与页面
 
 | 路由 | 页面 | 主要依赖能力 |
@@ -32,10 +34,11 @@
 | `/messages` | 消息中心 | 消息状态筛选、标记已读、关联订单跳转 |
 | `/profile` | 个人中心 | 当前登录用户资料、编辑资料（昵称/头像/性别） |
 | `/address` | 收货地址 | 地址列表、新增、编辑、删除、设为默认 |
+| `/assistant` | AI 助手 | 中文对话、操作问答、站内页面跳转 |
 | `/login` | 用户登录 | 学号或手机号密码登录 |
 | `/register` | 用户注册 | 发送短信验证码、账号注册 |
 
-`/cart`、`/checkout`、`/orders`、`/orders/:id`、`/aftersale`、`/messages`、`/profile`、`/address` 受 [路由守卫](src/router/index.js) 保护，未登录访问自动跳转至登录页。
+`/cart`、`/checkout`、`/orders`、`/orders/:id`、`/aftersale`、`/messages`、`/profile`、`/address`、`/assistant` 受 [路由守卫](src/router/index.js) 保护，未登录访问自动跳转至登录页。
 
 ## 构建与测试
 

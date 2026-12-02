@@ -68,6 +68,7 @@ onMounted(() => {
       <button class="home-header__search" type="button" @click="router.push('/search')">
         搜索商品
       </button>
+      <RouterLink class="home-header__assistant" :to="{ name: 'assistant' }">AI 助手</RouterLink>
     </header>
 
     <div class="category-bar">
@@ -136,6 +137,7 @@ onMounted(() => {
 
 .home-header__search {
   flex: 1;
+  min-width: 0;
   padding: 7px 12px;
   border: 1px solid #ebedf0;
   border-radius: 999px;
@@ -144,6 +146,17 @@ onMounted(() => {
   font-size: 13px;
   text-align: left;
   cursor: pointer;
+}
+
+.home-header__assistant {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border: 1px solid #f8ccd4;
+  border-radius: 999px;
+  color: #b71936;
+  background: #fff3f5;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .category-bar {

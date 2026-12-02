@@ -22,6 +22,7 @@ public class SalesOrder {
     private String carrierName;
     private String trackingNo;
     private LocalDateTime createdAt;
+    private LocalDateTime paymentExpiresAt;
     private LocalDateTime paidAt;
     private LocalDateTime shippedAt;
     private LocalDateTime receivedAt;

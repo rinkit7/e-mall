@@ -14,6 +14,7 @@ import java.util.List;
 public record OrderResponse(Long id, String orderNo, String status, int totalAmountCent,
                             String recipientName, String recipientPhone, String addressLine,
                             String carrierName, String trackingNo, OffsetDateTime createdAt,
+                            OffsetDateTime paymentExpiresAt,
                             OffsetDateTime paidAt, OffsetDateTime shippedAt, OffsetDateTime receivedAt,
                             List<Item> items, AfterSale afterSale) {
 
@@ -21,6 +22,7 @@ public record OrderResponse(Long id, String orderNo, String status, int totalAmo
         return new OrderResponse(order.getId(), order.getOrderNo(), order.getStatus(),
                 order.getTotalAmountCent(), order.getRecipientName(), order.getRecipientPhone(),
                 order.getAddressLine(), order.getCarrierName(), order.getTrackingNo(), time(order.getCreatedAt()),
+                time(order.getPaymentExpiresAt()),
                 time(order.getPaidAt()), time(order.getShippedAt()), time(order.getReceivedAt()),
                 items.stream().map(Item::from).toList(), afterSale == null ? null : AfterSale.from(afterSale));
     }

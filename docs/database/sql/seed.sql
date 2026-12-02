@@ -55,10 +55,11 @@ INSERT INTO cart_item (id, user_id, product_id, quantity, updated_at) VALUES
 -- 订单 1:小明,待支付(应付 = 1299*2 + 12900 = 15498 分)
 INSERT INTO orders (id, order_no, user_id, status, total_amount_cent,
                          recipient_name, recipient_phone, address_line,
-                         carrier_name, tracking_no, created_at, paid_at, shipped_at, received_at) VALUES
+                         carrier_name, tracking_no, created_at, payment_expires_at, paid_at, shipped_at, received_at) VALUES
     (1, 'EM202611200001', 1, 'PENDING_PAYMENT', 15498,
      '小明', '13800000001', '南区宿舍 6 栋 302',
-     NULL, NULL, '2026-11-20 10:00:00', NULL, NULL, NULL);
+     NULL, NULL, '2026-11-20 10:00:00',
+     DATE_ADD(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR), INTERVAL 3 MINUTE), NULL, NULL, NULL);
 
 -- 订单 2:小红,已完成(已支付、发货、收货;应付 = 899*1 = 899 分)
 INSERT INTO orders (id, order_no, user_id, status, total_amount_cent,
