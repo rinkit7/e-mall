@@ -2,8 +2,8 @@
   <div class="page">
     <PendingModuleNotice
       title="售后退款审核"
-      description="管理端退款审核接口尚在后端待交付列表中（用户端申请、列表与详情已实现；口径按整单申请、PENDING / REJECTED / REFUNDED），当前页面不发起无效请求。"
-      contract-hint="docs/api/user-web-order.md#售后接口"
+      description="管理端售后列表、驳回与全额模拟退款接口已实现。当前页面待接入，暂不发起售后请求。"
+      contract-hint="docs/api/user-web-order.md#管理端售后列表与审核"
     />
 
     <el-card shadow="never">
@@ -14,7 +14,7 @@
         <el-button type="primary" disabled>查询（待联调）</el-button>
       </div>
 
-      <el-table :data="[]" border stripe empty-text="等待后端交付管理端售后接口后启用">
+      <el-table :data="[]" border stripe empty-text="售后管理页面待接入接口">
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="order_no" label="订单号" width="210" />
         <el-table-column prop="refunded_amount_cent" label="退款金额" width="120" />
