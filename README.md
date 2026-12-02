@@ -52,15 +52,14 @@ mvn "-Dspring-boot.run.jvmArguments=-Duser.timezone=Asia/Shanghai" spring-boot:r
 
 等 `GET http://localhost:8080/api/health` 返回 HTTP 200 和 `{"status":"UP"}` 后再登录。启动任务未完成时返回 HTTP 503。`GET http://localhost:8080/api/v1/categories` 可验证数据库连接。仅验证 Web 容器时，可直接运行 `mvn spring-boot:run`。在 `backend/` 目录执行 `mvn test` 运行自动化测试，执行 `mvn package` 构建可执行 JAR。
 
-AI 助手在启用 MySQL 的后端中提供站内指南。启用模型问答时，仅在后端环境中设置以下变量。
+AI 客服基于 Spring AI（DeepSeek）实现，嵌入用户端首页并提供站内指南降级。启用 DeepSeek 模型问答与 Function Calling（直接注册账号、检索商品、加购）时，在后端环境中设置以下变量：
 
 | 环境变量 | 说明 |
 | --- | --- |
-| `EMALL_ASSISTANT_API_URL` | 模型服务的完整 Chat Completions 地址，例如 `https://api.openai.com/v1/chat/completions` |
-| `EMALL_ASSISTANT_MODEL` | 所选模型标识，服务须支持 JSON 对象输出 |
-| `EMALL_ASSISTANT_API_KEY` | 服务需要鉴权时使用的密钥，仅由后端读取 |
+| `AI_KEY` | DeepSeek API 密钥（仅由后端读取；未配置时自动降级为「站内指南」） |
+| `EMALL_ASSISTANT_MODEL` | 可选，DeepSeek 模型标识，默认 `deepseek-chat` |
 
-配置模型后，用户输入及最近的对话会发送给该服务。未配置模型或模型暂不可用时，助手显示「站内指南」并提供系统内操作帮助和入口。详见[助手接口契约](docs/api/user-web-assistant.md)。
+配置 `AI_KEY` 后，用户输入及最近的对话会通过 Spring AI 发送给 DeepSeek，并严格限定仅解答本校园购物系统相关问题。详见[助手接口契约](docs/api/user-web-assistant.md)。
 
 ### 3. 启动前端
 

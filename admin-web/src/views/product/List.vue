@@ -37,7 +37,11 @@
               :src="row.cover_url"
               style="width: 48px; height: 48px; border-radius: 4px"
               fit="cover"
-            />
+            >
+              <template #error>
+                <span class="text-muted">无图</span>
+              </template>
+            </el-image>
             <span v-else class="text-muted">无</span>
           </template>
         </el-table-column>

@@ -1,10 +1,20 @@
 <script setup>
-/** 封面缩略图：cover_url 为 null 时给占位块（seed.sql 的历史明细就是 NULL，必须有兜底） */
-defineProps({
+import { ref, watch } from 'vue'
+
+/** 封面缩略图：cover_url 为 null 或加载失败时给占位块 */
+const props = defineProps({
   url: { type: String, default: null },
   size: { type: Number, default: 56 },
   radius: { type: Number, default: 8 }
 })
+
+const failed = ref(false)
+watch(
+  () => props.url,
+  () => {
+    failed.value = false
+  }
+)
 </script>
 
 <template>
@@ -12,7 +22,7 @@ defineProps({
     class="cover"
     :style="{ width: `${size}px`, height: `${size}px`, borderRadius: `${radius}px` }"
   >
-    <img v-if="url" :src="url" alt="" class="cover__img" />
+    <img v-if="url && !failed" :src="url" alt="" class="cover__img" @error="failed = true" />
     <span v-else class="cover__empty">无图</span>
   </div>
 </template>

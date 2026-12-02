@@ -3,7 +3,7 @@ import { nextTick, onBeforeUnmount, ref } from 'vue'
 import { assistantRoutes, chatWithAssistant } from '@/api/assistant'
 import { isMockToken } from '@/api/http'
 
-const suggestions = ['打开购物车', '怎么查订单物流？', '怎么申请售后？', '修改收货地址']
+const suggestions = ['帮我注册一个账号', '怎么查订单物流？', '推荐几款热销文具', '怎么申请售后？']
 const messages = ref([])
 const draft = ref('')
 const pending = ref(false)

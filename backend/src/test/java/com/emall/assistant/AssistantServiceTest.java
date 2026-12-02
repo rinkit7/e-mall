@@ -1,17 +1,14 @@
 package com.emall.assistant;
 
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class AssistantServiceTest {
 
-    private final JsonMapper mapper = JsonMapper.builder().build();
-    private final AssistantModelClient client = new AssistantModelClient(mapper, "", "", "");
+    private final AssistantModelClient client = new AssistantModelClient(null, null, false);
     private final AssistantService assistant = new AssistantService(client);
 
     @Test
@@ -35,16 +32,11 @@ class AssistantServiceTest {
     }
 
     @Test
-    void acceptsOnlyAllowlistedAndDistinctModelRoutes() {
-        String answer = mapper.writeValueAsString(Map.of("reply", "请打开订单",
-                "route_ids", List.of("https://example.com", "/api/v1/admin", "orders", "orders",
-                        "messages", "cart", "profile")));
-        String response = mapper.writeValueAsString(Map.of(
-                "choices", List.of(Map.of("message", Map.of("content", answer)))));
+    void omitsRoutesWhenModelRefusesOffTopicQuestion() {
+        List<String> routes = client.extractRoutes(
+                "今天天气怎么样，顺便看看订单",
+                "抱歉，我是校园购物系统专属 AI 客服，仅解答与本项目相关的问题，暂不支持回答其他话题。");
 
-        var reply = client.parseReply(response).orElseThrow();
-
-        assertThat(reply.text()).isEqualTo("请打开订单");
-        assertThat(reply.routeIds()).containsExactly("orders", "messages", "cart");
+        assertThat(routes).isEmpty();
     }
 }
