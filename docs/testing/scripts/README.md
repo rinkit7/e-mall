@@ -22,7 +22,7 @@
 | `IT_MYSQL_BIN` | 否 | mysql 客户端路径，默认取 `PATH` 中的 `mysql` |
 | `IT_API_BASE` | 否 | 默认 `http://127.0.0.1:8080/api/v1` |
 | `IT_JWT_SECRET` | 否 | 与后端 `EMALL_JWT_SECRET` 一致；缺失时跳过过期令牌与 ADMIN 凭证两条断言 |
-| `IT_ADMIN_USER` / `IT_ADMIN_PASSWORD` | 订单查询脚本需要有效管理员密码 | 管理端账号，默认 `admin`。缺少密码时 `admin-orders.cjs` 会失败退出，`MAIN-07`、`IDEM-04`、`IDEM-05`、`MSG-04` 的发货相关断言记为阻塞 |
+| `IT_ADMIN_USER` / `IT_ADMIN_PASSWORD` | 订单查询与售后脚本需要有效管理员密码 | 管理端账号，默认 `admin`。缺少密码时 `admin-orders.cjs` 和 `after-sales.cjs` 会失败退出，`MAIN-07`、`IDEM-04`、`IDEM-05`、`MSG-04` 的发货相关断言记为阻塞 |
 
 ## 脚本与覆盖范围
 
@@ -34,9 +34,9 @@
 | `main.cjs` | IT-MAIN-01 ~ 10（07 走 PR #28 的后台发货接口） | 53 |
 | `flow.cjs` | IT-STOCK-01 ~ 03、IT-CANCEL-01 ~ 02、IT-IDEM-01 ~ 05（CANCEL-03 依赖自动关单，未覆盖） | 30 |
 | `revmsg.cjs` | IT-REV-01 ~ 05、IT-MSG-01 ~ 04（含支付与发货两类事件通知） | 34 |
-| `after-sales.cjs` | IT-AFTER-01 ~ 02（用户端售后申请、鉴权归属、并发单次申请、分页详情与驳回夹具防重申） | 22 |
+| `after-sales.cjs` | IT-AFTER-01 ~ 05（用户端申请与查询、管理端分页与审核、模拟退款、并发幂等和通知回滚） | 36 |
 | `recommend.cjs` | IT-REC-01 ~ 05 | 18 |
-| `guard.cjs` | 重置保护与账号状态的反向用例（见下） | 15 |
+| `guard.cjs` | 重置保护、账号状态与售后错库防护的反向用例（见下） | 16 |
 | `user-web/scripts/verify-real.mjs` | 关闭 Mock 的浏览器侧复验：首页推荐、分类两级筛选、价格排序、资料编辑 | 14 |
 
 ## 执行
@@ -68,6 +68,8 @@ node docs/testing/scripts/guard.cjs
 `init.cjs` 的退出码：`0` 重置成功；`2` 策略性拒绝（库名不含 `test`、系统库、有表无标记但未确认），此时库未被任何 `DROP` 改动；`1` 执行出错（连不上数据库、导入 SQL 失败）。判定逻辑只在 `lib.cjs` 的 `assertResettable` 维护一份，入口脚本按错误码翻译，不重复实现。
 
 `node docs/testing/scripts/admin-orders.cjs` 可单独运行。先导入 `schema.sql` 和 `seed.sql`，按[根 README](../../../README.md#2-构建与启动后端)初始化管理员。脚本通过管理员和种子用户登录后查询真实后端，用同一测试库核对收货人筛选。脚本不重置库，不推进订单状态。种子订单 1、2、3 须保持初始状态，新增联调订单可以留在原库。[双端验收准备](../integration-test-cases.md#双端订单页面验收)
+
+`node docs/testing/scripts/after-sales.cjs` 可单独运行。初始化管理员后执行。脚本重置独立测试库并保留管理员账号，随后在种子商品中临时写入本轮唯一标记，通过公开商品详情接口确认 `IT_API_BASE` 连到该库。读回后恢复商品名称，核验失败时在登录与其他 API 写请求前退出。验证通知写入失败时会建立临时触发器并在该场景结束后删除。测试库账号需有 `TRIGGER` 权限。
 
 浏览器侧复验需另开两个进程：
 
@@ -103,3 +105,4 @@ GUARD 每次运行使用唯一的临时库名。若建库时发现同名库，�
 | GUARD-05 | 库名不含 `test`、指向系统库时分别被拒绝 |
 | GUARD-06 | 停用管理员重置后仍为 `DISABLED`、登录仍返回 `40302`；脚本末尾恢复运行前状态 |
 | GUARD-07 | 以子进程执行 `init.cjs`：全新空库接管成功（`exit 0`、13 张业务表 + 标记表）；有表无标记库被拒绝（`exit 2` 而非 `1`，且表数不变） |
+| GUARD-08 | 为 `after-sales.cjs` 指定返回同一件种子商品的模拟错库 API，确认子进程以 `exit 1` 退出，只发送一条 `GET /products/1`，且本轮临时标记已从 SQL 夹具清除 |

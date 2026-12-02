@@ -1,17 +1,20 @@
 /**
  * GUARD：重置保护与账号状态的反向用例
  *
- * 覆盖复核提出的三类误操作：
+ * 覆盖以下误操作：
  *   1. 表结构与本项目一致、但并非本脚本创建的库被误清空（GUARD-01 ~ 05）
  *   2. 停用的管理员在重置后被动启用（GUARD-06）
  *   3. init.cjs 入口把「拒绝」与「出错」混成同一个退出码（GUARD-07）
+ *   4. 售后脚本的 API 指向另一套同样有种子数据的后端（GUARD-08）
  *
  * GUARD-06 会重置主测试库，脚本末尾把管理员状态恢复成运行前的值，因此
  * 需要放在执行顺序的最后（见 README）。前置：主库已由 init.cjs 接管。
  */
 const { randomBytes } = require('node:crypto')
-const { spawnSync } = require('node:child_process')
+const { execFile, spawnSync } = require('node:child_process')
+const { createServer } = require('node:http')
 const path = require('node:path')
+const { promisify } = require('node:util')
 const {
   record,
   sql,
@@ -74,6 +77,42 @@ const expectReject = (fn, keyword) => {
 
 /** 记录 GUARD-06 开始前的管理员状态，异常中断时按它兜底恢复 */
 let adminGuard = null // { loginName, status }
+
+async function verifyAfterSaleWrongApi(db) {
+  const seedName = sql('SELECT name FROM product WHERE id = 1', db).out
+  const requests = []
+  const server = createServer((req, res) => {
+    requests.push(`${req.method} ${req.url}`)
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ code: 0, data: { id: 1, name: seedName } }))
+  })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+
+  try {
+    const env = {
+      ...process.env,
+      IT_DB_NAME: db,
+      IT_API_BASE: `http://127.0.0.1:${server.address().port}/api/v1`
+    }
+    const run = promisify(execFile)
+    let failure
+    try {
+      await run(process.execPath, [path.join(__dirname, 'after-sales.cjs')], { cwd: REPO, env, timeout: 30000 })
+    } catch (error) {
+      failure = error
+    }
+    const nameRestored = sql('SELECT name FROM product WHERE id = 1', db).out === seedName
+    record('GUARD-08 售后脚本拒绝错库 API，只发读取请求并恢复商品夹具',
+      failure?.code === 1 && failure.stderr.includes('IT_API_BASE 与 SQL 测试库不匹配') &&
+      requests.length === 1 && requests[0] === 'GET /api/v1/products/1' && nameRestored,
+      `exit=${failure?.code ?? 0} 请求=${requests.join(', ')} 夹具恢复=${nameRestored}`)
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
+}
 
 const main = async () => {
   /* ---------- GUARD-01 空库首次接管 ---------- */
@@ -223,6 +262,9 @@ const main = async () => {
     initRefused.status === 2 && plainTablesAfter === plainTablesBefore && !dbHasMarker(initPlainDb),
     `exit=${initRefused.status} 表数 ${plainTablesBefore}→${plainTablesAfter}`
   )
+
+  /* ---------- GUARD-08 验证售后入口遇到错库 API 时只读 ---------- */
+  await verifyAfterSaleWrongApi(initEmptyDb)
 
   /* ---------- 清理 ---------- */
   const cleanupFailures = cleanupTemporaryDatabases()

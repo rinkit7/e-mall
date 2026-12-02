@@ -23,7 +23,7 @@
 
 [OrderMessageService](../../backend/src/main/java/com/emall/message/service/OrderMessageService.java) 按接收人、订单和标题对通知去重。首次支付调用 `notifyOrderPaid`，在状态与销量变更的同一事务内通知订单用户。首次后台发货调用 `notifyOrderShipped`，在状态与物流信息变更的同一事务内向订单用户发送「订单已发货」，正文包含订单号、承运方和运单号。两项操作均以订单行锁防止并发重复通知。
 
-售后接口交付后，首次驳回或模拟退款时调用 `notifyAfterSaleResolved`，向原下单用户发送「售后已处理」，正文写明审核结果。每个订单仅有一条售后申请，沿用按订单去重。通知写入与[售后审核](../backend/trade-conventions.md#售后审核与模拟退款)同事务提交。
+首次驳回或模拟退款时，`AfterSaleService.resolve` 调用 `notifyAfterSaleResolved`，向原下单用户发送「售后已处理」，正文显示「售后申请 已驳回」或「售后申请 已退款」。每个订单仅有一条售后申请。审核持有该申请的行锁，通知沿用接收人、订单与标题组合去重。通知写入与[售后审核](../backend/trade-conventions.md#售后审核与模拟退款)同事务提交。
 
 ## 4. 接口定义
 
