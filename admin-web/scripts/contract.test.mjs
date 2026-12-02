@@ -5,9 +5,12 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
+  AFTER_SALE_RESOLVE_STATUS,
+  afterSaleActionHint,
   buildCategoryNameMap,
   buildCategoryTreeOptions,
   buildProductSavePayload,
+  canResolveAfterSale,
   clampPageSize,
   createEmptyOverviewStats,
   createLatestRequestGuard,
@@ -504,5 +507,54 @@ test('after-sale status labels stay aligned with the schema comment and user-web
   assert.equal(fromUserWeb.size, 3, '用户端售后状态文案应覆盖三个状态')
   for (const [code, label] of fromUserWeb) {
     assert.equal(AFTER_SALE_STATUS[code]?.text, label, `${code} 的后台文案应与用户端一致`)
+  }
+})
+
+test('admin after-sale review only opens for pending records', () => {
+  // 已驳回、已退款都是完结态：后端对完结记录改判会返回 40003，
+  // 页面上就不该出现入口，否则执行人会看到一个必然失败的按钮。
+  assert.equal(canResolveAfterSale('PENDING'), true)
+  for (const status of ['REJECTED', 'REFUNDED', undefined, null, '', 'pending']) {
+    assert.equal(canResolveAfterSale(status), false, `状态 ${status} 不应允许审核`)
+  }
+
+  assert.match(afterSaleActionHint('REJECTED'), /已驳回/)
+  assert.match(afterSaleActionHint('REFUNDED'), /已退款/)
+  assert.match(afterSaleActionHint(undefined), /不可审核/)
+  assert.deepEqual(AFTER_SALE_RESOLVE_STATUS, { REJECTED: 'REJECTED', REFUNDED: 'REFUNDED' })
+})
+
+test('admin after-sale page is wired to the delivered endpoints', () => {
+  const api = fs.readFileSync(path.join(adminWebRoot, 'src/api/afterSales.js'), 'utf8')
+  // 路径与 AdminAfterSaleController 的 @RequestMapping 一致，少写 /admin 会 404
+  assert.match(api, /request\.get\('\/admin\/after-sales'/)
+  assert.match(api, /`\/admin\/after-sales\/\$\{id\}\/resolve`/)
+  // 金额由后端按原订单实付计算，前端只能提交结论
+  assert.match(api, /\{ status \}/)
+  assert.equal(/\bamount\b|refunded_amount_cent/.test(api), false, '审核请求体不得携带金额')
+
+  const barrel = fs.readFileSync(path.join(adminWebRoot, 'src/api/index.js'), 'utf8')
+  assert.match(barrel, /export \{ listAfterSales, resolveAfterSale \} from '\.\/afterSales'/)
+
+  const view = fs.readFileSync(path.join(adminWebRoot, 'src/views/order/AfterSale.vue'), 'utf8')
+  assert.match(view, /canResolveAfterSale\(/)
+  assert.match(view, /afterSaleActionHint\(/)
+  assert.match(view, /usePagedList\(listAfterSales/)
+  // 待审核/已驳回的 refunded_amount_cent 是 0，直接格式化会被读成「已退 0 元」
+  assert.match(view, /row\.status === 'REFUNDED' \? formatPrice/)
+  // 接入后不应再留占位提示：占位文案会让联调人以为接口还没交付
+  for (const stale of ['PendingModuleNotice', '待联调', '待接入']) {
+    assert.equal(view.includes(stale), false, `AfterSale.vue 不应再包含「${stale}」`)
+  }
+})
+
+test('after-sale route and menu drop the pending marker', () => {
+  for (const file of ['src/router/index.js', 'src/layout/AdminLayout.vue']) {
+    const content = fs.readFileSync(path.join(adminWebRoot, file), 'utf8')
+    const line = content
+      .split(/\r?\n/)
+      .find((row) => row.includes("'/order/after-sale'") || row.includes("'order/after-sale'"))
+    assert.ok(line, `${file} 应保留售后路由/菜单项`)
+    assert.equal(line.includes('pending'), false, `${file} 的售后入口不应再标记待联调`)
   }
 })
