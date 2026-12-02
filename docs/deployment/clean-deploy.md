@@ -15,6 +15,8 @@ mvn -f backend/pom.xml clean verify
 java -Duser.timezone=Asia/Shanghai -jar backend/target/emall-backend-0.0.1-SNAPSHOT.jar --spring.profiles.active=mysql
 ```
 
+轮询 `GET /api/health`，收到 HTTP 200 和 `{"status":"UP"}` 后再进行登录。初始化期间返回 HTTP 503。
+
 在另一个终端构建两个前端。
 
 ```bash

@@ -22,7 +22,7 @@
 | `IT_MYSQL_BIN` | 否 | mysql 客户端路径，默认取 `PATH` 中的 `mysql` |
 | `IT_API_BASE` | 否 | 默认 `http://127.0.0.1:8080/api/v1` |
 | `IT_JWT_SECRET` | 否 | 与后端 `EMALL_JWT_SECRET` 一致；缺失时跳过过期令牌与 ADMIN 凭证两条断言 |
-| `IT_ADMIN_USER` / `IT_ADMIN_PASSWORD` | 订单查询与售后脚本需要有效管理员密码 | 管理端账号，默认 `admin`。缺少密码时 `admin-orders.cjs` 和 `after-sales.cjs` 会失败退出，`MAIN-07`、`IDEM-04`、`IDEM-05`、`MSG-04` 的发货相关断言记为阻塞 |
+| `IT_ADMIN_USER` / `IT_ADMIN_PASSWORD` | 订单查询、售后与平台验收脚本需要有效管理员密码 | 管理端账号，默认 `admin`。缺少密码时 `admin-orders.cjs` 和 `after-sales.cjs` 会失败退出，`MAIN-07`、`IDEM-04`、`IDEM-05`、`MSG-04` 的发货相关断言记为阻塞 |
 
 ## 脚本与覆盖范围
 
@@ -42,7 +42,7 @@
 
 ## 执行
 
-先用 `init` 接管库，再依次运行 `data` → `admin-orders` → `main` → `flow` → `revmsg` → `after-sales` → `recommend` → `guard`。`admin-orders` 使用初始订单状态，通过后再推进交易流程。`data` 跑在独立库上，`guard` 会临时停用主库管理员并在末尾恢复。
+先用 `init` 接管库，再依次运行 `data` → `admin-orders` → `main` → `flow` → `revmsg` → `after-sales` → `platform-handoff` → `recommend` → `guard`。`admin-orders` 使用初始订单状态，通过后再推进交易流程。`data` 跑在独立库上，`guard` 会临时停用主库管理员并在末尾恢复。
 
 ```bash
 export IT_DB_PASSWORD='<测试库密码>'
