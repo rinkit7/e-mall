@@ -558,3 +558,31 @@ test('after-sale route and menu drop the pending marker', () => {
     assert.equal(line.includes('pending'), false, `${file} 的售后入口不应再标记待联调`)
   }
 })
+
+test('coupon stays out of scope with no leftover entry', () => {
+  // 2026-12-02 决定不做优惠券：页面、路由、侧栏一并删除，
+  // 否则菜单里会长期挂一个点进去什么也没有的项。
+  assert.equal(
+    fs.existsSync(path.join(adminWebRoot, 'src/views/coupon')),
+    false,
+    '优惠券页面目录不应存在'
+  )
+  for (const file of ['src/router/index.js', 'src/layout/AdminLayout.vue']) {
+    const content = fs.readFileSync(path.join(adminWebRoot, file), 'utf8')
+    assert.equal(/coupon/i.test(content), false, `${file} 不应再有优惠券入口`)
+  }
+})
+
+test('dashboard reads pending after-sale count from the list total', () => {
+  const view = fs.readFileSync(path.join(adminWebRoot, 'src/views/dashboard/Index.vue'), 'utf8')
+  // 后端 OverviewVO 没有该字段，只能借售后列表的 total 计数，且只取 1 条
+  assert.match(view, /listAfterSales\(\{ status: 'PENDING', page: 1, page_size: 1 \}/)
+  assert.match(view, /formatMetric\(pendingAfterSaleCount/)
+  // 取不到时必须显示「—」：写死「未接入」会让已完成的部分看起来没做，退回 0 会被读成「没有待处理」
+  assert.equal(view.includes('label="待处理售后">未接入'), false, '待处理售后已接入，不应再写未接入')
+  for (const label of ['今日销售额', '今日订单数']) {
+    assert.match(view, new RegExp(`label="${label}">未接入<`), `${label} 仍缺后端字段，应保持未接入`)
+  }
+  // 剩下两格要说明原因，否则演示时被问住
+  assert.match(view, /今日销售额与今日订单数依赖后端新增统计字段/)
+})

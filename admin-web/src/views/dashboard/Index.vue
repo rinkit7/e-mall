@@ -60,17 +60,19 @@
       </div>
     </el-card>
 
-    <el-card shadow="never" class="todo-card pending-card">
+    <el-card shadow="never" class="todo-card">
       <template #header>交易指标</template>
       <el-descriptions :column="2" border>
         <el-descriptions-item label="待发货订单">{{ formatMetric(pendingShipmentCount, ' 笔') }}</el-descriptions-item>
+        <el-descriptions-item label="待处理售后">{{ formatMetric(pendingAfterSaleCount, ' 笔') }}</el-descriptions-item>
         <el-descriptions-item label="今日销售额">未接入</el-descriptions-item>
         <el-descriptions-item label="今日订单数">未接入</el-descriptions-item>
-        <el-descriptions-item label="待处理售后">未接入</el-descriptions-item>
       </el-descriptions>
       <div class="todo-actions">
         <el-button type="primary" @click="router.push('/order/list')">处理待发货订单</el-button>
+        <el-button @click="router.push('/order/after-sale')">处理待处理售后</el-button>
       </div>
+      <div class="metric-hint">今日销售额与今日订单数依赖后端新增统计字段，口径确定后再接入。</div>
     </el-card>
   </div>
 </template>
@@ -84,7 +86,7 @@ import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/compon
 import { CanvasRenderer } from 'echarts/renderers'
 
 echarts.use([BarChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
-import { getCategoryStats, getOverviewStats, listOrders } from '@/api'
+import { getCategoryStats, getOverviewStats, listAfterSales, listOrders } from '@/api'
 import { createEmptyOverviewStats } from '@/utils/domain'
 import { formatMetric } from '@/utils/format'
 
@@ -97,6 +99,11 @@ const stats = reactive(createEmptyOverviewStats())
 const categoryStats = ref([])
 /** 待发货笔数：stats 接口未提供，取管理端订单列表 status=PENDING_SHIPMENT 的 total */
 const pendingShipmentCount = ref(null)
+/**
+ * 待处理售后笔数：OverviewVO 没有对应字段，取管理端售后列表 status=PENDING 的 total。
+ * 只取 1 条是为了让 total 承担计数，不把整页记录拉回来。
+ */
+const pendingAfterSaleCount = ref(null)
 
 const cards = computed(() => [
   { title: '用户总数', value: stats.user_count, foot: '累计注册用户', color: '#67c23a' },
@@ -191,10 +198,11 @@ async function load() {
   categoryFailed.value = false
 
   try {
-    const [overviewRes, categoryRes, pendingRes] = await Promise.allSettled([
+    const [overviewRes, categoryRes, pendingRes, afterSaleRes] = await Promise.allSettled([
       getOverviewStats({ silent: true }),
       getCategoryStats({ silent: true }),
       listOrders({ status: 'PENDING_SHIPMENT', page: 1, page_size: 1 }, { silent: true }),
+      listAfterSales({ status: 'PENDING', page: 1, page_size: 1 }, { silent: true }),
     ])
 
     if (overviewRes.status === 'fulfilled' && overviewRes.value) {
@@ -213,6 +221,9 @@ async function load() {
 
     pendingShipmentCount.value =
       pendingRes.status === 'fulfilled' ? Number(pendingRes.value?.total ?? 0) : null
+    // 取不到就显示「—」，不要退回 0：0 会被读成「没有待处理售后」
+    pendingAfterSaleCount.value =
+      afterSaleRes.status === 'fulfilled' ? Number(afterSaleRes.value?.total ?? 0) : null
 
     // 等待 v-if 控制的数据驱动图表容器渲染完成后再初始化/更新 ECharts
     await nextTick()
@@ -279,7 +290,10 @@ onUnmounted(() => {
   gap: 8px;
   flex-wrap: wrap;
 }
-.pending-card {
-  opacity: 0.85;
+
+.metric-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #909399;
 }
 </style>
