@@ -8,13 +8,34 @@
  *   - 本人列表、超页、非法分页、详情归属隔离与订单详情内嵌售后字段口径
  *   - 管理端分页审核、全额退款、并发幂等、通知去重与失败回滚
  */
+const { randomUUID } = require('node:crypto')
 const { record, resetDb, get, post, login, adminLogin, sql, sqlNum, summary } = require('./lib.cjs')
 
 const AFTER_SALES = '/after-sales'
 const ADMIN_AFTER_SALES = '/admin/after-sales'
 
+async function verifyApiTargetsSqlDb() {
+  // 写入每轮独有的名称，以同一件种子商品区分内容相同的两套数据库。
+  const originalName = sql('SELECT HEX(name) FROM product WHERE id = 1').out
+  if (!/^(?:[0-9A-F]{2})+$/.test(originalName)) {
+    throw new Error('无法读取种子商品 1 的名称，已在任何 API 写请求前停止。')
+  }
+  const marker = `it-after-sale-${randomUUID()}`
+  sql(`UPDATE product SET name = '${marker}', updated_at = updated_at WHERE id = 1`)
+  try {
+    const result = await get('/products/1')
+    if (result.status !== 200 || result.code !== 0 || result.data?.id !== 1 || result.data.name !== marker) {
+      throw new Error('IT_API_BASE 与 SQL 测试库不匹配，已在任何 API 写请求前停止。')
+    }
+  } finally {
+    sql(`UPDATE product SET name = CONVERT(UNHEX('${originalName}') USING utf8mb4),
+         updated_at = updated_at WHERE id = 1 AND name = '${marker}'`)
+  }
+}
+
 async function main() {
   await resetDb({ keepAdmin: true })
+  await verifyApiTargetsSqlDb()
 
   const xiaoming = await login('2023001')
   const xiaohong = await login('2023002')
