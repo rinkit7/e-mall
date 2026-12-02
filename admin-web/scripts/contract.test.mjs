@@ -16,6 +16,9 @@ import {
   createLatestRequestGuard,
   getUserDisplayLabel,
   isShippableStatus,
+  MESSAGE_CONTENT_MAX_LENGTH,
+  MESSAGE_TITLE_MAX_LENGTH,
+  normalizeAdminMessagePayload,
   normalizeCategoryPayload,
   normalizeCategoryStatus,
   normalizeShipPayload,
@@ -381,9 +384,7 @@ test('pending module contract hints resolve to existing docs and headings', () =
     }
   }
 
-  // 页面上的契约提示是给联调人点进去看的，缺少导航会让待交付模块无从核对
-  assert.equal(hints.length > 0, true, 'expected at least one contract-hint')
-
+  // 所有模块接入完成后允许 hints 为空；若仍有待交付提示，须保证文档与标题锚点有效
   for (const { file, hint } of hints) {
     const target = hint.match(/^([\w./-]+\.md)(?:#([^\s（()]+))?/)
     assert.notEqual(target, null, `${file} 的 contract-hint 必须以仓库内 Markdown 路径开头：${hint}`)
@@ -593,4 +594,91 @@ test('stock log drawer pages product-specific stock events', () => {
   assert.match(view, /listStockLogs\(logProduct\.value\.id, params\)/)
   assert.match(view, /onLogPageChange/)
   assert.match(view, /row\.stock_delta/)
+})
+
+test('normalizeAdminMessagePayload enforces positive recipient_user_id and trimmed 1-128 title / 1-500 content', () => {
+  assert.deepEqual(
+    normalizeAdminMessagePayload({
+      recipient_user_id: '1',
+      title: '  校园取货提醒  ',
+      content: '  本周取货时间调整为 17:00。 ',
+      extra_field: 'ignored',
+    }),
+    {
+      valid: true,
+      message: '',
+      payload: {
+        recipient_user_id: 1,
+        title: '校园取货提醒',
+        content: '本周取货时间调整为 17:00。',
+      },
+    }
+  )
+
+  for (const badId of [null, undefined, '', 0, -2, 1.5, 'abc']) {
+    assert.equal(
+      normalizeAdminMessagePayload({ recipient_user_id: badId, title: '标题', content: '正文' }).valid,
+      false
+    )
+  }
+
+  assert.equal(normalizeAdminMessagePayload({ recipient_user_id: 1, title: '   ', content: '正文' }).valid, false)
+  assert.equal(normalizeAdminMessagePayload({ recipient_user_id: 1, title: '标题', content: '   ' }).valid, false)
+  assert.equal(
+    normalizeAdminMessagePayload({
+      recipient_user_id: 1,
+      title: 'a'.repeat(MESSAGE_TITLE_MAX_LENGTH + 1),
+      content: '正文',
+    }).valid,
+    false
+  )
+  assert.equal(
+    normalizeAdminMessagePayload({
+      recipient_user_id: 1,
+      title: '标题',
+      content: 'b'.repeat(MESSAGE_CONTENT_MAX_LENGTH + 1),
+    }).valid,
+    false
+  )
+
+  const okBoundary = normalizeAdminMessagePayload({
+    recipient_user_id: 2,
+    title: 'a'.repeat(MESSAGE_TITLE_MAX_LENGTH),
+    content: 'b'.repeat(MESSAGE_CONTENT_MAX_LENGTH),
+  })
+  assert.equal(okBoundary.valid, true)
+  assert.deepEqual(Object.keys(okBoundary.payload).sort(), ['content', 'recipient_user_id', 'title'])
+})
+
+test('admin message page is wired to real admin message endpoints and drops pending markers', () => {
+  const api = fs.readFileSync(path.join(adminWebRoot, 'src/api/messages.js'), 'utf8')
+  assert.match(api, /request\.get\('\/admin\/messages'/)
+  assert.match(api, /request\.post\('\/admin\/messages'/)
+
+  const barrel = fs.readFileSync(path.join(adminWebRoot, 'src/api/index.js'), 'utf8')
+  assert.match(barrel, /export \{ listMessages, sendMessage \} from '\.\/messages'/)
+
+  const view = fs.readFileSync(path.join(adminWebRoot, 'src/views/message/Index.vue'), 'utf8')
+  assert.match(view, /usePagedList\(listMessages/)
+  assert.match(view, /sendMessage\(/)
+  assert.match(view, /normalizeAdminMessagePayload\(/)
+  assert.match(view, /status: 'ACTIVE'/)
+  for (const stale of ['PendingModuleNotice', '待联调', '待接入']) {
+    assert.equal(view.includes(stale), false, `message/Index.vue 不应再包含「${stale}」`)
+  }
+
+  for (const file of ['src/router/index.js', 'src/layout/AdminLayout.vue']) {
+    const content = fs.readFileSync(path.join(adminWebRoot, file), 'utf8')
+    const line = content
+      .split(/\r?\n/)
+      .find((row) => row.includes("'/message'") || row.includes("'message'"))
+    assert.ok(line, `${file} 应保留消息路由/菜单项`)
+    assert.equal(line.includes('pending'), false, `${file} 的消息入口不应再标记待联调`)
+  }
+})
+
+test('user page drops role-change pending placeholder per P2 scope decision', () => {
+  const view = fs.readFileSync(path.join(adminWebRoot, 'src/views/user/Index.vue'), 'utf8')
+  assert.equal(view.includes('调整角色'), false, 'user/Index.vue 不应再包含角色调整占位入口')
+  assert.equal(view.includes('待联调'), false, 'user/Index.vue 不应再包含待联调标记')
 })

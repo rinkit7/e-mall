@@ -16,3 +16,4 @@ export {
 export { listConfigs, updateConfig } from './configs'
 export { listOrders, getOrder, shipOrder } from './orders'
 export { listAfterSales, resolveAfterSale } from './afterSales'
+export { listMessages, sendMessage } from './messages'

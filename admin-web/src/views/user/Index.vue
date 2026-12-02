@@ -45,14 +45,11 @@
         <el-table-column prop="created_at" label="注册时间" width="175">
           <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="210" fixed="right">
+        <el-table-column label="操作" width="100" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="toggleStatus(row)">
               {{ row.status === 'ACTIVE' ? '禁用' : '启用' }}
             </el-button>
-            <el-tooltip content="后端 AdminUserController 暂未提供角色调整接口" placement="top">
-              <el-button link type="info" disabled>调整角色（待联调）</el-button>
-            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>

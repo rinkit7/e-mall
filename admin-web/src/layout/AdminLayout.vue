@@ -79,7 +79,7 @@ const menus = [
   { path: '/config', title: '系统配置', icon: 'Setting' },
   { path: '/order/list', title: '订单管理', icon: 'List' },
   { path: '/order/after-sale', title: '售后管理', icon: 'RefreshLeft' },
-  { path: '/message', title: '消息管理', icon: 'Bell', pending: true },
+  { path: '/message', title: '消息管理', icon: 'Bell' },
 ]
 
 async function onCommand(cmd) {
