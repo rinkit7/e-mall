@@ -44,7 +44,10 @@ const timeline = computed(() => {
 const canChangePendingOrder = computed(() => order.value?.status === ORDER_STATUS.PENDING_PAYMENT)
 const canReceive = computed(() => order.value?.status === ORDER_STATUS.PENDING_RECEIPT)
 const canShipDemo = computed(() => isDemo.value && order.value?.status === ORDER_STATUS.PENDING_SHIPMENT)
-const canAfterSale = computed(() => isDemo.value && order.value?.status === ORDER_STATUS.COMPLETED)
+/** 整单售后：已完成且尚无售后记录才可申请；真实与降级模式同一条判据（降级模式 Mock 也会写 after_sale） */
+const canAfterSale = computed(
+  () => order.value?.status === ORDER_STATUS.COMPLETED && !order.value?.after_sale
+)
 const canReview = computed(() => order.value?.status === ORDER_STATUS.COMPLETED)
 
 function formatTime(value) {
