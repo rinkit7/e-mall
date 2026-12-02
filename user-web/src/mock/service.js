@@ -504,7 +504,21 @@ export async function removeCartItem(id) {
 
 /* ---------------- 订单 ---------------- */
 
-function orderView(order) {
+/** 与后端 PAYMENT_WINDOW_MINUTES 对齐：待支付订单 3 分钟后关闭 */
+const PAYMENT_WINDOW_MS = 3 * 60 * 1000
+
+/**
+ * 演示数据没有调度器，读接口时惰性结算到期订单，
+ * 保证 Mock 与真实后端「到期即取消」的表现一致。
+ */
+function expireIfDue(order, nowMs = Date.now()) {
+  if (order.status !== ORDER_STATUS.PENDING_PAYMENT || !order.payment_expires_at) return order
+  if (Date.parse(order.payment_expires_at) <= nowMs) order.status = ORDER_STATUS.CANCELLED
+  return order
+}
+
+function orderView(order, nowMs = Date.now()) {
+  expireIfDue(order, nowMs)
   const items = db.orderItems.filter((i) => i.order_id === order.id)
   const reviewedIds = new Set(db.reviews.map((r) => r.order_item_id))
   return {
@@ -519,11 +533,13 @@ function orderView(order) {
 
 export async function listOrders(params = {}) {
   await wait()
+  const nowMs = Date.now()
   const rows = db.orders
     .filter((o) => o.user_id === currentUserId())
+    .map((o) => expireIfDue(o, nowMs))
     .filter((o) => (params.status ? o.status === params.status : true))
     .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
-    .map(orderView)
+    .map((o) => orderView(o, nowMs))
   const { page, pageSize } = pageParams(params)
   return paginate(rows, page, pageSize)
 }
@@ -579,6 +595,7 @@ export async function createOrder(payload = {}) {
     carrier_name: null,
     tracking_no: null,
     created_at: nowIso(),
+    payment_expires_at: new Date(Date.now() + PAYMENT_WINDOW_MS).toISOString(),
     paid_at: null,
     shipped_at: null,
     received_at: null
@@ -624,6 +641,10 @@ export async function payOrder(id) {
   }
   if (order.status !== ORDER_STATUS.PENDING_PAYMENT) {
     throw new ApiError(CODE.RULE_REJECTED, '当前订单状态不可支付', 400)
+  }
+  if (expireIfDue(order).status !== ORDER_STATUS.PENDING_PAYMENT) {
+    // 与后端一致：截止时间已过，支付请求直接被拒
+    throw new ApiError(CODE.RULE_REJECTED, '订单支付已超时，请重新下单', 400)
   }
   order.status = ORDER_STATUS.PENDING_SHIPMENT
   order.paid_at = nowIso()

@@ -1,11 +1,12 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import EmptyState from '@/components/EmptyState.vue'
 import CoverThumb from '@/components/CoverThumb.vue'
 import { fetchOrders } from '@/api/order'
 import { formatCent, ORDER_STATUS, ORDER_STATUS_TEXT } from '@/config/api'
 import { useToast } from '@/composables/useToast'
+import { formatCountdown, secondsUntil } from '@/utils/paymentCountdown'
 
 const router = useRouter()
 const toast = useToast()
@@ -66,7 +67,64 @@ function needReview(order) {
   return order.status === ORDER_STATUS.COMPLETED && (order.items || []).some((item) => !item.reviewed)
 }
 
+/* ---------------- 待支付倒计时 ---------------- */
+/** 当前列表里还有几笔业务在倒计时；都没有就不开定时器 */
+const nowMs = ref(Date.now())
+let ticker = null
+/** 每笔到期订单最多回读 3 次、间隔 4 秒：服务器每 5 秒扫一次，单次回读常拿不到关单结果 */
+const MAX_RELOAD_ATTEMPTS = 3
+const RELOAD_GAP_MS = 4000
+const reloadState = new Map()
+
+function remainingOf(order) {
+  return order.status === ORDER_STATUS.PENDING_PAYMENT
+    ? secondsUntil(order.payment_expires_at, nowMs.value)
+    : null
+}
+
+function stopTicker() {
+  if (ticker) {
+    clearInterval(ticker)
+    ticker = null
+  }
+}
+
+/** 到点且还没用完回读次数 */
+function dueForReload(order, now) {
+  if (remainingOf(order) !== 0) return false
+  const state = reloadState.get(order.id) || { attempts: 0, nextAt: 0 }
+  return state.attempts < MAX_RELOAD_ATTEMPTS && state.nextAt <= now
+}
+
+function planReload(order, now) {
+  const state = reloadState.get(order.id) || { attempts: 0, nextAt: 0 }
+  reloadState.set(order.id, { attempts: state.attempts + 1, nextAt: now + RELOAD_GAP_MS })
+}
+
+function startTicker() {
+  if (ticker) return
+  ticker = setInterval(() => {
+    nowMs.value = Date.now()
+    if (loading.value) return
+    // 到期后回读列表，让后端关单后的状态落到界面
+    const due = orders.value.find((order) => dueForReload(order, nowMs.value))
+    if (due) {
+      planReload(due, nowMs.value)
+      load(page.value)
+    }
+  }, 1000)
+}
+
+watch(
+  () => orders.value.some((order) => remainingOf(order) !== null),
+  (hasCountdown) => {
+    if (hasCountdown) startTicker()
+    else stopTicker()
+  }
+)
+
 onMounted(load)
+onBeforeUnmount(stopTicker)
 </script>
 
 <template>
@@ -104,6 +162,12 @@ onMounted(load)
           : order.status === 'PENDING_PAYMENT' ? 'danger'
           : 'info'
         }`">{{ ORDER_STATUS_TEXT[order.status] }}</span>
+      </div>
+
+      <div v-if="remainingOf(order) !== null" class="order__countdown" :class="{ 'is-over': remainingOf(order) === 0 }">
+        {{ remainingOf(order) === 0
+          ? '支付已超时，等待系统关闭'
+          : `支付剩余 ${formatCountdown(remainingOf(order))}` }}
       </div>
 
       <div class="order__items">
@@ -189,6 +253,17 @@ onMounted(load)
 
 .order__items {
   margin: 8px 0;
+}
+
+.order__countdown {
+  margin-top: 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #ee0a24;
+}
+
+.order__countdown.is-over {
+  color: #969799;
 }
 
 .order__item {

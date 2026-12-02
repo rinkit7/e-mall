@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test:smoke": "node scripts/smoke.mjs",
     "test:after-sale": "node --test scripts/after-sale.test.mjs",
+    "test:countdown": "node --test scripts/payment-countdown.test.mjs",
     "test:real": "node scripts/verify-real.mjs"
   },
   "dependencies": {
