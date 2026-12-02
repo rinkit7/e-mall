@@ -75,8 +75,9 @@ export const ORDER_STATUS = {
   CANCELLED: { text: '已取消', type: 'info' },
 }
 
+/** 售后状态：文案与 `after_sale_request.status` 注释、用户端保持一致（待审核 / 已驳回 / 已退款） */
 export const AFTER_SALE_STATUS = {
-  PENDING: { text: '待处理', type: 'warning' },
-  REJECTED: { text: '已拒绝', type: 'danger' },
+  PENDING: { text: '待审核', type: 'warning' },
+  REJECTED: { text: '已驳回', type: 'danger' },
   REFUNDED: { text: '已退款', type: 'success' },
 }
