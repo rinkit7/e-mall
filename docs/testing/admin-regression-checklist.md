@@ -38,7 +38,7 @@ npm run smoke
 
 | 步骤 | 通过判据 |
 | --- | --- |
-| `npm test` | `tests 19 / pass 19 / fail 0` |
+| `npm test` | `tests 22 / pass 22 / fail 0` |
 | `npm run build` | 输出 `dist/`，无分包体积告警 |
 | `npm run smoke` | `PASS 8 / FAIL 0`，且失败时必须能看到具体落在哪个 URL |
 

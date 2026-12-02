@@ -19,7 +19,7 @@ npm run dev
 > **生产部署说明**：`src/api/request.js` 使用相对路径 `/api/v1`。纯静态托管部署 `dist/`（不经过 Vite 代理）时，须与后端同源部署，或通过 Nginx 等反向代理将 `/api/` 转发至后端服务。
 
 ```bash
-npm test       # 契约与纯函数单元测试（node --test），当前 19 项
+npm test       # 契约与纯函数单元测试（node --test），当前 22 项
 npm run build  # 构建生产产物
 ```
 
