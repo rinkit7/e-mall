@@ -59,7 +59,7 @@ erDiagram
 4. **执行 003 售后约束迁移**。完成 `001`、`002` 后，执行下方两条查询核查现有数据。若有结果，保留原数据并由饶和谢核对重复记录及状态映射。两项为空时，执行 [003_enforce_after_sale_constraints.sql](sql/migrations/003_enforce_after_sale_constraints.sql)，在同一条 DDL 内用唯一键替换普通索引并加入状态检查。若迁移因数据冲突失败，原表结构及记录会保留。
 5. **执行 004 支付截止时间迁移**。执行 [004_add_order_payment_expiry.sql](sql/migrations/004_add_order_payment_expiry.sql)，再启动包含关单任务的新后端。历史待支付订单使用原下单时间加 3 分钟，已经到期的订单由任务自动关闭。若 DDL 已成功且回填失败，只补执行脚本中的 `UPDATE`。
 6. **迁移后校验**。核对订单、明细、售后与消息表的记录数、主键及指向 `orders.id` 的外键。用 `SHOW CREATE TABLE orders` 核对 `payment_expires_at` 和索引，检查待支付订单均有截止时间。用 `SHOW CREATE TABLE after_sale_request` 核对 `uk_aftersale_order` 和 `chk_aftersale_status`。`002` 允许历史账号的 `student_no`、`phone` 为空，有登录需求时先补齐唯一且合法的学号或手机号。
-6. **后续变更原则**。新的表结构变更通过新增编号脚本交付。
+7. **后续变更原则**。新的表结构变更通过新增编号脚本交付。
 
 ```sql
 SELECT order_id, COUNT(*) AS request_count

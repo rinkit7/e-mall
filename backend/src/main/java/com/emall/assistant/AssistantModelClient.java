@@ -94,18 +94,18 @@ public class AssistantModelClient {
     }
 
     Optional<ModelReply> parseReply(String response) {
-        String content = mapper.readTree(response).path("choices").path(0).path("message").path("content").asText();
+        String content = mapper.readTree(response).path("choices").path(0).path("message").path("content").asString("");
         if (content.isBlank()) {
             return Optional.empty();
         }
         JsonNode answer = mapper.readTree(content);
-        String reply = answer.path("reply").asText().strip();
+        String reply = answer.path("reply").asString("").strip();
         if (reply.isEmpty() || reply.length() > 600) {
             return Optional.empty();
         }
         var routes = new LinkedHashSet<String>();
         for (JsonNode node : answer.path("route_ids")) {
-            String id = node.asText();
+            String id = node.asString("");
             if (AssistantTopic.validRoute(id)) {
                 routes.add(id);
             }
