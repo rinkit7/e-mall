@@ -249,3 +249,56 @@ export function afterSaleActionHint(status) {
   if (status === 'REFUNDED') return '已退款，不可再审核'
   return '当前状态不可审核'
 }
+
+/** 管理端消息字段长度上限，与后端 AdminMessageService 对齐 */
+export const MESSAGE_TITLE_MAX_LENGTH = 128
+export const MESSAGE_CONTENT_MAX_LENGTH = 500
+export const MESSAGE_KEYWORD_MAX_LENGTH = 128
+
+/**
+ * 规范化并校验管理端定向发送消息表单：
+ * - recipient_user_id 必须为正整数；
+ * - title 去首尾空白后 1-128 字符；
+ * - content 去首尾空白后 1-500 字符；
+ * - 返回的 payload 仅包含契约允许的三个字段。
+ */
+export function normalizeAdminMessagePayload(form) {
+  const recipientId = normalizeUserIdFilter(form?.recipient_user_id)
+  if (recipientId === null) {
+    return { valid: false, message: '请选择有效的接收用户', payload: null }
+  }
+
+  const title = typeof form?.title === 'string' ? form.title.trim() : ''
+  if (!title) {
+    return { valid: false, message: '请填写通知标题', payload: null }
+  }
+  if (title.length > MESSAGE_TITLE_MAX_LENGTH) {
+    return {
+      valid: false,
+      message: `通知标题不能超过 ${MESSAGE_TITLE_MAX_LENGTH} 个字符`,
+      payload: null,
+    }
+  }
+
+  const content = typeof form?.content === 'string' ? form.content.trim() : ''
+  if (!content) {
+    return { valid: false, message: '请填写通知内容', payload: null }
+  }
+  if (content.length > MESSAGE_CONTENT_MAX_LENGTH) {
+    return {
+      valid: false,
+      message: `通知内容不能超过 ${MESSAGE_CONTENT_MAX_LENGTH} 个字符`,
+      payload: null,
+    }
+  }
+
+  return {
+    valid: true,
+    message: '',
+    payload: {
+      recipient_user_id: recipientId,
+      title,
+      content,
+    },
+  }
+}

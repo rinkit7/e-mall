@@ -61,7 +61,7 @@ const routes = [
         path: 'message',
         name: 'Message',
         component: () => import('@/views/message/Index.vue'),
-        meta: { title: '消息管理', icon: 'Bell', pending: true },
+        meta: { title: '消息管理', icon: 'Bell' },
       },
       {
         path: 'config',
