@@ -56,9 +56,9 @@ npm run test:smoke
 
 执行 `npm run test:after-sale` 复验售后 404 降级和从订单详情进入售后的预选、提交与状态刷新。脚本用可控 HTTP 响应运行实际 Axios 客户端、降级适配器和 Vue 页面逻辑，无需启动后端或 Chrome。用例见 [IT-AFTER-06 与 IT-AFTER-07](../docs/testing/integration-test-cases.md#售后与模拟退款)。
 
-执行 `npm run test:countdown` 复验待支付倒计时：秒数换算与 `mm:ss` 格式化、缺失或不合法截止时间不误判为超时、两个页面都不自行推算时间且卸载时清理定时器、详情页到期停用支付并在有限窗口内回读、演示数据下单同样带截止时间。用例见 [IT-CANCEL-03](../docs/testing/integration-test-cases.md#库存取消与幂等)。
+执行 `npm run test:countdown` 复验截止时间与 `mm:ss` 格式化、到期停用支付、支付失败时仍能刷新、翻页期间的回读顺序，以及演示订单的到期状态筛选。用例见 [IT-CANCEL-03](../docs/testing/integration-test-cases.md#库存取消与幂等)。
 
-待支付倒计时只认后端下发的 `payment_expires_at`，不在前端按「下单时间 + 3 分钟」推算：服务端才是判定依据，两边各算一套必然在临界点出现「界面可点、请求被拒」。到期后页面自动回读 2–3 次（20 秒窗口，覆盖后端约 5 秒一次的扫描间隔），仍拿不到关单结果时保留「刷新状态」按钮，不做无限轮询。
+待支付倒计时以服务端下发的 `payment_expires_at` 为准。详情页到期后在 20 秒窗口内每隔约 4 秒回读状态。点击「刷新状态」可立即结束等待并重开确认窗口。列表中每笔到期订单最多触发三次回读，分页请求进行时暂停自动回读。
 
 ## 自测记录
 
@@ -98,7 +98,7 @@ npm run test:smoke
 
 | 项目 | 结果 |
 | --- | --- |
-| `npm run test:countdown` | **8 项通过 / 0 失败** |
+| `npm run test:countdown` | 复核修订后 **12 项通过 / 0 失败** |
 | 真库浏览器复验 | **PASS 10 / FAIL 0**（该会话合计 23 项，含后台售后页 13 项，见[进度页验证记录](../docs/project-status.md#验证记录)） |
 
 覆盖：新单 `payment_expires_at` 与创建时间相差 180 秒、详情页 `mm:ss` 逐秒递减、到期显示「已超时，等待系统关闭」并停用「去支付」、出现「刷新状态」并在后端关单后回读为「已取消」、列表页同时显示倒计时。演示数据（Mock）下单同样写入 `created_at + 3 分钟` 的截止时间，到期读接口即置为已取消、支付请求返回「订单支付已超时」。

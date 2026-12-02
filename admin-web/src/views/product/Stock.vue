@@ -62,9 +62,7 @@
         <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDialog(row)">调整库存</el-button>
-            <el-tooltip content="库存流水接口待后端提供" placement="top">
-              <el-button link type="info" disabled>流水（待联调）</el-button>
-            </el-tooltip>
+            <el-button link type="primary" @click="openStockLogs(row)">库存流水</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -103,16 +101,48 @@
         <el-button type="primary" :loading="submitLoading" @click="submit">确定</el-button>
       </template>
     </el-dialog>
+
+    <el-drawer v-model="logsVisible" :title="`库存流水 · ${logProduct?.name || ''}`" size="min(720px, 100%)">
+      <div class="page-toolbar">
+        <el-select v-model="logQuery.type" aria-label="流水类型" placeholder="全部类型" clearable style="width: 155px" @change="searchLogs">
+          <el-option v-for="(label, type) in stockLogTypes" :key="type" :label="label" :value="type" />
+        </el-select>
+        <el-button @click="loadLogs">刷新</el-button>
+      </div>
+      <el-table :data="logRows" v-loading="logsLoading" empty-text="暂无库存流水" border>
+        <el-table-column label="时间" width="165">
+          <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
+        </el-table-column>
+        <el-table-column label="类型" width="102">
+          <template #default="{ row }">{{ stockLogTypes[row.type] || row.type }}</template>
+        </el-table-column>
+        <el-table-column prop="quantity" label="业务数量" width="86" />
+        <el-table-column label="库存变动" width="86">
+          <template #default="{ row }">{{ row.stock_delta > 0 ? '+' : '' }}{{ row.stock_delta }}</template>
+        </el-table-column>
+        <el-table-column prop="order_no" label="订单号 / 调整单号" min-width="160" show-overflow-tooltip />
+      </el-table>
+      <div class="pagination">
+        <el-pagination
+          background
+          layout="total, prev, pager, next"
+          :total="logsTotal"
+          :current-page="logQuery.page"
+          :page-size="logQuery.page_size"
+          @current-change="onLogPageChange"
+        />
+      </div>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
 import { nextTick, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { listConfigs, listLowStock, listProducts, updateStock } from '@/api'
+import { listConfigs, listLowStock, listProducts, listStockLogs, updateStock } from '@/api'
 import { usePagedList } from '@/composables/usePagedList'
 import { parseTargetStock } from '@/utils/domain'
-import { PRODUCT_STATUS } from '@/utils/format'
+import { formatTime, PRODUCT_STATUS } from '@/utils/format'
 
 const onlyLow = ref(false)
 const threshold = ref(10)
@@ -121,6 +151,14 @@ const dialogVisible = ref(false)
 const current = ref(null)
 const stockFormRef = ref()
 const stockForm = reactive({ quantity: null })
+const logsVisible = ref(false)
+const logProduct = ref(null)
+const stockLogTypes = {
+  DEDUCT: '下单扣减',
+  RELEASE: '取消回补',
+  SALES: '支付销量',
+  ADJUST: '手工调库',
+}
 
 const stockRules = {
   quantity: [
@@ -168,6 +206,17 @@ const {
   onSizeChange,
 } = usePagedList(fetchStockRows, { keyword: '' }, { pageSize: 20 })
 
+const {
+  loading: logsLoading,
+  list: logRows,
+  total: logsTotal,
+  query: logQuery,
+  load: loadLogs,
+  search: searchLogs,
+  reset: resetLogs,
+  onPageChange: onLogPageChange,
+} = usePagedList((params) => listStockLogs(logProduct.value.id, params), { type: '' })
+
 function onModeChange() {
   query.page = 1
   load()
@@ -183,6 +232,14 @@ function openDialog(row) {
   stockForm.quantity = row.stock_quantity ?? null
   dialogVisible.value = true
   nextTick(() => stockFormRef.value?.clearValidate())
+}
+
+function openStockLogs(row) {
+  logProduct.value = row
+  logRows.value = []
+  logsTotal.value = 0
+  logsVisible.value = true
+  resetLogs()
 }
 
 async function submit() {

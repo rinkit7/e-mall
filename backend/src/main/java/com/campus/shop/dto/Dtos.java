@@ -314,6 +314,8 @@ public final class Dtos {
         private long lowStockCount;
         private long categoryCount;
         private long addressCount;
+        private long todaySalesAmountCent;
+        private long todayOrderCount;
     }
 
     @Data

@@ -55,17 +55,17 @@ const canReview = computed(() => order.value?.status === ORDER_STATUS.COMPLETED)
 /** 每秒推进的时间基准；只有待支付且后端给了截止时间才启动 */
 const nowMs = ref(Date.now())
 let ticker = null
-let retryTimer = null
+let finishRetryWait = null
 /** 组件已卸载：停止定时器与重试回读 */
 let disposed = false
+let latestRead = 0
 /** 已按某个截止时间刷新过状态，避免同一笔订单反复重取 */
 let refreshedFor = null
 /** 到期确认的间隔与总时长：服务器每 5 秒扫一次，一次刷新常常还拿到待支付 */
 const CONFIRM_INTERVAL_MS = 4000
 const CONFIRM_WINDOW_MS = 20000
 let confirming = false
-/** 确认进行中用户又点了「刷新状态」，本轮结束后重新计时，而不是被忽略 */
-let restartConfirm = false
+let confirmationDeadline = 0
 
 const remainingSeconds = computed(() =>
   canChangePendingOrder.value ? secondsUntil(order.value?.payment_expires_at, nowMs.value) : null
@@ -80,28 +80,42 @@ function stopTicker() {
     clearInterval(ticker)
     ticker = null
   }
-  if (retryTimer) {
-    clearTimeout(retryTimer)
-    retryTimer = null
-  }
 }
 
 function startTicker() {
-  if (ticker || remainingSeconds.value === null) return
+  if (ticker) return
   ticker = setInterval(() => {
     nowMs.value = Date.now()
   }, 1000)
 }
 
-/** 到期后停秒，并重取一次详情确认后端是否已关单（服务器约每 5 秒扫描） */
-watch(paymentExpired, async (expired) => {
-  if (!expired) return
+watch(remainingSeconds, (seconds) => {
+  if (seconds > 0) {
+    startTicker()
+    return
+  }
   stopTicker()
+  if (seconds === null) {
+    finishRetryWait?.()
+    return
+  }
   const key = order.value?.payment_expires_at
   if (!key || refreshedFor === key) return
   refreshedFor = key
-  await confirmClosed()
+  confirmClosed()
 })
+
+function waitForNextRead(delay) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(finish, delay)
+    function finish() {
+      clearTimeout(timer)
+      finishRetryWait = null
+      resolve()
+    }
+    finishRetryWait = finish
+  })
+}
 
 /**
  * 到期时后端可能还没扫到这笔订单，单次刷新容易停在「已超时但仍是待支付」。
@@ -109,25 +123,16 @@ watch(paymentExpired, async (expired) => {
  * 窗口用尽仍不行，就交给「刷新状态」按钮，不无限轮询。
  */
 async function confirmClosed() {
-  if (confirming) {
-    restartConfirm = true
-    return
-  }
+  if (confirming || disposed) return
   confirming = true
-  let deadline = Date.now() + CONFIRM_WINDOW_MS
+  confirmationDeadline = Date.now() + CONFIRM_WINDOW_MS
   try {
-    while (Date.now() < deadline) {
-      if (disposed) return
-      if (!order.value || order.value.status !== ORDER_STATUS.PENDING_PAYMENT) return
+    while (!disposed && paymentExpired.value && Date.now() < confirmationDeadline) {
       await load()
-      if (order.value?.status !== ORDER_STATUS.PENDING_PAYMENT) return
-      await new Promise((resolve) => {
-        retryTimer = setTimeout(resolve, CONFIRM_INTERVAL_MS)
-      })
-      if (restartConfirm) {
-        restartConfirm = false
-        deadline = Date.now() + CONFIRM_WINDOW_MS
-      }
+      if (disposed || !paymentExpired.value) return
+      const remainingWindow = confirmationDeadline - Date.now()
+      if (remainingWindow <= 0) return
+      await waitForNextRead(Math.min(CONFIRM_INTERVAL_MS, remainingWindow))
     }
   } finally {
     confirming = false
@@ -137,11 +142,11 @@ async function confirmClosed() {
 /** 「刷新状态」：重开一轮确认，避免自动轮次已用尽时点了没反应 */
 function onRefreshStatus() {
   if (confirming) {
-    restartConfirm = true
+    confirmationDeadline = Date.now() + CONFIRM_WINDOW_MS
+    finishRetryWait?.()
     return
   }
-  refreshedFor = null
-  load()
+  return confirmClosed()
 }
 
 function formatTime(value) {
@@ -149,28 +154,19 @@ function formatTime(value) {
 }
 
 async function load() {
+  if (disposed) return
+  const read = ++latestRead
   loading.value = true
   try {
     const detail = await fetchOrderDetail(orderId)
+    if (disposed || read !== latestRead) return
     order.value = detail.order
     isDemo.value = detail.isDemo
     nowMs.value = Date.now()
-    // 只在真的有待支付截止时间时走秒；已支付、已取消或旧订单不占定时器
-    if (remainingSeconds.value === 0) {
-      stopTicker()
-      // 打开页面时就已经过期（或手动刷新时后端还没扫到），同样做有限次确认
-      const key = order.value?.payment_expires_at
-      if (key && refreshedFor !== key) {
-        refreshedFor = key
-        confirmClosed()
-      }
-    } else {
-      startTicker()
-    }
   } catch (error) {
-    toast.error(error?.message || '订单不存在')
+    if (!disposed && read === latestRead) toast.error(error?.message || '订单不存在')
   } finally {
-    loading.value = false
+    if (!disposed && read === latestRead) loading.value = false
   }
 }
 
@@ -178,7 +174,11 @@ async function run(action, successText) {
   if (acting.value) return false
   acting.value = true
   try {
-    order.value = await action()
+    const result = await action()
+    if (disposed) return true
+    latestRead++
+    loading.value = false
+    order.value = result
     toast.success(successText)
     return true
   } catch (error) {
@@ -191,15 +191,11 @@ async function run(action, successText) {
 }
 
 const onCancel = () => run(() => cancelOrder(orderId, isDemo.value), '订单已取消')
-/**
- * 支付被拒不一定是本地倒计时到点：本机时钟快几秒时界面还在倒计时，服务端已判超时。
- * 因此失败后只要订单仍是待支付，就回读一次服务端状态，避免界面停在「可支付」。
- */
 async function onPay() {
+  if (acting.value || paymentExpired.value) return
   const paid = await run(() => payOrder(orderId, isDemo.value), '支付成功')
   if (!paid && order.value?.status === ORDER_STATUS.PENDING_PAYMENT) {
-    refreshedFor = null
-    load()
+    await load()
   }
 }
 const onReceive = () => run(() => confirmReceipt(orderId, isDemo.value), '已确认收货')
@@ -226,6 +222,7 @@ onMounted(load)
 onBeforeUnmount(() => {
   disposed = true
   stopTicker()
+  finishRetryWait?.()
 })
 </script>
 

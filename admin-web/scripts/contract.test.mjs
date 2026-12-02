@@ -28,7 +28,6 @@ import {
   AFTER_SALE_STATUS,
   centToYuan,
   cleanQueryParams,
-  formatDashboardMetric,
   formatMetric,
   formatPrice,
   yuanToCent,
@@ -123,10 +122,8 @@ test('createEmptyOverviewStats resets all overview metrics to null', () => {
     low_stock_count: null,
     category_count: null,
     address_count: null,
-    // 2026-12-02 统一定口径后后端新增，未交付前保持 null
     today_sales_amount_cent: null,
     today_order_count: null,
-    pending_after_sale_count: null,
   })
 })
 
@@ -578,44 +575,22 @@ test('coupon stays out of scope with no leftover entry', () => {
   }
 })
 
-test('dashboard reads the three metrics from stats/overview', () => {
+test('dashboard reads trading metrics from the overview and after-sale contracts', () => {
   const view = fs.readFileSync(path.join(adminWebRoot, 'src/views/dashboard/Index.vue'), 'utf8')
-  // 2026-12-02 饶定的口径：三项都由 stats/overview 给字段，页面不再写死「未接入」
-  for (const field of ['today_sales_amount_cent', 'today_order_count', 'pending_after_sale_count']) {
-    assert.match(view, new RegExp(field), `看板应读取 ${field}`)
-  }
-  assert.match(view, /formatDashboardMetric\(/)
-  // 待处理售后保留售后列表 total 作为回退：后端字段上线前、或对着旧 jar 演示时仍要显示真实笔数
+  // 后端 OverviewVO 没有该字段，只能借售后列表的 total 计数，且只取 1 条
   assert.match(view, /listAfterSales\(\{ status: 'PENDING', page: 1, page_size: 1 \}/)
-  assert.match(view, /fallbackValue: pendingAfterSaleCount\.value/)
-  // 字段缺失要说清是哪两格、并说明售后那格的替代来源，否则演示时被问住
-  assert.match(view, /后端总览暂未返回/)
-  assert.match(view, /待处理售后暂按售后列表计数显示/)
+  assert.match(view, /formatMetric\(pendingAfterSaleCount/)
+  // 取不到时必须显示「—」：写死「未接入」会让已完成的部分看起来没做，退回 0 会被读成「没有待处理」
+  assert.equal(view.includes('label="待处理售后">未接入'), false, '待处理售后已接入，不应再写未接入')
+  assert.match(view, /formatPrice\(stats\.today_sales_amount_cent\)/)
+  assert.match(view, /formatMetric\(stats\.today_order_count, ' 笔'\)/)
 })
 
-test('formatDashboardMetric 区分「接口挂了」「字段没上线」「真的是 0」', () => {
-  const ready = { overviewLoaded: true, fieldPresent: true }
-  assert.equal(formatDashboardMetric({ ...ready, type: 'money', value: 2198 }), '¥21.98')
-  // 0 是有效值，不能当成缺数据
-  assert.equal(formatDashboardMetric({ ...ready, value: 0 }), '0 笔')
-  assert.equal(formatDashboardMetric({ ...ready, type: 'money', value: 0 }), '¥0.00')
-  // 字段没上线：有回退用回退，没有则「未接入」
-  assert.equal(
-    formatDashboardMetric({ overviewLoaded: true, fieldPresent: false, value: null }),
-    '未接入'
-  )
-  assert.equal(
-    formatDashboardMetric({ overviewLoaded: true, fieldPresent: false, value: null, fallbackValue: 3 }),
-    '3 笔'
-  )
-  // 总览接口挂了：没有回退显示「—」；有回退仍显示真实值（售后列表是另一条请求）
-  assert.equal(
-    formatDashboardMetric({ overviewLoaded: false, fieldPresent: false, value: null }),
-    '—'
-  )
-  assert.equal(
-    formatDashboardMetric({ overviewLoaded: false, fieldPresent: false, value: null, fallbackValue: 0 }),
-    '0 笔'
-  )
+test('stock log drawer pages product-specific stock events', () => {
+  const view = fs.readFileSync(path.join(adminWebRoot, 'src/views/product/Stock.vue'), 'utf8')
+  const api = fs.readFileSync(path.join(adminWebRoot, 'src/api/products.js'), 'utf8')
+  assert.ok(api.includes('/admin/products/${id}/stock-logs'))
+  assert.match(view, /listStockLogs\(logProduct\.value\.id, params\)/)
+  assert.match(view, /onLogPageChange/)
+  assert.match(view, /row\.stock_delta/)
 })
-

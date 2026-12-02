@@ -105,6 +105,7 @@ function startTicker() {
   if (ticker) return
   ticker = setInterval(() => {
     nowMs.value = Date.now()
+    if (loading.value) return
     // 到期后回读列表，让后端关单后的状态落到界面
     const due = orders.value.find((order) => dueForReload(order, nowMs.value))
     if (due) {

@@ -517,8 +517,8 @@ function expireIfDue(order, nowMs = Date.now()) {
   return order
 }
 
-function orderView(order) {
-  expireIfDue(order)
+function orderView(order, nowMs = Date.now()) {
+  expireIfDue(order, nowMs)
   const items = db.orderItems.filter((i) => i.order_id === order.id)
   const reviewedIds = new Set(db.reviews.map((r) => r.order_item_id))
   return {
@@ -533,11 +533,13 @@ function orderView(order) {
 
 export async function listOrders(params = {}) {
   await wait()
+  const nowMs = Date.now()
   const rows = db.orders
     .filter((o) => o.user_id === currentUserId())
+    .map((o) => expireIfDue(o, nowMs))
     .filter((o) => (params.status ? o.status === params.status : true))
     .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
-    .map(orderView)
+    .map((o) => orderView(o, nowMs))
   const { page, pageSize } = pageParams(params)
   return paginate(rows, page, pageSize)
 }
