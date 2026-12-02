@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.shop.mapper.AfterSaleRequestMapper">
+    <sql id="requestWithOrder">
+        SELECT a.id, a.order_id, o.order_no, a.status, a.reason,
+               a.refunded_amount_cent, a.created_at, a.resolved_at
+        FROM after_sale_request a
+        JOIN orders o ON o.id = a.order_id
+    </sql>
+
+    <select id="selectOwnedPage" resultType="com.campus.shop.entity.AfterSaleRequest">
+        <include refid="requestWithOrder"/>
+        WHERE o.user_id = #{userId}
+        ORDER BY a.created_at DESC, a.id DESC
+    </select>
+
+    <select id="selectOwnedDetail" resultType="com.campus.shop.entity.AfterSaleRequest">
+        <include refid="requestWithOrder"/>
+        WHERE o.user_id = #{userId} AND a.id = #{id}
+    </select>
+
+    <select id="selectAdminPage" resultType="com.campus.shop.entity.AfterSaleRequest">
+        <include refid="requestWithOrder"/>
+        <if test="status != null">
+            WHERE a.status = #{status}
+        </if>
+        ORDER BY a.created_at DESC, a.id DESC
+    </select>
+</mapper>

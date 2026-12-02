@@ -173,7 +173,7 @@
 
 以下为首版整单售后规则。用户端接口需登录，管理端审核需使用 `ADMIN` 角色凭证。 [Issue #29 确认记录](https://github.com/rinkit7/e-mall/issues/29#issuecomment-7312054487)
 
-用户端申请、列表和详情已实现。管理端审核与退款接口待交付。
+用户端支持申请、列表和详情。管理端支持分页查阅、审核驳回和全额模拟退款。
 
 | 方法与路径 | 参数与返回 |
 | --- | --- |
@@ -181,7 +181,7 @@
 | `GET /api/v1/after-sales` | 可省略 `page` 和 `page_size`。返回本人记录的 `{list,total,page,page_size}`，按创建时间、售后 ID 倒序，默认第 1 页、每页 10 条，上限 50 条。超页保留 `total` 并返回空列表。 |
 | `GET /api/v1/after-sales/{id}` | `id` 为正整数售后记录 ID。返回本人订单关联的售后对象。 |
 
-订单详情内嵌的售后对象包含相同业务字段。三个独立售后接口额外返回 `order_no`。申请或查询详情成功的响应示例如下，列表的 `list` 使用同样的对象。售后进度独立展示，订单主状态保持 `COMPLETED`。
+订单详情内嵌的售后对象包含相同业务字段。独立售后接口额外返回 `order_no`。申请或查询详情成功的响应示例如下，列表的 `list` 使用同样的对象。售后进度独立展示，订单主状态保持 `COMPLETED`。
 
 ```json
 {
@@ -200,19 +200,73 @@
 }
 ```
 
+### 管理端售后列表与审核
+
+| 方法与路径 | 参数与返回 |
+| --- | --- |
+| `GET /api/v1/admin/after-sales` | 可选 `status`、`page`、`page_size`。状态可传 `PENDING`、`REJECTED` 或 `REFUNDED`，去除首尾空白后为空则查全部。按创建时间、售后 ID 倒序，默认第 1 页、每页 10 条，上限 50 条。返回 `{list,total,page,page_size}`，超页时保留 `total`、`list` 为空。 |
+| `POST /api/v1/admin/after-sales/{id}/resolve` | `id` 为正整数售后记录 ID。请求体为 `{"status":"REJECTED"}`（驳回）或 `{"status":"REFUNDED"}`（批准并模拟全额退款）。金额由后端根据原订单实付金额计算。返回审核后的售后对象。 |
+
+以下是 `GET /api/v1/admin/after-sales?status=PENDING&page=1&page_size=10` 的响应示例。
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "list": [
+      {
+        "id": 2,
+        "order_id": 3,
+        "order_no": "EM202611240003",
+        "status": "PENDING",
+        "reason": "商品有破损",
+        "refunded_amount_cent": null,
+        "created_at": "2026-12-01T19:20:00+08:00",
+        "resolved_at": null
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "page_size": 10
+  }
+}
+```
+
+以下是向 `POST /api/v1/admin/after-sales/2/resolve` 提交 `{"status":"REFUNDED"}` 的响应示例。
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "id": 2,
+    "order_id": 3,
+    "order_no": "EM202611240003",
+    "status": "REFUNDED",
+    "reason": "商品有破损",
+    "refunded_amount_cent": 2198,
+    "created_at": "2026-12-01T19:20:00+08:00",
+    "resolved_at": "2026-12-02T13:20:00+08:00"
+  }
+}
+```
+
 ### 申请与审核规则
 
 - 本人仅可对已完成订单整单申请一次。申请成功置为 `PENDING`，驳回后仍计为已申请。重复或并发申请只生成一条记录，未成功的重复请求返回 `40003`。
-- 管理员可将 `PENDING` 申请驳回为 `REJECTED`，或批准并执行全额模拟退款，直接转为 `REFUNDED`。两种结果均写入 `resolved_at`。驳回时退款金额为 `null`。批准时服务端以已支付订单的 `orders.total_amount_cent` 作为首版实付金额，写入 `refunded_amount_cent`。
+- 管理员可将 `PENDING` 申请驳回为 `REJECTED`，或批准并执行全额模拟退款，直接转为 `REFUNDED`。两种结果均写入 `resolved_at`。驳回时退款金额为 `null`。批准时校验订单已支付且已完成，并以 `orders.total_amount_cent` 作为首版实付金额写入 `refunded_amount_cent`。首次驳回或退款会向买家发送一条「售后已处理」通知。
 - 审核已完结的申请时，提交相同结论返回当前记录，保留首次处理时间和退款金额。尝试改为另一结论返回 `40003`。
 
 | HTTP / 业务码 | 触发场景 |
 | --- | --- |
-| `400 / 40001` | 申请参数、售后 ID 或分页非法 |
+| `400 / 40001` | 申请参数、售后 ID、筛选状态、审核结论或分页非法 |
 | `400 / 40003` | 订单状态不符、重复申请或已完结申请的审核结论冲突 |
 | `401 / 40101` | 缺少或无效的登录凭证 |
 | `403 / 40301` | 登录凭证的角色与目标接口不符 |
+| `403 / 40302` | 管理员账号已禁用 |
 | `404 / 40401` | 订单或申请不存在，或用户访问非本人记录 |
+| `500 / 50001` | 系统错误，例如写入结果通知失败，审核随事务回滚 |
 
 `POST /api/v1/after-sales` 对不存在或非本人的订单统一返回 `40401`，消息为「订单不存在」。未部署该路由的后端会返回通用的 `40401`「资源不存在」。这两类 `40401` 中，用户端在混合模式显示订单错误，并对通用缺路由响应执行演示降级。
 
