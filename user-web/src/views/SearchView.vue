@@ -66,9 +66,9 @@ function selectSort(value) {
         class="search-bar__input"
         type="search"
         placeholder="搜索商品名称"
-        @keyup.enter="search"
+        @keyup.enter="search()"
       />
-      <button class="btn btn--primary btn--sm" type="button" :disabled="loading" @click="search">
+      <button class="btn btn--primary btn--sm" type="button" :disabled="loading" @click="search()">
         {{ loading ? '搜索中' : '搜索' }}
       </button>
     </div>

@@ -1,8 +1,9 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ProductCard from '@/components/ProductCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import AssistantWidget from '@/components/AssistantWidget.vue'
 import { fetchCategories, fetchProducts } from '@/api/product'
 import { fetchRecommendations } from '@/api/recommendation'
 import { useToast } from '@/composables/useToast'
@@ -14,6 +15,7 @@ const categories = ref([])
 const products = ref([])
 const loading = ref(false)
 const activeCategory = ref(0)
+const assistantWidget = ref()
 
 /**
  * 「猜你喜欢」：走饶的混合推荐接口（GET /recommendations）。
@@ -21,6 +23,17 @@ const activeCategory = ref(0)
  */
 const recommendations = ref([])
 const recommendLoading = ref(false)
+
+/** 首页「猜你喜欢」最多展示 2 件，并与下方商品列表去重，避免同一批商品及图片在首页重复出现 */
+const featuredRecommendations = computed(() => recommendations.value.slice(0, 2))
+const displayedProducts = computed(() => {
+  if (activeCategory.value !== 0 || !featuredRecommendations.value.length) {
+    return products.value
+  }
+  const featuredIds = new Set(featuredRecommendations.value.map((item) => item.id))
+  const rest = products.value.filter((item) => !featuredIds.has(item.id))
+  return rest.length ? rest : products.value
+})
 
 async function loadRecommendations() {
   recommendLoading.value = true
@@ -68,7 +81,9 @@ onMounted(() => {
       <button class="home-header__search" type="button" @click="router.push('/search')">
         搜索商品
       </button>
-      <RouterLink class="home-header__assistant" :to="{ name: 'assistant' }">AI 助手</RouterLink>
+      <button class="home-header__assistant" type="button" @click="assistantWidget?.open()">
+        AI 客服
+      </button>
     </header>
 
     <div class="category-bar">
@@ -98,8 +113,8 @@ onMounted(() => {
         <span>猜你喜欢</span>
         <span class="muted">智能推荐</span>
       </div>
-      <div v-if="recommendations.length" class="recommend">
-        <div v-for="product in recommendations" :key="product.id" class="recommend__item">
+      <div v-if="featuredRecommendations.length" class="recommend">
+        <div v-for="product in featuredRecommendations" :key="product.id" class="recommend__item">
           <ProductCard :product="product" :reason="product.reason" />
         </div>
       </div>
@@ -112,16 +127,22 @@ onMounted(() => {
 
     <div class="section">
       <div class="section__title">
-        <span>商品</span>
-        <span class="muted">共 {{ products.length }} 件</span>
+        <span>{{ activeCategory === 0 ? '更多商品' : '商品' }}</span>
+        <span class="muted">共 {{ displayedProducts.length }} 件</span>
       </div>
-      <EmptyState v-if="!loading && !products.length" text="该分类下暂无商品" />
-      <ProductCard v-for="product in products" :key="product.id" :product="product" />
+      <EmptyState v-if="!loading && !displayedProducts.length" text="该分类下暂无商品" />
+      <ProductCard v-for="product in displayedProducts" :key="product.id" :product="product" />
     </div>
+
+    <AssistantWidget ref="assistantWidget" />
   </div>
 </template>
 
 <style scoped>
+.page {
+  padding-bottom: 80px;
+}
+
 .home-header {
   display: flex;
   align-items: center;

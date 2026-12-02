@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { sendSmsCode } from '@/api/auth'
 import { useUserStore } from '@/stores/user'
@@ -22,17 +22,27 @@ const form = reactive({
 const submitting = ref(false)
 const sending = ref(false)
 const countdown = ref(0)
+let countdownTimer = null
 
-const canSendCode = computed(() => /^1\d{10}$/.test(form.phone) && countdown.value === 0)
+const canSendCode = computed(() => /^1[3-9]\d{9}$/.test(form.phone.trim()) && countdown.value === 0)
 
 function validate() {
-  if (!/^\d{6,20}$/.test(form.student_no.trim())) return '学号需为 6-20 位数字'
-  if (!/^1\d{10}$/.test(form.phone.trim())) return '请填写 11 位手机号'
+  if (!/^[A-Za-z0-9]{4,20}$/.test(form.student_no.trim())) return '学号需为 4-20 位字母或数字'
+  if (!/^1[3-9]\d{9}$/.test(form.phone.trim())) return '请填写正确的 11 位手机号'
   if (!/^\d{6}$/.test(form.verify_code.trim())) return '请填写 6 位验证码'
   if (form.password.length < 6 || form.password.length > 20) return '密码需为 6-20 位'
   if (form.nickname.trim().length > 20) return '昵称不能超过 20 字'
   return ''
 }
+
+function clearCountdown() {
+  if (countdownTimer) {
+    clearInterval(countdownTimer)
+    countdownTimer = null
+  }
+}
+
+onBeforeUnmount(clearCountdown)
 
 async function sendCode() {
   if (!canSendCode.value) {
@@ -45,10 +55,11 @@ async function sendCode() {
     toast.success(MOCK_FALLBACK ? `验证码已发送（开发环境固定 ${DEV_SMS_CODE}）` : '验证码已发送')
     // 开发环境固定验证码，直接填好省一步
     if (MOCK_FALLBACK) form.verify_code = DEV_SMS_CODE
+    clearCountdown()
     countdown.value = 60
-    const timer = setInterval(() => {
+    countdownTimer = setInterval(() => {
       countdown.value -= 1
-      if (countdown.value <= 0) clearInterval(timer)
+      if (countdown.value <= 0) clearCountdown()
     }, 1000)
   } catch (error) {
     toast.error(error?.message || '验证码发送失败')

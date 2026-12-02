@@ -89,7 +89,7 @@ const routes = [
         path: 'assistant',
         name: 'assistant',
         component: () => import('@/views/AssistantView.vue'),
-        meta: { title: 'AI 助手', requiresAuth: true }
+        meta: { title: 'AI 客服' }
       }
     ]
   },

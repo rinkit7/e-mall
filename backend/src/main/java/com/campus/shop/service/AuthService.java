@@ -33,27 +33,47 @@ public class AuthService {
 
     public Dtos.AuthResponse register(Dtos.RegisterRequest request) {
         smsCodeService.verify(request.getPhone(), request.getVerifyCode());
+        return createUserAccount(request.getStudentNo(), request.getPhone(),
+                request.getPassword(), request.getNickname());
+    }
 
+    public Dtos.AuthResponse registerByAssistant(String studentNo, String phone, String password, String nickname) {
+        if (!StringUtils.hasText(studentNo) || !studentNo.trim().matches("^[A-Za-z0-9]{4,20}$")) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "学号须为 4-20 位字母或数字");
+        }
+        if (!StringUtils.hasText(phone) || !phone.trim().matches("^1[3-9]\\d{9}$")) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "手机号格式不正确");
+        }
+        if (!StringUtils.hasText(password) || password.length() < 6 || password.length() > 20) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "密码长度须在 6-20 位之间");
+        }
+        if (StringUtils.hasText(nickname) && nickname.trim().length() > 20) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "昵称不能超过 20 个字符");
+        }
+        return createUserAccount(studentNo.trim(), phone.trim(), password, nickname);
+    }
+
+    private Dtos.AuthResponse createUserAccount(String studentNo, String phone, String password, String nickname) {
         Long studentCount = userMapper.selectCount(new LambdaQueryWrapper<User>()
-                .eq(User::getStudentNo, request.getStudentNo()));
+                .eq(User::getStudentNo, studentNo));
         if (studentCount != null && studentCount > 0) {
             throw new BizException(ErrorCode.CONFLICT, "学号已注册");
         }
         Long phoneCount = userMapper.selectCount(new LambdaQueryWrapper<User>()
-                .eq(User::getPhone, request.getPhone()));
+                .eq(User::getPhone, phone));
         if (phoneCount != null && phoneCount > 0) {
             throw new BizException(ErrorCode.CONFLICT, "手机号已注册");
         }
 
         User user = new User();
-        user.setLoginName("student:" + request.getStudentNo());
+        user.setLoginName("student:" + studentNo);
         user.setRole("USER");
-        user.setStudentNo(request.getStudentNo());
-        user.setPhone(request.getPhone());
-        user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setNickname(StringUtils.hasText(request.getNickname())
-                ? request.getNickname().trim()
-                : "同学" + request.getStudentNo().substring(Math.max(0, request.getStudentNo().length() - 4)));
+        user.setStudentNo(studentNo);
+        user.setPhone(phone);
+        user.setPassword(passwordEncoder.encode(password));
+        user.setNickname(StringUtils.hasText(nickname)
+                ? nickname.trim()
+                : "同学" + studentNo.substring(Math.max(0, studentNo.length() - 4)));
         user.setGender("UNKNOWN");
         user.setIsVerified(false);
         user.setPoints(0);

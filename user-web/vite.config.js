@@ -12,8 +12,12 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      // 将 /api 请求原样转发至本地后端服务
+      // 将 /api 与 /images 请求原样转发至本地后端服务
       '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true
+      },
+      '/images': {
         target: 'http://localhost:8080',
         changeOrigin: true
       }

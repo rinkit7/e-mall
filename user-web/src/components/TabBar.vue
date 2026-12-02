@@ -43,6 +43,7 @@ function go(item) {
   left: 0;
   right: 0;
   bottom: 0;
+  z-index: 100;
   display: flex;
   height: 56px;
   padding-bottom: env(safe-area-inset-bottom);

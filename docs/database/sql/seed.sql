@@ -40,11 +40,11 @@ INSERT INTO product_category (id, name, parent_id, icon_url, sort, status) VALUE
 
 -- 商品(商品 1/2 归属二级分类 11/12;商品 1/3 含划线价;商品 4 下架;商品 5 库存为 1)
 INSERT INTO product (id, category_id, name, description, cover_url, price_cent, original_price_cent, sales_count, stock_quantity, status) VALUES
-    (1, 11, '中性笔 12 支装', NULL, NULL, 1299, 1599, 128, 100, 'ON_SALE'),
-    (2, 12, 'B5 笔记本 3 本装', '胶装笔记本,80 页,适合课堂笔记。', NULL, 899, NULL, 64, 50, 'ON_SALE'),
-    (3, 2, '蓝牙耳机 校园版', '单次续航 6 小时,支持通话。', 'https://img.example.com/headset-campus.jpg', 12900, 15900, 9, 20, 'ON_SALE'),
-    (4, 2, '手机支架 折叠款', '桌面折叠支架。', NULL, 1990, NULL, 0, 30, 'OFF_SALE'),
-    (5, 1, '校园限定 锦鲤书签礼盒', '期末限定款,仅此一件,售完即止。', NULL, 990, NULL, 0, 1, 'ON_SALE');
+    (1, 11, '中性笔 12 支装', NULL, '/images/products/pen-set.svg', 1299, 1599, 128, 100, 'ON_SALE'),
+    (2, 12, 'B5 笔记本 3 本装', '胶装笔记本,80 页,适合课堂笔记。', '/images/products/notebook-b5.svg', 899, NULL, 64, 50, 'ON_SALE'),
+    (3, 2, '蓝牙耳机 校园版', '单次续航 6 小时,支持通话。', '/images/products/headset-campus.svg', 12900, 15900, 9, 20, 'ON_SALE'),
+    (4, 2, '手机支架 折叠款', '桌面折叠支架。', '/images/products/phone-stand.svg', 1990, NULL, 0, 30, 'OFF_SALE'),
+    (5, 1, '校园限定 锦鲤书签礼盒', '期末限定款,仅此一件,售完即止。', '/images/products/bookmark-koi.svg', 990, NULL, 0, 1, 'ON_SALE');
 
 -- 购物车(小明加购商品 1 和 3,小红加购商品 2;组合唯一键保证同一商品一行)
 INSERT INTO cart_item (id, user_id, product_id, quantity, updated_at) VALUES
@@ -79,11 +79,11 @@ INSERT INTO orders (id, order_no, user_id, status, total_amount_cent,
 
 -- 订单明细(名称、封面地址和单价为下单时快照;明细 4、5 未评价,供正向评价验证)
 INSERT INTO sales_order_item (id, order_id, product_id, sku_id, product_name, product_cover_url, unit_price_cent, quantity) VALUES
-    (1, 1, 1, NULL, '中性笔 12 支装', NULL, 1299, 2),
-    (2, 1, 3, NULL, '蓝牙耳机 校园版', 'https://img.example.com/headset-campus.jpg', 12900, 1),
-    (3, 2, 2, NULL, 'B5 笔记本 3 本装', NULL, 899, 1),
-    (4, 3, 1, NULL, '中性笔 12 支装', NULL, 1299, 1),
-    (5, 3, 2, NULL, 'B5 笔记本 3 本装', NULL, 899, 1);
+    (1, 1, 1, NULL, '中性笔 12 支装', '/images/products/pen-set.svg', 1299, 2),
+    (2, 1, 3, NULL, '蓝牙耳机 校园版', '/images/products/headset-campus.svg', 12900, 1),
+    (3, 2, 2, NULL, 'B5 笔记本 3 本装', '/images/products/notebook-b5.svg', 899, 1),
+    (4, 3, 1, NULL, '中性笔 12 支装', '/images/products/pen-set.svg', 1299, 1),
+    (5, 3, 2, NULL, 'B5 笔记本 3 本装', '/images/products/notebook-b5.svg', 899, 1);
 
 -- 售后申请(挂在已完成的订单 2 上;PENDING 为初始状态)
 INSERT INTO after_sale_request (id, order_id, reason, status, refunded_amount_cent, created_at, resolved_at) VALUES
@@ -103,3 +103,10 @@ INSERT INTO user_message (id, recipient_user_id, order_id, title, content, creat
 -- 开发夹具补充地址结构字段。
 UPDATE user_address SET campus='南区', building='6 栋', room='302', is_default=1 WHERE id=1;
 UPDATE user_address SET campus='北区', building='3 栋', room='108', is_default=1 WHERE id=2;
+
+-- 系统基础配置（供管理端系统配置页展示与修改）
+INSERT INTO sys_config (config_key, config_value, remark) VALUES
+    ('site_name', '智能化校园购物系统', '商城展示名称'),
+    ('low_stock_threshold', '10', '库存预警阈值（件）'),
+    ('order_payment_timeout_minutes', '3', '待支付订单自动关闭超时时间（分钟）'),
+    ('service_notice', '工作日 09:00-21:00 校园驿站正常派送', '校园配送与客服公告');

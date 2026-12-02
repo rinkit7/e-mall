@@ -43,7 +43,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/v1/products",
                         "/api/v1/products/{id}",
                         "/api/v1/products/{id}/reviews",
-                        "/api/v1/recommendations");
+                        "/api/v1/recommendations",
+                        "/api/v1/assistant/chat");
         if (mockEnabled) {
             registration.excludePathPatterns(
                     "/api/v1/order-items/{id}/review",
@@ -51,7 +52,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                     "/api/v1/messages/{id}/read");
         } else {
             registry.addInterceptor(optionalAuthInterceptor(users))
-                    .addPathPatterns("/api/v1/recommendations");
+                    .addPathPatterns("/api/v1/recommendations", "/api/v1/assistant/chat");
         }
         registry.addInterceptor(admins)
                 .addPathPatterns("/api/v1/admin/**")

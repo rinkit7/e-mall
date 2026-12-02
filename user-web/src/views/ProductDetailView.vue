@@ -152,7 +152,11 @@ onMounted(async () => {
       <div class="section__title">
         <span>商品评价</span>
         <span class="muted">
-          {{ summary.review_count }} 条 · 平均 {{ summary.average_rating }} 分
+          {{
+            summary.review_count > 0 && summary.average_rating != null
+              ? `${summary.review_count} 条 · 平均 ${summary.average_rating} 分`
+              : `${summary.review_count || 0} 条 · 暂无评分`
+          }}
         </span>
       </div>
 
