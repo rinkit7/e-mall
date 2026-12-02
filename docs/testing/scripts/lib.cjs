@@ -19,6 +19,7 @@
  *   IT_ADMIN_PASSWORD 管理员密码，缺省时跳过管理端相关断言
  */
 const { spawnSync } = require('child_process')
+const { randomUUID } = require('node:crypto')
 const fs = require('fs')
 const path = require('path')
 
@@ -295,6 +296,25 @@ const post = (p, o) => api('POST', p, o)
 const put = (p, o) => api('PUT', p, o)
 const del = (p, o) => api('DELETE', p, o)
 
+async function verifyApiTargetsSqlDb() {
+  // 写入每轮独有的名称，以同一件种子商品区分内容相同的两套数据库。
+  const originalName = sql('SELECT HEX(name) FROM product WHERE id = 1').out
+  if (!/^(?:[0-9A-F]{2})+$/.test(originalName)) {
+    throw new Error('无法读取种子商品 1 的名称，已在任何 API 写请求前停止。')
+  }
+  const marker = `it-db-probe-${randomUUID()}`
+  sql(`UPDATE product SET name = '${marker}', updated_at = updated_at WHERE id = 1`)
+  try {
+    const result = await get('/products/1')
+    if (result.status !== 200 || result.code !== 0 || result.data?.id !== 1 || result.data.name !== marker) {
+      throw new Error('IT_API_BASE 与 SQL 测试库不匹配，已在任何 API 写请求前停止。')
+    }
+  } finally {
+    sql(`UPDATE product SET name = CONVERT(UNHEX('${originalName}') USING utf8mb4),
+         updated_at = updated_at WHERE id = 1 AND name = '${marker}'`)
+  }
+}
+
 async function login(account, password = '123456') {
   const r = await post('/auth/login', { body: { account, password } })
   return r.data?.token
@@ -336,6 +356,7 @@ module.exports = {
   importSql,
   runSqlText,
   resetDb,
+  verifyApiTargetsSqlDb,
   api,
   get,
   post,

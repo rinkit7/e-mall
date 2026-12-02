@@ -4,16 +4,20 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.campus.shop.dto.Dtos;
 import com.campus.shop.entity.Category;
 import com.campus.shop.entity.Product;
+import com.campus.shop.entity.SalesOrder;
 import com.campus.shop.entity.User;
 import com.campus.shop.mapper.CategoryMapper;
 import com.campus.shop.mapper.ProductMapper;
+import com.campus.shop.mapper.SalesOrderMapper;
 import com.campus.shop.mapper.UserAddressMapper;
 import com.campus.shop.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -23,18 +27,23 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class StatsService {
 
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
+
     private final UserMapper userMapper;
     private final ProductMapper productMapper;
     private final CategoryMapper categoryMapper;
     private final UserAddressMapper addressMapper;
     private final SysConfigService sysConfigService;
+    private final SalesOrderMapper orderMapper;
 
+    @Transactional(readOnly = true)
     public Dtos.OverviewVO overview() {
         Dtos.OverviewVO vo = new Dtos.OverviewVO();
         vo.setUserCount(count(userMapper.selectCount(new LambdaQueryWrapper<User>().eq(User::getRole, "USER"))));
-        LocalDateTime todayStart = LocalDate.now(java.time.ZoneOffset.ofHours(8)).atStartOfDay();
+        LocalDateTime todayStart = LocalDate.now(BUSINESS_ZONE).atStartOfDay();
+        LocalDateTime tomorrowStart = todayStart.plusDays(1);
         vo.setTodayNewUserCount(count(userMapper.selectCount(new LambdaQueryWrapper<User>()
-                .eq(User::getRole, "USER").ge(User::getCreatedAt, todayStart))));
+                .eq(User::getRole, "USER").ge(User::getCreatedAt, todayStart).lt(User::getCreatedAt, tomorrowStart))));
         vo.setProductCount(count(productMapper.selectCount(null)));
         vo.setOnSaleCount(count(productMapper.selectCount(new LambdaQueryWrapper<Product>()
                 .eq(Product::getStatus, "ON_SALE"))));
@@ -46,6 +55,10 @@ public class StatsService {
                 .le(Product::getStockQuantity, threshold))));
         vo.setCategoryCount(count(categoryMapper.selectCount(null)));
         vo.setAddressCount(count(addressMapper.selectCount(null)));
+        vo.setTodaySalesAmountCent(orderMapper.sumPaidAmountCent(todayStart, tomorrowStart));
+        vo.setTodayOrderCount(count(orderMapper.selectCount(new LambdaQueryWrapper<SalesOrder>()
+                .ge(SalesOrder::getCreatedAt, todayStart)
+                .lt(SalesOrder::getCreatedAt, tomorrowStart))));
         return vo;
     }
 

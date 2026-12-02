@@ -65,14 +65,13 @@
       <el-descriptions :column="2" border>
         <el-descriptions-item label="待发货订单">{{ formatMetric(pendingShipmentCount, ' 笔') }}</el-descriptions-item>
         <el-descriptions-item label="待处理售后">{{ formatMetric(pendingAfterSaleCount, ' 笔') }}</el-descriptions-item>
-        <el-descriptions-item label="今日销售额">未接入</el-descriptions-item>
-        <el-descriptions-item label="今日订单数">未接入</el-descriptions-item>
+        <el-descriptions-item label="今日销售额">{{ stats.today_sales_amount_cent == null ? '—' : formatPrice(stats.today_sales_amount_cent) }}</el-descriptions-item>
+        <el-descriptions-item label="今日订单数">{{ formatMetric(stats.today_order_count, ' 笔') }}</el-descriptions-item>
       </el-descriptions>
       <div class="todo-actions">
         <el-button type="primary" @click="router.push('/order/list')">处理待发货订单</el-button>
         <el-button @click="router.push('/order/after-sale')">处理待处理售后</el-button>
       </div>
-      <div class="metric-hint">今日销售额与今日订单数依赖后端新增统计字段，口径确定后再接入。</div>
     </el-card>
   </div>
 </template>
@@ -88,7 +87,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 echarts.use([BarChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 import { getCategoryStats, getOverviewStats, listAfterSales, listOrders } from '@/api'
 import { createEmptyOverviewStats } from '@/utils/domain'
-import { formatMetric } from '@/utils/format'
+import { formatMetric, formatPrice } from '@/utils/format'
 
 const router = useRouter()
 const loading = ref(false)
@@ -291,9 +290,4 @@ onUnmounted(() => {
   flex-wrap: wrap;
 }
 
-.metric-hint {
-  margin-top: 8px;
-  font-size: 12px;
-  color: #909399;
-}
 </style>

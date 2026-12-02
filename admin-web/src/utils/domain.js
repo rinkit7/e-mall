@@ -133,6 +133,8 @@ export function createEmptyOverviewStats() {
     low_stock_count: null,
     category_count: null,
     address_count: null,
+    today_sales_amount_cent: null,
+    today_order_count: null,
   }
 }
 

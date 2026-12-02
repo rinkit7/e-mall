@@ -22,7 +22,7 @@
 | `IT_MYSQL_BIN` | 否 | mysql 客户端路径，默认取 `PATH` 中的 `mysql` |
 | `IT_API_BASE` | 否 | 默认 `http://127.0.0.1:8080/api/v1` |
 | `IT_JWT_SECRET` | 否 | 与后端 `EMALL_JWT_SECRET` 一致；缺失时跳过过期令牌与 ADMIN 凭证两条断言 |
-| `IT_ADMIN_USER` / `IT_ADMIN_PASSWORD` | 订单查询与售后脚本需要有效管理员密码 | 管理端账号，默认 `admin`。缺少密码时 `admin-orders.cjs` 和 `after-sales.cjs` 会失败退出，`MAIN-07`、`IDEM-04`、`IDEM-05`、`MSG-04` 的发货相关断言记为阻塞 |
+| `IT_ADMIN_USER` / `IT_ADMIN_PASSWORD` | 订单查询、售后与平台验收脚本需要有效管理员密码 | 管理端账号，默认 `admin`。缺少密码时 `admin-orders.cjs` 和 `after-sales.cjs` 会失败退出，`MAIN-07`、`IDEM-04`、`IDEM-05`、`MSG-04` 的发货相关断言记为阻塞 |
 
 ## 脚本与覆盖范围
 
@@ -35,13 +35,14 @@
 | `flow.cjs` | IT-STOCK-01 ~ 03、IT-CANCEL-01 ~ 03、IT-IDEM-01 ~ 05。自动关单用例缩短真库截止时间，由真实调度完成状态流转。 | 34 |
 | `revmsg.cjs` | IT-REV-01 ~ 05、IT-MSG-01 ~ 04（含支付与发货两类事件通知） | 34 |
 | `after-sales.cjs` | IT-AFTER-01 ~ 05（用户端申请与查询、管理端分页与审核、模拟退款、并发幂等和通知回滚） | 36 |
+| `platform-handoff.cjs` | IT-ADMIN-01 / 04 的真库接口验证（跨日统计、流水分页、并发调库、商品引用保护） | 9 |
 | `recommend.cjs` | IT-REC-01 ~ 05 | 18 |
 | `guard.cjs` | 重置保护、账号状态与售后错库防护的反向用例（见下） | 16 |
 | `user-web/scripts/verify-real.mjs` | 关闭 Mock 的浏览器侧复验：首页推荐、分类两级筛选、价格排序、资料编辑 | 14 |
 
 ## 执行
 
-先用 `init` 接管库，再依次运行 `data` → `admin-orders` → `main` → `flow` → `revmsg` → `after-sales` → `recommend` → `guard`。`admin-orders` 使用初始订单状态，通过后再推进交易流程。`data` 跑在独立库上，`guard` 会临时停用主库管理员并在末尾恢复。
+先用 `init` 接管库，再依次运行 `data` → `admin-orders` → `main` → `flow` → `revmsg` → `after-sales` → `platform-handoff` → `recommend` → `guard`。`admin-orders` 使用初始订单状态，通过后再推进交易流程。`data` 跑在独立库上，`guard` 会临时停用主库管理员并在末尾恢复。
 
 ```bash
 export IT_DB_PASSWORD='<测试库密码>'
@@ -61,6 +62,7 @@ node docs/testing/scripts/main.cjs
 node docs/testing/scripts/flow.cjs
 node docs/testing/scripts/revmsg.cjs
 node docs/testing/scripts/after-sales.cjs
+node docs/testing/scripts/platform-handoff.cjs
 node docs/testing/scripts/recommend.cjs
 node docs/testing/scripts/guard.cjs
 ```

@@ -4,8 +4,8 @@
 
 | 成员 | 负责模块 |
 | --- | --- |
-| 朱 | 基础平台、认证授权、收货地址、商品与库存、后台基础接口、集成部署 |
-| 谢 | 购物车、结算下单、订单状态流转、模拟支付、物流履约、售后接口 |
+| 朱 | 原交付基础平台、认证授权、收货地址、商品与库存及后台基础接口 |
+| 谢 | 交易、订单与售后，接手基础平台维护、商品库存、后台统计和集成部署 |
 | 郭 | 用户端页面与接口联调 |
 | 张 | 运营后台页面与接口联调 |
 | 饶 | 数据库设计与迁移、商品评价、站内消息、推荐服务、集成测试 |
@@ -50,7 +50,7 @@ cd backend
 mvn "-Dspring-boot.run.jvmArguments=-Duser.timezone=Asia/Shanghai" spring-boot:run
 ```
 
-服务启动后，`GET http://localhost:8080/api/health` 返回 `{"status":"UP"}`，`GET http://localhost:8080/api/v1/categories` 可验证数据库连接。若仅验证 Web 容器启动，可不配置上述环境变量并直接运行 `mvn spring-boot:run` 访问健康检查接口。在 `backend/` 目录执行 `mvn test` 运行自动化测试，执行 `mvn package` 构建可执行 JAR。
+等 `GET http://localhost:8080/api/health` 返回 HTTP 200 和 `{"status":"UP"}` 后再登录。启动任务未完成时返回 HTTP 503。`GET http://localhost:8080/api/v1/categories` 可验证数据库连接。仅验证 Web 容器时，可直接运行 `mvn spring-boot:run`。在 `backend/` 目录执行 `mvn test` 运行自动化测试，执行 `mvn package` 构建可执行 JAR。
 
 AI 助手在启用 MySQL 的后端中提供站内指南。启用模型问答时，仅在后端环境中设置以下变量。
 
@@ -92,3 +92,4 @@ npm run dev
 - [数据库设计与迁移](docs/database/design.md)
 - [交易后端内部约定](docs/backend/trade-conventions.md)
 - [集成测试用例](docs/testing/integration-test-cases.md)
+- [干净环境部署与验收](docs/deployment/clean-deploy.md)

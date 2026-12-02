@@ -1,9 +1,12 @@
 package com.campus.shop.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.shop.common.BizException;
 import com.campus.shop.common.ErrorCode;
+import com.campus.shop.common.PageResult;
 import com.campus.shop.dto.Dtos;
+import com.campus.shop.dto.StockLogResponse;
 import com.campus.shop.entity.Product;
 import com.campus.shop.entity.StockLog;
 import com.campus.shop.mapper.ProductMapper;
@@ -17,6 +20,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -27,6 +31,7 @@ public class StockServiceImpl implements StockService {
     private static final String TYPE_RELEASE = "RELEASE";
     private static final String TYPE_SALES = "SALES";
     private static final String TYPE_ADJUST = "ADJUST";
+    private static final Set<String> TYPES = Set.of(TYPE_DEDUCT, TYPE_RELEASE, TYPE_SALES, TYPE_ADJUST);
 
     private final ProductMapper productMapper;
     private final StockLogMapper stockLogMapper;
@@ -86,7 +91,7 @@ public class StockServiceImpl implements StockService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void adjust(Long productId, int stockQuantity) {
-        Product product = productMapper.selectById(productId);
+        Product product = productMapper.lockStockRow(productId);
         if (product == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "商品不存在");
         }
@@ -97,6 +102,24 @@ public class StockServiceImpl implements StockService {
         productMapper.updateStock(productId, stockQuantity);
         String adjustNo = "ADJ" + UUID.randomUUID().toString().replace("-", "");
         stockLogMapper.insertIgnore(adjustNo, productId, TYPE_ADJUST, stockQuantity - oldStock);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResult<StockLogResponse> logs(long productId, String type, int page, int pageSize) {
+        if (productId < 1 || page < 1 || pageSize < 1 || pageSize > 50) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "商品 ID 或分页参数不合法");
+        }
+        String filter = type == null ? "" : type.strip();
+        if (!filter.isEmpty() && !TYPES.contains(filter)) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "库存流水类型不合法");
+        }
+        var rows = stockLogMapper.selectPage(new Page<>(page, pageSize), new LambdaQueryWrapper<StockLog>()
+                .eq(StockLog::getProductId, productId)
+                .eq(!filter.isEmpty(), StockLog::getType, filter)
+                .orderByDesc(StockLog::getId));
+        return PageResult.of(rows.getRecords().stream().map(StockLogResponse::from).toList(),
+                rows.getTotal(), page, pageSize);
     }
 
     private List<Dtos.StockItem> merge(List<Dtos.StockItem> items) {
