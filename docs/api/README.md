@@ -52,6 +52,7 @@
 | 商品与库存 | `GET /products`、`POST /products`、`GET /products/{id}`、`PUT /products/{id}`、`DELETE /products/{id}`、`GET /products/low-stock`、`PUT /products/{id}/status`、`PUT /products/{id}/stock`、[库存流水](#商品库存流水) | [AdminProductController](../../backend/src/main/java/com/campus/shop/controller/AdminProductController.java) |
 | [订单与发货](user-web-order.md#管理端订单查询与发货已实现) | `GET /orders`（支持 `keyword`、`status`、`user_id`、分页）、`GET /orders/{id}`、`POST /orders/{id}/ship` | [AdminOrderController](../../backend/src/main/java/com/campus/shop/controller/AdminOrderController.java) |
 | [售后审核](user-web-order.md#管理端售后列表与审核) | `GET /after-sales`（支持 `status`、分页）、`POST /after-sales/{id}/resolve`（按 `status` 驳回或模拟退款） | [AdminAfterSaleController](../../backend/src/main/java/com/campus/shop/controller/AdminAfterSaleController.java) |
+| [站内消息](review-message-api.md#5-管理端消息) | `GET /messages`（支持关键词、已读状态、分页）、`POST /messages`（按 `recipient_user_id` 定向发送） | [AdminMessageController](../../backend/src/main/java/com/emall/message/web/AdminMessageController.java) |
 | 统计 | [`GET /stats/overview`](#看板交易统计)、`GET /stats/categories` | [AdminStatsController](../../backend/src/main/java/com/campus/shop/controller/AdminStatsController.java) |
 | 系统配置 | `GET /configs`、`PUT /configs/{key}`（请求 `{"value":"..."}`） | [AdminConfigController](../../backend/src/main/java/com/campus/shop/controller/AdminConfigController.java) |
 

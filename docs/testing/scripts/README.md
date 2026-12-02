@@ -34,6 +34,7 @@
 | `main.cjs` | IT-MAIN-01 ~ 10（07 走 PR #28 的后台发货接口） | 53 |
 | `flow.cjs` | IT-STOCK-01 ~ 03、IT-CANCEL-01 ~ 03、IT-IDEM-01 ~ 05。自动关单用例缩短真库截止时间，由真实调度完成状态流转。 | 34 |
 | `revmsg.cjs` | IT-REV-01 ~ 05、IT-MSG-01 ~ 04（含支付与发货两类事件通知） | 34 |
+| `admin-messages.cjs` | IT-MSG-05 ~ 07（管理端查询、定向发送、接收隔离与已读回读） | 10 |
 | `after-sales.cjs` | IT-AFTER-01 ~ 05（用户端申请与查询、管理端分页与审核、模拟退款、并发幂等和通知回滚） | 36 |
 | `platform-handoff.cjs` | IT-ADMIN-01 / 04 的真库接口验证（跨日统计、流水分页、并发调库、商品引用保护） | 9 |
 | `recommend.cjs` | IT-REC-01 ~ 05 | 18 |
@@ -43,6 +44,8 @@
 ## 执行
 
 先用 `init` 接管库，再依次运行 `data` → `admin-orders` → `main` → `flow` → `revmsg` → `after-sales` → `platform-handoff` → `recommend` → `guard`。`admin-orders` 使用初始订单状态，通过后再推进交易流程。`data` 跑在独立库上，`guard` 会临时停用主库管理员并在末尾恢复。
+
+`node docs/testing/scripts/admin-messages.cjs` 可在 `init.cjs` 完成且后台管理员账号就绪后单独运行，需要设置 `IT_ADMIN_PASSWORD`。脚本核对 API 与 SQL 使用同一专用测试库，并在结束时清理本轮定向通知与停用用户夹具。
 
 ```bash
 export IT_DB_PASSWORD='<测试库密码>'
