@@ -119,7 +119,7 @@ public class JdbcMessageRepository implements MessageRepository {
         return Objects.requireNonNull(keyHolder.getKey(), "插入站内消息未返回主键").longValue();
     }
 
-    private static String filterClause(ReadState state) {
+    static String filterClause(ReadState state) {
         return switch (state) {
             case ALL -> "";
             case UNREAD -> " AND read_at IS NULL";
