@@ -64,15 +64,25 @@
       <template #header>交易指标</template>
       <el-descriptions :column="2" border>
         <el-descriptions-item label="待发货订单">{{ formatMetric(pendingShipmentCount, ' 笔') }}</el-descriptions-item>
-        <el-descriptions-item label="待处理售后">{{ formatMetric(pendingAfterSaleCount, ' 笔') }}</el-descriptions-item>
-        <el-descriptions-item label="今日销售额">未接入</el-descriptions-item>
-        <el-descriptions-item label="今日订单数">未接入</el-descriptions-item>
+        <el-descriptions-item label="待处理售后">{{ pendingAfterSaleText }}</el-descriptions-item>
+        <el-descriptions-item label="今日销售额">{{ todaySalesText }}</el-descriptions-item>
+        <el-descriptions-item label="今日订单数">{{ todayOrderText }}</el-descriptions-item>
       </el-descriptions>
       <div class="todo-actions">
         <el-button type="primary" @click="router.push('/order/list')">处理待发货订单</el-button>
         <el-button @click="router.push('/order/after-sale')">处理待处理售后</el-button>
       </div>
-      <div class="metric-hint">今日销售额与今日订单数依赖后端新增统计字段，口径确定后再接入。</div>
+      <div class="metric-hint">
+        今日按北京时间当天零点至次日零点计算：销售额按支付时间汇总当日支付成功的订单金额（退款另算），
+        订单数按下单时间统计当日新建订单（含待支付与已取消），待处理售后统计所有当前为待审核的申请。
+        <template v-if="missingTodayFields.length">
+          后端总览暂未返回{{ missingTodayFields.join('、') }}，对应项显示「未接入」。
+        </template>
+        <template v-else-if="!overviewLoaded">统计总览接口不可用，依赖它的指标显示「—」。</template>
+        <template v-if="missingAfterSaleField">
+          待处理售后暂按售后列表计数显示，后端补齐总览字段后自动切换。
+        </template>
+      </div>
     </el-card>
   </div>
 </template>
@@ -88,7 +98,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 echarts.use([BarChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 import { getCategoryStats, getOverviewStats, listAfterSales, listOrders } from '@/api'
 import { createEmptyOverviewStats } from '@/utils/domain'
-import { formatMetric } from '@/utils/format'
+import { formatDashboardMetric, formatMetric } from '@/utils/format'
 
 const router = useRouter()
 const loading = ref(false)
@@ -97,13 +107,57 @@ const categoryFailed = ref(false)
 
 const stats = reactive(createEmptyOverviewStats())
 const categoryStats = ref([])
-/** 待发货笔数：stats 接口未提供，取管理端订单列表 status=PENDING_SHIPMENT 的 total */
+/** 待发货笔数：stats 接口没有该字段，取管理端订单列表 status=PENDING_SHIPMENT 的 total */
 const pendingShipmentCount = ref(null)
 /**
- * 待处理售后笔数：OverviewVO 没有对应字段，取管理端售后列表 status=PENDING 的 total。
+ * 待处理售后笔数的回退来源：管理端售后列表 status=PENDING 的 total。
+ * 总览接口已按新口径给出 `pending_after_sale_count` 后以字段为准，
+ * 但在后端字段上线前（或缺字段的旧 jar）仍要能显示真实笔数，所以保留这条取值路径。
  * 只取 1 条是为了让 total 承担计数，不把整页记录拉回来。
  */
 const pendingAfterSaleCount = ref(null)
+/** 总览接口是否成功：失败时「—」，与「字段未交付」的「未接入」必须分开 */
+const overviewLoaded = ref(false)
+/** 后端实际返回了哪些字段：字段缺失要能认出来，不能把 null 当作「今天 0 笔」 */
+const overviewFieldSet = ref(new Set())
+
+const missingTodayFields = computed(() =>
+  [
+    ['today_sales_amount_cent', '今日销售额'],
+    ['today_order_count', '今日订单数'],
+  ]
+    .filter(([key]) => overviewLoaded.value && !overviewFieldSet.value.has(key))
+    .map(([, label]) => label)
+)
+/** 待处理售后有回退路径（售后列表 total），缺字段不等于显示「未接入」 */
+const missingAfterSaleField = computed(
+  () => overviewLoaded.value && !overviewFieldSet.value.has('pending_after_sale_count')
+)
+
+const todaySalesText = computed(() =>
+  formatDashboardMetric({
+    type: 'money',
+    overviewLoaded: overviewLoaded.value,
+    fieldPresent: overviewFieldSet.value.has('today_sales_amount_cent'),
+    value: stats.today_sales_amount_cent,
+  })
+)
+const todayOrderText = computed(() =>
+  formatDashboardMetric({
+    overviewLoaded: overviewLoaded.value,
+    fieldPresent: overviewFieldSet.value.has('today_order_count'),
+    value: stats.today_order_count,
+  })
+)
+/** 优先总览字段；字段没上线时退回售后列表 total；两条路都取不到才显示「—」 */
+const pendingAfterSaleText = computed(() =>
+  formatDashboardMetric({
+    overviewLoaded: overviewLoaded.value,
+    fieldPresent: overviewFieldSet.value.has('pending_after_sale_count'),
+    value: stats.pending_after_sale_count,
+    fallbackValue: pendingAfterSaleCount.value,
+  })
+)
 
 const cards = computed(() => [
   { title: '用户总数', value: stats.user_count, foot: '累计注册用户', color: '#67c23a' },
@@ -206,9 +260,14 @@ async function load() {
     ])
 
     if (overviewRes.status === 'fulfilled' && overviewRes.value) {
-      Object.assign(stats, createEmptyOverviewStats(), overviewRes.value)
+      const overview = overviewRes.value
+      Object.assign(stats, createEmptyOverviewStats(), overview)
+      overviewFieldSet.value = new Set(Object.keys(overview))
+      overviewLoaded.value = true
     } else {
       overviewFailed.value = true
+      overviewLoaded.value = false
+      overviewFieldSet.value = new Set()
       Object.assign(stats, createEmptyOverviewStats())
     }
 

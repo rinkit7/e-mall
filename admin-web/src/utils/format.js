@@ -20,6 +20,34 @@ export function formatMetric(value, unit = '') {
   return `${value}${unit}`
 }
 
+/**
+ * 看板「交易指标」取值。口径见 docs/project-status.md 中饶定下的三条规则：
+ * 今日销售额按 `paid_at` 汇总（整数分）、今日订单数按 `created_at` 统计、
+ * 待处理售后统计所有 `PENDING`。三项都由后端 `stats/overview` 给。
+ *
+ * 三种降级要分清楚，否则演示时最容易被问住：
+ * - 总览接口没拿到 → 「—」（不是 0，也不是「未接入」）；
+ * - 接口正常但没这个字段 → 有回退来源就用回退值，否则「未接入」；
+ * - 字段返回 0 → 照实显示 0（0 笔 / ¥0.00，表示今天真的没有）。
+ */
+export function formatDashboardMetric({
+  type = 'count',
+  overviewLoaded,
+  fieldPresent,
+  value,
+  fallbackValue = null,
+  unit = ' 笔',
+}) {
+  const present = (raw) => raw !== null && raw !== undefined
+  const render = (raw) => (type === 'money' ? formatPrice(raw) : formatMetric(raw, unit))
+
+  if (overviewLoaded && fieldPresent && present(value)) return render(value)
+  // 回退来源（如售后列表 total）与总览是两条路，总览挂了也可能拿得到
+  if (present(fallbackValue)) return render(fallbackValue)
+  if (!overviewLoaded) return '—'
+  return '未接入'
+}
+
 /** 时间：ISO 8601 带时区字符串 */
 export function formatTime(value) {
   if (!value) return '-'

@@ -133,6 +133,10 @@ export function createEmptyOverviewStats() {
     low_stock_count: null,
     category_count: null,
     address_count: null,
+    // 2026-12-02 统一定口径后由后端新增，未交付前为 null（页面按「未接入」展示）
+    today_sales_amount_cent: null,
+    today_order_count: null,
+    pending_after_sale_count: null,
   }
 }
 
