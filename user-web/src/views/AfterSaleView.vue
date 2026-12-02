@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import EmptyState from '@/components/EmptyState.vue'
 import { createAfterSale, fetchAfterSales, fetchOrderDetail, fetchOrders } from '@/api/order'
-import { AFTER_SALE_STATUS_TEXT, formatCent, ORDER_STATUS } from '@/config/api'
+import { AFTER_SALE_STATUS, AFTER_SALE_STATUS_TEXT, formatCent, ORDER_STATUS } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 
 const route = useRoute()
@@ -27,6 +27,13 @@ const availableOrders = computed(() =>
     (order) => order.status === ORDER_STATUS.COMPLETED && !order.after_sale
   )
 )
+
+/** 审核结论用不同底色区分：待审核待处理、已退款通过、已驳回不通过 */
+function statusClass(status) {
+  if (status === AFTER_SALE_STATUS.REFUNDED) return 'tag--on'
+  if (status === AFTER_SALE_STATUS.REJECTED) return 'tag--danger'
+  return 'tag--warn'
+}
 
 async function loadOrderOptions(rawId, expectedIsDemo) {
   if (rawId === undefined) {
@@ -180,19 +187,19 @@ watch(() => route.query.order_id, load, { immediate: true })
       <div v-for="record in records" :key="record.id" class="record">
         <div class="row">
           <span class="muted">{{ record.order_no || orderNo(record.order_id) }}</span>
-          <span class="tag tag--warn">{{ AFTER_SALE_STATUS_TEXT[record.status] || record.status }}</span>
+          <span class="tag" :class="statusClass(record.status)">{{ AFTER_SALE_STATUS_TEXT[record.status] || record.status }}</span>
         </div>
         <p class="record__reason">{{ record.reason }}</p>
         <div class="row muted">
           <span>{{ record.created_at?.replace('T', ' ').slice(0, 19) }}</span>
+          <span v-if="record.resolved_at">
+            {{ record.resolved_at.replace('T', ' ').slice(5, 16) }} 已处理
+          </span>
           <span v-if="record.refunded_amount_cent !== null">
             退款 ¥{{ formatCent(record.refunded_amount_cent) }}
           </span>
         </div>
       </div>
-      <p class="muted note">
-        售后状态枚举（{{ Object.values(AFTER_SALE_STATUS_TEXT).join(' / ') }}）为谢的草案，未定稿
-      </p>
     </div>
   </div>
 </template>
@@ -206,11 +213,6 @@ watch(() => route.query.order_id, load, { immediate: true })
 .record__reason {
   margin: 8px 0;
   font-size: 13px;
-  line-height: 1.6;
-}
-
-.note {
-  padding: 0 12px 12px;
   line-height: 1.6;
 }
 </style>
