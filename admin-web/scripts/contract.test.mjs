@@ -22,6 +22,7 @@ import {
   SHIP_FIELD_MAX_LENGTH,
 } from '../src/utils/domain.js'
 import {
+  AFTER_SALE_STATUS,
   centToYuan,
   cleanQueryParams,
   formatMetric,
@@ -473,5 +474,35 @@ test('source tree has no duplicate root src directory and no calls to unimplemen
         `${path.relative(adminWebRoot, file)} should not contain ${pattern}`
       )
     }
+  }
+})
+
+test('after-sale status labels stay aligned with the schema comment and user-web', () => {
+  // 同一笔售后申请在两端展示时不能一个叫「待审核」、一个叫「待处理」。
+  // 文案的单一来源取 after_sale_request.status 的库注释，用户端也应与之相同。
+  const schema = fs.readFileSync(path.join(repoRoot, 'docs/database/sql/schema.sql'), 'utf8')
+  const table = schema.slice(schema.indexOf('CREATE TABLE after_sale_request'))
+  const statusLine = table.split(/\r?\n/).find((line) => line.trimStart().startsWith('status '))
+  assert.ok(statusLine, 'after_sale_request.status 行应存在')
+  const fromSchema = new Map(
+    [...statusLine.matchAll(/([\u4e00-\u9fa5]+)\s+(PENDING|REJECTED|REFUNDED)/g)].map((m) => [m[2], m[1]])
+  )
+  assert.equal(fromSchema.size, 3, `库注释应覆盖三个状态：${statusLine}`)
+
+  for (const [code, label] of fromSchema) {
+    assert.equal(
+      AFTER_SALE_STATUS[code]?.text,
+      label,
+      `${code} 的后台文案应与 after_sale_request.status 注释一致`
+    )
+  }
+
+  const userWebApi = fs.readFileSync(path.join(repoRoot, 'user-web/src/config/api.js'), 'utf8')
+  const fromUserWeb = new Map(
+    [...userWebApi.matchAll(/\[AFTER_SALE_STATUS\.(\w+)\]\s*:\s*'([^']+)'/g)].map((m) => [m[1], m[2]])
+  )
+  assert.equal(fromUserWeb.size, 3, '用户端售后状态文案应覆盖三个状态')
+  for (const [code, label] of fromUserWeb) {
+    assert.equal(AFTER_SALE_STATUS[code]?.text, label, `${code} 的后台文案应与用户端一致`)
   }
 })

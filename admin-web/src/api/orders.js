@@ -2,7 +2,9 @@ import request from './request'
 
 /**
  * 管理端订单分页列表：GET /api/v1/admin/orders
- * 支持 keyword（订单号 / 收货人模糊匹配）、status、page、page_size。
+ * 支持 keyword（订单号 / 收货人模糊匹配）、status、user_id（下单用户正整数 ID）、
+ * page、page_size。user_id 为 null 时不带该参数，归一化见 utils/domain.js 的
+ * normalizeUserIdFilter。
  */
 export function listOrders(params, config = {}) {
   return request.get('/admin/orders', { params, ...config })
