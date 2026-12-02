@@ -119,6 +119,8 @@ export const orders = [
     carrier_name: null,
     tracking_no: null,
     created_at: '2026-11-20T10:00:00+08:00',
+    // 与 seed.sql 同口径：待支付订单的截止时间取「载入时刻 + 3 分钟」，演示里才有倒计时可看
+    payment_expires_at: new Date(Date.now() + 3 * 60 * 1000).toISOString(),
     paid_at: null,
     shipped_at: null,
     received_at: null
