@@ -86,7 +86,6 @@ function loadMore() {
 onMounted(async () => {
   try {
     categories.value = await fetchCategories()
-    activeId.value = categories.value[0]?.id || null
   } catch (error) {
     toast.error(error?.message || '分类加载失败')
   }
@@ -97,6 +96,7 @@ onMounted(async () => {
 <template>
   <div class="page category">
     <aside class="category__side">
+      <h1>商品分类</h1>
       <button
         class="category__item"
         :class="{ 'is-active': activeId === null }"
@@ -117,7 +117,7 @@ onMounted(async () => {
       </button>
     </aside>
 
-    <main class="category__main">
+    <section class="category__main">
       <!-- 二级分类：只有当前一级分类真的有子分类时才出现 -->
       <div v-if="subCategories.length" class="category__subs">
         <button
@@ -159,47 +159,68 @@ onMounted(async () => {
       </div>
 
       <EmptyState v-if="!loading && !products.length" text="该分类暂无商品" />
-      <ProductCard v-for="product in products" :key="product.id" :product="product" />
+      <div class="product-grid">
+        <ProductCard v-for="product in products" :key="product.id" :product="product" />
+      </div>
       <div v-if="products.length < total" class="category__more">
         <button class="btn btn--plain btn--sm" type="button" :disabled="loading" @click="loadMore">
           {{ loading ? '加载中…' : '加载更多' }}
         </button>
       </div>
       <div v-else-if="products.length" class="category__end muted">已全部加载（{{ total }} 件）</div>
-    </main>
+    </section>
   </div>
 </template>
 
 <style scoped>
 .category {
   display: flex;
-  min-height: 100vh;
-  background: #fff;
+  align-items: flex-start;
+  gap: 28px;
 }
 
 .category__side {
+  position: sticky;
+  top: 84px;
   flex: none;
-  width: 88px;
-  background: #f7f8fa;
-  border-right: 1px solid #ebedf0;
+  width: 210px;
+  background: var(--color-surface);
+  padding: 16px 12px;
+  border-radius: 24px;
+}
+
+.category__side h1 {
+  margin: 4px 12px 14px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text);
 }
 
 .category__item {
   display: block;
   width: 100%;
-  padding: 14px 8px;
+  padding: 10px 14px;
+  margin-bottom: 4px;
+  text-align: left;
+  border-radius: 999px;
   border: 0;
   background: transparent;
-  color: #646566;
+  color: var(--color-text-secondary);
   font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.category__item:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
 }
 
 .category__item.is-active {
-  background: #fff;
-  color: #ee0a24;
+  background: var(--color-tint);
+  color: var(--color-primary);
   font-weight: 600;
-  box-shadow: inset 3px 0 0 #ee0a24;
 }
 
 .category__main {
@@ -209,67 +230,105 @@ onMounted(async () => {
 
 .category__subs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  padding: 10px 12px 0;
-  overflow-x: auto;
+  padding: 0 0 14px;
 }
 
 .chip {
   flex: none;
-  padding: 5px 12px;
-  border: 1px solid #ebedf0;
-  border-radius: 14px;
+  padding: 6px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
   background: #fff;
-  color: #646566;
+  color: var(--color-text-secondary);
   font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.chip:hover {
+  background: var(--color-surface);
+  color: var(--color-text);
 }
 
 .chip.is-active {
-  border-color: #ee0a24;
-  background: #fff1f0;
-  color: #ee0a24;
+  border-color: var(--color-primary);
+  background: var(--color-tint);
+  color: var(--color-primary);
+  font-weight: 600;
 }
 
 .category__sort {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 12px;
-  border-bottom: 1px solid #f2f3f5;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--color-surface);
   font-size: 12px;
   overflow-x: auto;
 }
 
 .sort-btn {
   flex: none;
-  padding: 3px 8px;
+  padding: 5px 12px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 999px;
   background: transparent;
-  color: #646566;
+  color: var(--color-text-secondary);
   font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.sort-btn:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
 }
 
 .sort-btn.is-active {
-  background: #fff1f0;
-  color: #ee0a24;
+  background: #fff;
+  color: var(--color-primary);
   font-weight: 600;
+  box-shadow: 0 1px 4px rgba(32, 33, 36, 0.08);
 }
 
 .category__hint {
-  padding: 8px 12px 0;
-  font-size: 12px;
+  padding: 14px 2px 18px;
+  font-size: 13px;
 }
 
-.category__more {
-  padding: 14px;
-  text-align: center;
-}
-
+.category__more,
 .category__end {
-  padding: 14px;
+  padding: 24px 14px 8px;
   text-align: center;
+}
+
+@media (max-width: 780px) {
+  .category {
+    flex-direction: column;
+  }
+
+  .category__side {
+    position: static;
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .category__side h1 {
+    width: 100%;
+    margin-bottom: 6px;
+  }
+
+  .category__item {
+    width: auto;
+    margin-bottom: 0;
+  }
 }
 </style>

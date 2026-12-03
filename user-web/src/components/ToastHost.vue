@@ -5,7 +5,7 @@ const { toasts } = useToast()
 </script>
 
 <template>
-  <div class="toast-host">
+  <div class="toast-host" aria-live="polite">
     <transition-group name="toast">
       <div
         v-for="toast in toasts"
@@ -14,6 +14,7 @@ const { toasts } = useToast()
         :class="`toast--${toast.type}`"
       >
         {{ toast.message }}
+        <RouterLink v-if="toast.action" class="toast-link" :to="toast.action.to">{{ toast.action.label }} →</RouterLink>
       </div>
     </transition-group>
   </div>
@@ -44,8 +45,10 @@ const { toasts } = useToast()
   word-break: break-all;
 }
 
+.toast-link { margin-left: 12px; pointer-events: auto; text-decoration: underline; }
+
 .toast--success {
-  background: rgba(7, 193, 96, 0.95);
+  background: var(--color-text);
 }
 
 .toast--error {

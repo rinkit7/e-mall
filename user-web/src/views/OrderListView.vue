@@ -233,8 +233,8 @@ onBeforeUnmount(stopTicker)
 }
 
 .tabs__item.is-active {
-  background: #ffecee;
-  color: #ee0a24;
+  background: var(--color-tint);
+  color: var(--color-primary);
   font-weight: 600;
 }
 
@@ -259,7 +259,7 @@ onBeforeUnmount(stopTicker)
   margin-top: 6px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: #ee0a24;
+  color: var(--color-primary);
 }
 
 .order__countdown.is-over {

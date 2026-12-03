@@ -1,144 +1,173 @@
 <script setup>
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
 import CoverThumb from './CoverThumb.vue'
-import { formatCent, hasOriginalPrice, isSoldOut, PRODUCT_STATUS } from '@/config/api'
+import AddToCartButton from './AddToCartButton.vue'
+import { formatCent, hasOriginalPrice } from '@/config/api'
 
 const props = defineProps({
   product: { type: Object, required: true },
-  /** 推荐理由（仅推荐位传入，取值见 docs/api/user-web-recommendation.md） */
   reason: { type: String, default: '' }
 })
 
-const router = useRouter()
-
-const offSale = computed(() => props.product.status === PRODUCT_STATUS.OFF_SALE)
-const soldOut = computed(() => isSoldOut(props.product))
-/** 朱 B2：original_price_cent 为 null 表示没有划线价 */
-const showOrigin = computed(() => hasOriginalPrice(props.product))
-
-function open() {
-  router.push(`/product/${props.product.id}`)
-}
+const discountPercent = computed(() => {
+  if (!hasOriginalPrice(props.product)) return 0
+  return Math.round((1 - props.product.price_cent / props.product.original_price_cent) * 100)
+})
 </script>
 
 <template>
-  <button class="card" type="button" @click="open">
-    <CoverThumb :url="product.cover_url" :size="72" />
-    <div class="card__body">
-      <div class="card__name">{{ product.name }}</div>
-      <div class="card__meta">
-        <span class="card__price">¥{{ formatCent(product.price_cent) }}</span>
-        <span v-if="showOrigin" class="card__origin">
-          ¥{{ formatCent(product.original_price_cent) }}
-        </span>
-        <span class="card__stock">库存 {{ product.stock_quantity }}</span>
+  <article class="card">
+    <RouterLink class="card__media" :to="`/product/${product.id}`">
+      <div class="card__image">
+        <CoverThumb :url="product.cover_url" fluid />
       </div>
-      <div v-if="product.sales_count" class="card__sales muted">已售 {{ product.sales_count }}</div>
-      <div v-if="reason" class="card__reason">{{ reason }}</div>
-      <div class="card__tags">
-        <!-- 售罄看库存，不是新增 SOLD_OUT 状态（朱的口径） -->
-        <span v-if="offSale" class="tag tag--off">已下架</span>
-        <span v-else-if="soldOut" class="tag tag--sold">已售罄</span>
-        <span v-else class="tag tag--on">在售</span>
+      <span v-if="reason" class="card__reason">{{ reason }}</span>
+      <span v-else-if="discountPercent >= 10" class="card__badge">立省 {{ discountPercent }}%</span>
+    </RouterLink>
+
+    <div class="card__content">
+      <RouterLink class="card__title-link" :to="`/product/${product.id}`">
+        <h3 class="card__name">{{ product.name }}</h3>
+      </RouterLink>
+
+      <div class="card__meta">
+        <span>库存 {{ product.stock_quantity }}</span>
+        <span v-if="product.sales_count"> · 已售 {{ product.sales_count }}</span>
+      </div>
+
+      <div class="card__footer">
+        <div class="card__prices">
+          <strong class="card__price">¥{{ formatCent(product.price_cent) }}</strong>
+          <del v-if="hasOriginalPrice(product)" class="card__origin">¥{{ formatCent(product.original_price_cent) }}</del>
+        </div>
+        <AddToCartButton :product="product" />
       </div>
     </div>
-  </button>
+  </article>
 </template>
 
 <style scoped>
 .card {
+  min-width: 0;
   display: flex;
-  gap: 12px;
-  width: 100%;
-  padding: 12px;
-  border: 0;
-  border-bottom: 1px solid #ebedf0;
-  background: #fff;
-  text-align: left;
-  cursor: pointer;
+  flex-direction: column;
 }
 
-.card__body {
+.card__media {
+  position: relative;
+  display: block;
+  padding: 14px;
+  border-radius: 24px;
+  background: var(--color-surface);
+  transition: background-color 0.2s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.card:hover .card__media {
+  background: var(--color-surface-hover);
+  box-shadow: 0 8px 24px rgba(60, 64, 67, 0.09);
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card__media,
+  .card:hover .card__media,
+  .card__image :deep(.cover__img) {
+    transition: none;
+    transform: none;
+  }
+}
+
+.card__image {
+  aspect-ratio: 4 / 3;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.card__image :deep(.cover__img) {
+  transition: transform 0.35s ease;
+}
+
+.card:hover .card__image :deep(.cover__img) {
+  transform: scale(1.04);
+}
+
+.card__reason,
+.card__badge {
+  position: absolute;
+  top: 22px;
+  left: 22px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(6px);
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(32, 33, 36, 0.08);
+}
+
+.card__reason {
+  color: var(--color-primary);
+}
+
+.card__badge {
+  color: var(--color-success);
+}
+
+.card__content {
   flex: 1;
-  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 4px 2px;
 }
 
 .card__name {
-  font-size: 14px;
-  font-weight: 500;
-  color: #323233;
+  margin: 0;
+  color: var(--color-text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  transition: color 0.16s ease;
+}
+
+.card__title-link:hover .card__name {
+  color: var(--color-primary);
 }
 
 .card__meta {
+  margin-top: 4px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.card__footer {
+  margin-top: auto;
+  padding-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card__prices {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  margin-top: 6px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .card__price {
-  color: #ee0a24;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 600;
+  color: var(--color-text);
 }
 
 .card__origin {
-  color: #969799;
+  color: var(--color-text-muted);
   font-size: 12px;
-  text-decoration: line-through;
-}
-
-.card__stock {
-  font-size: 12px;
-  color: #969799;
-}
-
-.card__sales {
-  margin-top: 2px;
-  font-size: 12px;
-}
-
-/* 推荐理由：推荐位卡片宽度有限，超长省略而不是换行撑高卡片 */
-.card__reason {
-  margin-top: 4px;
-  padding: 1px 6px;
-  max-width: 100%;
-  border-radius: 4px;
-  background: #fff3f3;
-  color: #ee0a24;
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.card__tags {
-  margin-top: 6px;
-}
-
-.tag {
-  display: inline-block;
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-size: 11px;
-}
-
-.tag--on {
-  background: #e8f7ef;
-  color: #07c160;
-}
-
-.tag--off {
-  background: #f2f3f5;
-  color: #969799;
-}
-
-.tag--sold {
-  background: #fff1e8;
-  color: #ff976a;
 }
 </style>

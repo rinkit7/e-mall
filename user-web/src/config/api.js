@@ -119,6 +119,9 @@ export function formatCent(cent) {
   return Number.isFinite(n) ? (n / 100).toFixed(2) : '0.00'
 }
 
+/** 购物车接口允许的单品累计数量上限。 */
+export const CART_QUANTITY_MAX = 9999
+
 /** 商品是否售罄（由库存判断，不是状态字段） */
 export function isSoldOut(product) {
   return Number(product?.stock_quantity) <= 0

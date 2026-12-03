@@ -131,7 +131,7 @@ onBeforeUnmount(() => request?.abort())
 <style scoped>
 .assistant-page {
   min-height: 100dvh;
-  background: #fbf7f6;
+  background: var(--color-bg);
 }
 
 .assistant-header {
@@ -154,7 +154,7 @@ onBeforeUnmount(() => request?.abort())
 }
 
 .assistant-back {
-  color: #75535a;
+  color: var(--color-text-secondary);
   white-space: nowrap;
 }
 
@@ -190,8 +190,8 @@ onBeforeUnmount(() => request?.abort())
   height: 42px;
   place-items: center;
   border-radius: 13px;
-  background: #fce6e9;
-  color: #a21a36;
+  background: var(--color-tint);
+  color: var(--color-primary);
   font-weight: 700;
 }
 
@@ -204,7 +204,7 @@ onBeforeUnmount(() => request?.abort())
 .assistant-status,
 .assistant-hint {
   margin: 0;
-  color: #72646a;
+  color: var(--color-text-secondary);
 }
 
 .assistant-suggestions,
@@ -220,14 +220,14 @@ onBeforeUnmount(() => request?.abort())
   border: 1px solid #ebc8cf;
   border-radius: 9px;
   background: #fff;
-  color: #9b1935;
+  color: var(--color-primary);
   font-size: 13px;
   cursor: pointer;
 }
 
 .assistant-suggestions button:hover,
 .assistant-links a:hover {
-  background: #fff1f3;
+  background: var(--color-bg);
 }
 
 .assistant-message {
@@ -237,18 +237,18 @@ onBeforeUnmount(() => request?.abort())
   padding: 9px 13px 11px;
   border: 1px solid #f0e3e3;
   border-radius: 3px 14px 14px;
-  background: #fff8f8;
+  background: var(--color-bg);
 }
 
 .assistant-message--user {
   margin-left: auto;
-  border-color: #edc7ce;
+  border-color: var(--color-border);
   border-radius: 14px 3px 14px 14px;
-  background: #fce8ec;
+  background: var(--color-tint);
 }
 
 .assistant-message__author {
-  color: #79575e;
+  color: var(--color-text-secondary);
   font-size: 12px;
 }
 
@@ -290,7 +290,7 @@ onBeforeUnmount(() => request?.abort())
   padding: 0 17px;
   border: 0;
   border-radius: 10px;
-  background: #b71b3b;
+  background: var(--color-primary);
   color: #fff;
   font-weight: 600;
   cursor: pointer;

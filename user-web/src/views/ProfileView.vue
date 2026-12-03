@@ -211,8 +211,8 @@ onMounted(() => {
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: #ffecee;
-  color: #ee0a24;
+  background: var(--color-tint);
+  color: var(--color-primary);
   font-size: 20px;
   font-weight: 600;
 }

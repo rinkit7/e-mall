@@ -17,30 +17,39 @@ const total = ref(0)
 const searched = ref(false)
 const loading = ref(false)
 const sort = ref(PRODUCT_SORT.DEFAULT)
+const page = ref(1)
+const submitted = ref('')
+let request = 0
 
-async function search(nextSort = sort.value) {
-  const value = keyword.value.trim()
+async function search(nextSort = sort.value, more = false) {
+  if (more && loading.value) return
+  const value = more ? submitted.value : keyword.value.trim()
   if (!value) {
     toast.error('请输入搜索关键词')
     return
   }
+  const sequence = ++request
+  const nextPage = more ? page.value + 1 : 1
   loading.value = true
   try {
     const data = await fetchProducts({
-      page: 1,
+      page: nextPage,
       page_size: 20,
       keyword: value,
       sort: nextSort
     })
-    products.value = data.list
+    if (sequence !== request) return
+    page.value = nextPage
+    submitted.value = value
+    products.value = more ? [...products.value, ...data.list] : data.list
     total.value = data.total
     searched.value = true
     // 关键词进 URL，方便返回和分享
     router.replace({ path: '/search', query: { keyword: value } })
   } catch (error) {
-    toast.error(error?.message || '搜索失败')
+    if (sequence === request) toast.error(error?.message || '搜索失败')
   } finally {
-    loading.value = false
+    if (sequence === request) loading.value = false
   }
 }
 
@@ -60,10 +69,12 @@ function selectSort(value) {
 
 <template>
   <div class="page">
+    <h1>搜索商品</h1>
     <div class="search-bar">
       <input
         v-model="keyword"
         class="search-bar__input"
+        aria-label="搜索商品名称"
         type="search"
         placeholder="搜索商品名称"
         @keyup.enter="search()"
@@ -91,64 +102,105 @@ function selectSort(value) {
       text="没有找到相关商品"
       hint="换个关键词试试，或到分类页浏览全部商品"
     />
-    <div v-else-if="searched" class="section">
-      <div class="section__title">
+    <div v-else-if="searched" class="result-section">
+      <div class="result-title">
         <span>搜索结果</span>
         <span class="muted">共 {{ total }} 件</span>
       </div>
-      <ProductCard v-for="product in products" :key="product.id" :product="product" />
+      <div class="product-grid">
+        <ProductCard v-for="product in products" :key="product.id" :product="product" />
+      </div>
+      <button v-if="products.length < total" class="btn btn--plain more" :disabled="loading" @click="search(sort, true)">加载更多</button>
     </div>
     <EmptyState v-else text="输入关键词开始搜索" />
   </div>
 </template>
 
 <style scoped>
+h1 {
+  margin: 0 0 16px;
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.result-title {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin: 24px 0 16px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.more {
+  display: flex;
+  margin: 24px auto;
+}
+
 .search-bar {
   display: flex;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: 10px;
+  padding: 8px 8px 8px 18px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  max-width: 640px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.search-bar:focus-within {
   background: #fff;
-  border-bottom: 1px solid #ebedf0;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.14);
 }
 
 .search-bar__input {
   flex: 1;
-  padding: 7px 12px;
-  border: 1px solid #ebedf0;
-  border-radius: 999px;
-  background: #f7f8fa;
-  font-size: 13px;
+  min-width: 0;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 14px;
 }
 
 .search-bar__input:focus {
   outline: none;
-  border-color: #ffb3bd;
-  background: #fff;
 }
 
 .search-sort {
   display: flex;
-  gap: 6px;
-  padding: 8px 12px;
-  background: #fff;
-  border-bottom: 1px solid #f2f3f5;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--color-surface);
   overflow-x: auto;
 }
 
 .sort-btn {
   flex: none;
-  padding: 3px 8px;
+  padding: 5px 12px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 999px;
   background: transparent;
-  color: #646566;
+  color: var(--color-text-secondary);
   font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.sort-btn:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
 }
 
 .sort-btn.is-active {
-  background: #fff1f0;
-  color: #ee0a24;
+  background: #fff;
+  color: var(--color-primary);
   font-weight: 600;
+  box-shadow: 0 1px 4px rgba(32, 33, 36, 0.08);
 }
 </style>

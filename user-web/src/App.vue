@@ -22,9 +22,9 @@ const showMockTip = computed(() => MOCK_FALLBACK && usingMock.value)
   top: 0;
   z-index: 20;
   padding: 3px 10px;
-  background: #fffbe8;
-  border-bottom: 1px solid #ffe58f;
-  color: #ad8b00;
+  background: #f5f5f7;
+  border-bottom: 1px solid #dedee3;
+  color: #66666b;
   font-size: 11px;
   line-height: 1.6;
   text-align: center;

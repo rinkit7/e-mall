@@ -3,227 +3,334 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ProductCard from '@/components/ProductCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import ShopIcon from '@/components/ShopIcon.vue'
 import AssistantWidget from '@/components/AssistantWidget.vue'
+import heroPhoto from '@/assets/campus-studio.webp'
 import { fetchCategories, fetchProducts } from '@/api/product'
 import { fetchRecommendations } from '@/api/recommendation'
 import { useToast } from '@/composables/useToast'
 
 const router = useRouter()
 const toast = useToast()
-
+const keyword = ref('')
 const categories = ref([])
 const products = ref([])
-const loading = ref(false)
-const activeCategory = ref(0)
-const assistantWidget = ref()
-
-/**
- * 「猜你喜欢」：走饶的混合推荐接口（GET /recommendations）。
- * 未登录按游客返回热门推荐，登录后按本人购买与加购偏好个性化排序。
- */
 const recommendations = ref([])
-const recommendLoading = ref(false)
+const loading = ref(true)
+const activeCategory = ref(0)
+let request = 0
 
-/** 首页「猜你喜欢」最多展示 4 件，并与下方商品列表去重，避免同一批商品及图片在首页重复出现 */
-const featuredRecommendations = computed(() => recommendations.value.slice(0, 4))
 const displayedProducts = computed(() => {
-  if (activeCategory.value !== 0 || !featuredRecommendations.value.length) {
-    return products.value
-  }
-  const featuredIds = new Set(featuredRecommendations.value.map((item) => item.id))
-  const rest = products.value.filter((item) => !featuredIds.has(item.id))
-  return rest.length ? rest : products.value
+  if (activeCategory.value) return products.value
+  const featuredIds = new Set(recommendations.value.map((item) => item.id))
+  return products.value.filter((item) => !featuredIds.has(item.id))
 })
 
-async function loadRecommendations() {
-  recommendLoading.value = true
-  try {
-    recommendations.value = (await fetchRecommendations(6)) || []
-  } catch (error) {
-    // 推荐位失败不打断首页主流程，静默降级为空
-    recommendations.value = []
-  } finally {
-    recommendLoading.value = false
-  }
+function search() {
+  const term = keyword.value.trim()
+  router.push({ path: '/search', query: term ? { keyword: term } : {} })
 }
 
-async function load() {
+async function pickCategory(id) {
+  activeCategory.value = id
+  const sequence = ++request
   loading.value = true
   try {
-    const [cats, page] = await Promise.all([
-      fetchCategories(),
-      fetchProducts({ page: 1, page_size: 20, category_id: activeCategory.value || undefined })
-    ])
-    categories.value = cats || []
-    products.value = page?.list || []
+    const page = await fetchProducts({ page: 1, page_size: 30, category_id: id || undefined })
+    if (sequence === request) products.value = page.list
   } catch (error) {
-    toast.error(error?.message || '商品加载失败')
+    if (sequence === request) {
+      products.value = []
+      toast.error(error?.message || '商品加载失败')
+    }
   } finally {
-    loading.value = false
+    if (sequence === request) loading.value = false
   }
-}
-
-function pickCategory(id) {
-  activeCategory.value = activeCategory.value === id ? 0 : id
-  load()
 }
 
 onMounted(() => {
-  load()
-  loadRecommendations()
+  pickCategory(0)
+  fetchCategories().then((list) => { categories.value = list || [] }).catch(() => toast.error('分类加载失败'))
+  fetchRecommendations(6).then((list) => { recommendations.value = (list || []).slice(0, 4) }).catch(() => {})
 })
 </script>
 
 <template>
-  <div class="page">
-    <header class="home-header">
-      <div class="home-header__title">校园购物</div>
-      <button class="home-header__search" type="button" @click="router.push('/search')">
-        搜索商品
-      </button>
-      <button class="home-header__assistant" type="button" @click="assistantWidget?.open()">
-        AI 客服
-      </button>
+  <div class="page storefront">
+    <header class="market-hero">
+      <div class="market-hero__body">
+        <span class="hero-eyebrow">2026 校园新学期精选</span>
+        <h1>更顺手的装备，<br />更专注的校园日常。</h1>
+        <p class="hero-lead">
+          严选护眼文具、宿舍静音外设与日常收纳好物，校内驿站直达，伴你轻松应对每一次课堂与复习。
+        </p>
+
+        <form role="search" class="market-search" @submit.prevent="search">
+          <ShopIcon name="search" :size="17" />
+          <input v-model="keyword" type="search" placeholder="搜索商品名称，如中性笔、台灯、耳机…" aria-label="搜索商品名称" />
+          <button type="submit">搜索</button>
+        </form>
+
+        <div class="hero-links">
+          <RouterLink to="/category" class="btn btn--primary">浏览全部分类</RouterLink>
+          <RouterLink to="/assistant" class="btn btn--plain">问问 AI 导购 <ShopIcon name="arrow" :size="15" /></RouterLink>
+        </div>
+      </div>
+
+      <div class="market-hero__stage">
+        <img :src="heroPhoto" alt="校园桌面精选好物" width="1280" height="853" fetchpriority="high" class="market-hero__photo" />
+      </div>
     </header>
 
-    <div class="category-bar">
-      <button
-        class="category-bar__item"
-        :class="{ 'is-active': activeCategory === 0 }"
-        type="button"
-        @click="pickCategory(0)"
-      >
-        全部
-      </button>
-      <button
-        v-for="category in categories"
-        :key="category.id"
-        class="category-bar__item"
-        :class="{ 'is-active': activeCategory === category.id }"
-        type="button"
-        @click="pickCategory(category.id)"
-      >
-        {{ category.name }}
-      </button>
-    </div>
-
-    <!-- 猜你喜欢：饶的混合推荐接口，未登录为热门推荐，登录后按偏好个性化 -->
-    <div class="section">
-      <div class="section__title">
-        <span>猜你喜欢</span>
-        <span class="muted">智能推荐</span>
-      </div>
-      <div v-if="featuredRecommendations.length" class="recommend">
-        <div v-for="product in featuredRecommendations" :key="product.id" class="recommend__item">
-          <ProductCard :product="product" :reason="product.reason" />
+    <section v-if="recommendations.length" class="shelf">
+      <div class="shelf-title">
+        <div>
+          <h2>猜你喜欢</h2>
+          <p class="shelf-sub">根据校园热销与你的浏览偏好为你挑选</p>
         </div>
       </div>
-      <div v-else class="section__body">
-        <div class="recommend-placeholder">
-          {{ recommendLoading ? '推荐加载中…' : '暂无可推荐的商品' }}
+      <div class="product-grid recommend">
+        <ProductCard v-for="product in recommendations" :key="product.id" :product="product" :reason="product.reason" />
+      </div>
+    </section>
+
+    <section class="shelf">
+      <div class="shelf-title">
+        <div>
+          <h2>发现校园好物</h2>
+          <p class="shelf-sub">按分类快速筛选，全部商品支持校内便捷配送</p>
         </div>
+        <RouterLink to="/category" class="shelf-more">全部商品 <ShopIcon name="arrow" :size="15" /></RouterLink>
       </div>
-    </div>
 
-    <div class="section">
-      <div class="section__title">
-        <span>{{ activeCategory === 0 ? '更多商品' : '商品' }}</span>
-        <span class="muted">共 {{ displayedProducts.length }} 件</span>
+      <div class="category-bar" aria-label="按分类浏览">
+        <button class="category-bar__item" :aria-pressed="!activeCategory" @click="pickCategory(0)">全部</button>
+        <button
+          v-for="category in categories"
+          :key="category.id"
+          class="category-bar__item"
+          :aria-pressed="activeCategory === category.id"
+          @click="pickCategory(category.id)"
+        >
+          {{ category.name }}
+        </button>
       </div>
-      <EmptyState v-if="!loading && !displayedProducts.length" text="该分类下暂无商品" />
-      <ProductCard v-for="product in displayedProducts" :key="product.id" :product="product" />
-    </div>
 
-    <AssistantWidget ref="assistantWidget" />
+      <p v-if="loading" class="muted" role="status">正在加载商品…</p>
+      <div v-else-if="displayedProducts.length" class="product-grid">
+        <ProductCard v-for="product in displayedProducts" :key="product.id" :product="product" />
+      </div>
+      <EmptyState v-else :text="products.length ? '当前商品已在推荐区展示' : '当前分类暂无商品'" />
+    </section>
+
+    <AssistantWidget />
   </div>
 </template>
 
 <style scoped>
-.page {
-  padding-bottom: 80px;
+.market-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 32px;
+  padding: clamp(28px, 4.5vw, 56px);
+  border-radius: 28px;
+  background: linear-gradient(135deg, #f3f6fc 0%, #e8f0fe 100%);
 }
 
-.home-header {
+.market-hero__body {
+  min-width: 0;
+}
+
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(32, 33, 36, 0.06);
+}
+
+h1,
+h2 {
+  margin: 0;
+  color: var(--color-text);
+}
+
+h1 {
+  margin-top: 16px;
+  font-size: clamp(32px, 3.6vw, 48px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.hero-lead {
+  margin: 14px 0 0;
+  max-width: 460px;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.market-search {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
+  gap: 10px;
+  max-width: 450px;
+  padding: 5px 5px 5px 16px;
+  margin: 24px 0 18px;
+  border-radius: 999px;
   background: #fff;
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.home-header__title {
-  font-size: 17px;
-  font-weight: 700;
+.market-search:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.14);
 }
 
-.home-header__search {
+.market-search input {
   flex: 1;
   min-width: 0;
-  padding: 7px 12px;
-  border: 1px solid #ebedf0;
-  border-radius: 999px;
-  background: #f7f8fa;
-  color: #969799;
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
+  background: transparent;
+  border: 0;
+  color: var(--color-text);
+  font: inherit;
 }
 
-.home-header__assistant {
-  flex-shrink: 0;
-  padding: 6px 12px;
-  border: 1px solid #f8ccd4;
+.market-search input:focus {
+  outline: none;
+}
+
+.market-search button {
+  border: 0;
   border-radius: 999px;
-  color: #b71936;
-  background: #fff3f5;
+  padding: 9px 20px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.market-search button:hover {
+  background: var(--color-primary-hover);
+}
+
+.hero-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.market-hero__stage {
+  border-radius: 22px;
+  overflow: hidden;
+  background: #fff;
+  aspect-ratio: 4 / 3;
+  box-shadow: 0 14px 36px rgba(32, 33, 36, 0.1);
+}
+
+.market-hero__photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.shelf {
+  margin-top: 52px;
+}
+
+.shelf-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.shelf-title h2 {
+  font-size: 26px;
+  line-height: 1.25;
   font-weight: 600;
+}
+
+.shelf-sub {
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.shelf-more {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 500;
   white-space: nowrap;
+}
+
+.shelf-more:hover {
+  text-decoration: underline;
 }
 
 .category-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  padding: 8px 12px;
-  overflow-x: auto;
-  background: #fff;
-  border-top: 1px solid #f2f3f5;
+  margin-bottom: 24px;
 }
 
 .category-bar__item {
-  flex: none;
-  padding: 4px 12px;
-  border: 1px solid #ebedf0;
+  border: 1px solid var(--color-border);
   border-radius: 999px;
   background: #fff;
-  color: #646566;
-  font-size: 12px;
+  padding: 7px 16px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
-.category-bar__item.is-active {
-  border-color: #ee0a24;
-  background: #ffecee;
-  color: #ee0a24;
+.category-bar__item:hover {
+  background: var(--color-surface);
+  color: var(--color-text);
 }
 
-.recommend-placeholder {
-  padding: 22px 12px;
-  border: 1px dashed #dcdee0;
-  border-radius: 8px;
-  color: #c8c9cc;
-  font-size: 12px;
-  text-align: center;
+.category-bar__item[aria-pressed='true'] {
+  background: var(--color-tint);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+  font-weight: 600;
 }
 
 .recommend {
-  display: flex;
-  gap: 10px;
-  padding: 10px 12px 4px;
-  overflow-x: auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.recommend__item {
-  flex: none;
-  width: 152px;
+@media (max-width: 960px) {
+  .market-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .recommend {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .recommend {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

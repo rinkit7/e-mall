@@ -1,9 +1,20 @@
 :root {
-  --color-primary: #ee0a24;
-  --color-text: #323233;
-  --color-text-secondary: #646566;
-  --color-border: #ebedf0;
-  --color-bg: #f7f8fa;
+  --color-primary: #1a73e8;
+  --color-primary-hover: #1765cc;
+  --color-tint: #e8f0fe;
+  --color-danger: #d93025;
+  --color-success: #137333;
+  --color-success-tint: #e6f4ea;
+  --color-warn: #b06000;
+  --color-warn-tint: #fef7e0;
+  --color-text: #202124;
+  --color-text-secondary: #5f6368;
+  --color-text-muted: #80868b;
+  --color-border: #dadce0;
+  --color-border-subtle: #e8eaed;
+  --color-surface: #f8f9fa;
+  --color-surface-hover: #f1f3f4;
+  --color-bg: #ffffff;
 }
 
 * {
@@ -19,8 +30,8 @@ body {
 body {
   background: var(--color-bg);
   color: var(--color-text);
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei',
-    'Helvetica Neue', Arial, sans-serif;
+  font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -38,46 +49,73 @@ button {
 /* ---------------- 通用布局 ---------------- */
 
 .page {
-  min-height: 100vh;
+  min-height: calc(100vh - 150px);
   background: var(--color-bg);
+}
+
+.auth {
+  max-width: 460px;
+  margin: 7vh auto;
+  padding: 36px 40px;
+  background: #fff;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 24px;
+  box-shadow: 0 8px 30px rgba(60, 64, 67, 0.08);
+}
+
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(248px, 100%), 1fr));
+  align-items: stretch;
+  gap: 24px 20px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .page-header {
   position: sticky;
-  top: 0;
+  top: 60px;
   z-index: 10;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 12px;
-  background: #fff;
-  border-bottom: 1px solid var(--color-border);
+  gap: 12px;
+  height: 54px;
+  padding: 0 4px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--color-border-subtle);
+  margin-bottom: 16px;
 }
 
 .page-header__title {
   flex: 1;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
+  color: var(--color-text);
 }
 
 .section {
-  margin-top: 10px;
+  border-radius: 24px;
+  margin-top: 16px;
   background: #fff;
+  border: 1px solid var(--color-border-subtle);
 }
 
 .section__title {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 12px 0;
-  font-size: 13px;
+  padding: 18px 22px 0;
+  font-size: 15px;
   font-weight: 600;
   color: var(--color-text);
 }
 
 .section__body {
-  padding: 12px;
+  padding: 20px 22px;
 }
 
 /* ---------------- 按钮 ---------------- */
@@ -86,18 +124,21 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 8px 16px;
+  gap: 6px;
+  padding: 9px 20px;
   border: 1px solid transparent;
   border-radius: 999px;
   background: #fff;
-  color: var(--color-text-secondary);
+  color: var(--color-text);
   font-size: 13px;
-  line-height: 1.2;
+  font-weight: 500;
+  line-height: 1.25;
   cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .btn:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -106,8 +147,20 @@ button {
   color: #fff;
 }
 
+.btn--primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  box-shadow: 0 1px 3px rgba(26, 115, 232, 0.35);
+}
+
 .btn--plain {
   border-color: var(--color-border);
+  color: var(--color-text);
+  background: #fff;
+}
+
+.btn--plain:hover:not(:disabled) {
+  background: var(--color-surface);
+  border-color: #bdc1c6;
 }
 
 .btn--block {
@@ -116,39 +169,42 @@ button {
 }
 
 .btn--sm {
-  padding: 5px 12px;
+  padding: 6px 14px;
   font-size: 12px;
 }
 
 /* ---------------- 表单 ---------------- */
 
 .field {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .field__label {
   display: block;
   margin-bottom: 6px;
   font-size: 13px;
+  font-weight: 500;
   color: var(--color-text-secondary);
 }
 
 .input,
 .textarea {
   width: 100%;
-  padding: 9px 10px;
+  padding: 10px 14px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: 12px;
   background: #fff;
   color: var(--color-text);
   font-family: inherit;
   font-size: 14px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .input:focus,
 .textarea:focus {
   outline: none;
-  border-color: #ffb3bd;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.14);
 }
 
 .textarea {
@@ -159,58 +215,60 @@ button {
 .field__hint {
   margin-top: 4px;
   font-size: 12px;
-  color: #969799;
+  color: var(--color-text-muted);
 }
 
 .field__error {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--color-primary);
+  color: var(--color-danger);
 }
 
 /* ---------------- 标签 ---------------- */
 
 .tag {
-  display: inline-block;
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .tag--on {
-  background: #e8f7ef;
-  color: #07c160;
+  background: var(--color-success-tint);
+  color: var(--color-success);
 }
 
 .tag--off {
-  background: #f2f3f5;
-  color: #969799;
+  background: var(--color-surface-hover);
+  color: var(--color-text-secondary);
 }
 
 .tag--warn {
-  background: #fff1e8;
-  color: #ff976a;
+  background: var(--color-warn-tint);
+  color: var(--color-warn);
 }
 
 .tag--info {
-  background: #eef3ff;
-  color: #4b7bec;
+  background: var(--color-tint);
+  color: var(--color-primary);
 }
 
 .tag--danger {
-  background: #ffecee;
-  color: var(--color-primary);
+  background: #fce8e6;
+  color: var(--color-danger);
 }
 
 /* ---------------- 其它 ---------------- */
 
 .muted {
-  color: #969799;
+  color: var(--color-text-secondary);
   font-size: 12px;
 }
 
 .price {
-  color: var(--color-primary);
+  color: var(--color-text);
   font-weight: 600;
 }
 
@@ -224,10 +282,10 @@ button {
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .divider {
   height: 1px;
-  background: var(--color-border);
+  background: var(--color-border-subtle);
 }

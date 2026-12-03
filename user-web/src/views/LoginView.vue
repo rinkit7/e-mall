@@ -104,11 +104,6 @@ async function submit() {
 </template>
 
 <style scoped>
-.auth {
-  min-height: 100vh;
-  padding: 56px 24px 24px;
-  background: #fff;
-}
 
 .auth__brand {
   font-size: 24px;
