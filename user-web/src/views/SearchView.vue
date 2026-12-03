@@ -117,56 +117,90 @@ function selectSort(value) {
 </template>
 
 <style scoped>
-h1 { margin: 0 0 12px; color: var(--color-text); }
-.result-title { display: flex; gap: 12px; align-items: baseline; margin: 20px 0 12px; font-weight: 650; }
-.more { display: flex; margin: 18px auto; }
+h1 {
+  margin: 0 0 16px;
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.result-title {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin: 24px 0 16px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.more {
+  display: flex;
+  margin: 24px auto;
+}
+
 .search-bar {
   display: flex;
-  gap: 8px;
-  padding: 16px;
-  border-radius: 12px;
+  gap: 10px;
+  padding: 8px 8px 8px 18px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  max-width: 640px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.search-bar:focus-within {
   background: #fff;
-  border-bottom: 1px solid #ebedf0;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.14);
 }
 
 .search-bar__input {
   flex: 1;
-  padding: 7px 12px;
-  border: 1px solid #ebedf0;
-  border-radius: 999px;
-  background: #f7f8fa;
-  font-size: 13px;
+  min-width: 0;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 14px;
 }
 
 .search-bar__input:focus {
   outline: none;
-  border-color: var(--color-primary);
-  background: #fff;
 }
 
 .search-sort {
   display: flex;
-  gap: 6px;
-  padding: 8px 12px;
-  background: #fff;
-  border-bottom: 1px solid #f2f3f5;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--color-surface);
   overflow-x: auto;
 }
 
 .sort-btn {
   flex: none;
-  padding: 3px 8px;
+  padding: 5px 12px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 999px;
   background: transparent;
-  color: #646566;
+  color: var(--color-text-secondary);
   font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.sort-btn:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
 }
 
 .sort-btn.is-active {
-  background: var(--color-tint);
+  background: #fff;
   color: var(--color-primary);
   font-weight: 600;
+  box-shadow: 0 1px 4px rgba(32, 33, 36, 0.08);
 }
 </style>

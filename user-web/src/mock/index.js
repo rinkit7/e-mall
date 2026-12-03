@@ -45,7 +45,9 @@ export const categories = [
   { id: 12, name: '本册', parent_id: 1 },
   { id: 2, name: '数码配件', parent_id: 0 },
   { id: 21, name: '音频设备', parent_id: 2 },
-  { id: 22, name: '桌面配件', parent_id: 2 }
+  { id: 22, name: '桌面配件', parent_id: 2 },
+  { id: 3, name: '生活日用', parent_id: 0 },
+  { id: 4, name: '运动户外', parent_id: 0 }
 ]
 
 /** sales_count 用于演示「销量」排序，original_price_cent 用于演示划线价 */
@@ -59,14 +61,14 @@ export const products = [
     price_cent: 1299,
     original_price_cent: 1599,
     stock_quantity: 100,
-    sales_count: 120,
+    sales_count: 128,
     status: 'ON_SALE'
   },
   {
     id: 2,
     category_id: 12,
     name: 'B5 笔记本 3 本装',
-    description: '胶装笔记本，80 页，适合课堂笔记。',
+    description: '加厚护眼米白纸，80 页胶装，适合课堂笔记与错题整理。',
     cover_url: '/images/products/notebook-b5.jpg',
     price_cent: 899,
     original_price_cent: 1199,
@@ -78,25 +80,37 @@ export const products = [
     id: 3,
     category_id: 21,
     name: '蓝牙耳机 校园版',
-    description: '单次续航 6 小时，支持通话。',
+    description: '单次续航 6 小时，清晰降噪通话，自习室与通勤皆宜。',
     cover_url: '/images/products/headset-campus.jpg',
     price_cent: 12900,
     original_price_cent: 15900,
     stock_quantity: 20,
-    sales_count: 17,
+    sales_count: 49,
     status: 'ON_SALE'
   },
   {
     id: 4,
     category_id: 22,
     name: '手机支架 折叠款',
-    description: '桌面折叠支架。',
+    description: '全铝合金桌面折叠支架，多角度调节看网课更舒适。',
     cover_url: '/images/products/phone-stand.jpg',
     price_cent: 1990,
     original_price_cent: null,
     stock_quantity: 30,
     sales_count: 5,
     status: 'OFF_SALE'
+  },
+  {
+    id: 5,
+    category_id: 1,
+    name: '校园限定 锦鲤书签礼盒',
+    description: '金属镂空锦鲤书签，期末限定款，仅此一件，售完即止。',
+    cover_url: '/images/products/bookmark-koi.jpg',
+    price_cent: 990,
+    original_price_cent: null,
+    stock_quantity: 1,
+    sales_count: 19,
+    status: 'ON_SALE'
   },
   {
     id: 6,
@@ -108,6 +122,18 @@ export const products = [
     original_price_cent: 1990,
     stock_quantity: 75,
     sales_count: 86,
+    status: 'ON_SALE'
+  },
+  {
+    id: 7,
+    category_id: 12,
+    name: '考研错题本 A4 活页夹',
+    description: '加厚磨砂可拆卸活页夹，附带 120 页横线与网格内芯。',
+    cover_url: '/images/products/binder-notebook.jpg',
+    price_cent: 1850,
+    original_price_cent: 2400,
+    stock_quantity: 60,
+    sales_count: 52,
     status: 'ON_SALE'
   },
   {
@@ -123,15 +149,195 @@ export const products = [
     status: 'ON_SALE'
   },
   {
-    id: 12,
+    id: 9,
     category_id: 22,
+    name: '65W 氮化镓快充头 + Type-C 线',
+    description: '三口快充兼容笔记本与手机，体积小巧适合宿舍插排。',
+    cover_url: '/images/products/gan-charger.jpg',
+    price_cent: 7900,
+    original_price_cent: 9900,
+    stock_quantity: 32,
+    sales_count: 35,
+    status: 'ON_SALE'
+  },
+  {
+    id: 10,
+    category_id: 22,
+    name: '便携 10000mAh 充电宝',
+    description: '轻薄数显电量，支持 22.5W 双向快充，早八满电出行。',
+    cover_url: '/images/products/power-bank.jpg',
+    price_cent: 8900,
+    original_price_cent: 10900,
+    stock_quantity: 28,
+    sales_count: 41,
+    status: 'ON_SALE'
+  },
+  {
+    id: 11,
+    category_id: 22,
+    name: '机械键盘 87 键宿舍静音轴',
+    description: '紧凑 87 键布局，静音线性轴体，敲代码与写论文兼顾。',
+    cover_url: '/images/products/mechanical-keyboard.jpg',
+    price_cent: 11900,
+    original_price_cent: 15900,
+    stock_quantity: 18,
+    sales_count: 63,
+    status: 'ON_SALE'
+  },
+  {
+    id: 12,
+    category_id: 3,
     name: '护眼 LED 充电台灯',
-    description: '国 AA 级无频闪照明，三档色温触控调光。',
+    description: '国 AA 级无频闪照明，三档色温触控调光，断电可续航。',
     cover_url: '/images/products/desk-lamp.jpg',
     price_cent: 5900,
     original_price_cent: 7900,
     stock_quantity: 45,
     sales_count: 74,
+    status: 'ON_SALE'
+  },
+  {
+    id: 13,
+    category_id: 3,
+    name: '316 不锈钢保温杯 500ml',
+    description: '长效保温保冷 12 小时，一键弹盖防漏，自习室必备。',
+    cover_url: '/images/products/thermos-bottle.jpg',
+    price_cent: 4500,
+    original_price_cent: 5900,
+    stock_quantity: 65,
+    sales_count: 93,
+    status: 'ON_SALE'
+  },
+  {
+    id: 14,
+    category_id: 3,
+    name: '宿舍桌面多层收纳盒',
+    description: '抽屉+笔筒一体分区收纳，轻松整理书桌文具与杂物。',
+    cover_url: '/images/products/desk-organizer.jpg',
+    price_cent: 2990,
+    original_price_cent: 3990,
+    stock_quantity: 55,
+    sales_count: 61,
+    status: 'ON_SALE'
+  },
+  {
+    id: 15,
+    category_id: 3,
+    name: '校园大容量双肩电脑背包',
+    description: '防泼水面料，独立 15.6 英寸电脑隔层，减压背负。',
+    cover_url: '/images/products/campus-backpack.jpg',
+    price_cent: 11500,
+    original_price_cent: 14900,
+    stock_quantity: 25,
+    sales_count: 38,
+    status: 'ON_SALE'
+  },
+  {
+    id: 16,
+    category_id: 4,
+    name: '专业防滑加厚瑜伽垫',
+    description: '10mm 加厚高密度回弹，附赠绑带与网袋，宿舍锻炼适用。',
+    cover_url: '/images/products/yoga-mat.jpg',
+    price_cent: 5500,
+    original_price_cent: 6900,
+    stock_quantity: 36,
+    sales_count: 29,
+    status: 'ON_SALE'
+  },
+  {
+    id: 17,
+    category_id: 1,
+    name: '简约帆布大容量笔袋',
+    description: '多层拉链分区设计，可容纳 40+ 支笔与尺子计算器。',
+    cover_url: '/images/products/pencil-case.jpg',
+    price_cent: 1990,
+    original_price_cent: 2600,
+    stock_quantity: 80,
+    sales_count: 67,
+    status: 'ON_SALE'
+  },
+  {
+    id: 18,
+    category_id: 12,
+    name: '莫兰迪索引便利贴套装',
+    description: '强粘不留胶，分类索引贴 + 方形便签，教材重点一目了然。',
+    cover_url: '/images/products/sticky-notes.jpg',
+    price_cent: 1150,
+    original_price_cent: 1500,
+    stock_quantity: 110,
+    sales_count: 95,
+    status: 'ON_SALE'
+  },
+  {
+    id: 19,
+    category_id: 22,
+    name: '铝合金折叠笔记本散热支架',
+    description: '六档高度可调，镂空散热稳固防滑，护颈学习更轻松。',
+    cover_url: '/images/products/laptop-stand.jpg',
+    price_cent: 6900,
+    original_price_cent: 8900,
+    stock_quantity: 42,
+    sales_count: 54,
+    status: 'ON_SALE'
+  },
+  {
+    id: 20,
+    category_id: 22,
+    name: 'Type-C 多合一扩展坞',
+    description: '支持 4K HDMI 投屏、百兆网口与 3 口 USB3.0，小组汇报神器。',
+    cover_url: '/images/products/usb-hub.jpg',
+    price_cent: 5900,
+    original_price_cent: 7900,
+    stock_quantity: 35,
+    sales_count: 31,
+    status: 'ON_SALE'
+  },
+  {
+    id: 21,
+    category_id: 3,
+    name: '简约磨砂陶瓷马克杯（带盖勺）',
+    description: '420ml 舒适握感，配防尘杯盖与搅拌勺，宿舍泡咖啡麦片正好。',
+    cover_url: '/images/products/ceramic-mug.jpg',
+    price_cent: 2490,
+    original_price_cent: 3200,
+    stock_quantity: 70,
+    sales_count: 58,
+    status: 'ON_SALE'
+  },
+  {
+    id: 22,
+    category_id: 4,
+    name: '计数无绳健身跳绳',
+    description: '高清计数屏 + 有绳/无绳双模式，宿舍与操场随时燃脂。',
+    cover_url: '/images/products/jump-rope.jpg',
+    price_cent: 2890,
+    original_price_cent: 3900,
+    stock_quantity: 64,
+    sales_count: 44,
+    status: 'ON_SALE'
+  },
+  {
+    id: 23,
+    category_id: 4,
+    name: '碳素羽毛球拍双拍套装',
+    description: '轻量碳素中杆高弹耐打，附赠 3 只鹅毛球与收纳拍包。',
+    cover_url: '/images/products/badminton-set.jpg',
+    price_cent: 9900,
+    original_price_cent: 12900,
+    stock_quantity: 26,
+    sales_count: 37,
+    status: 'ON_SALE'
+  },
+  {
+    id: 24,
+    category_id: 4,
+    name: '大容量运动刻度水壶 1000ml',
+    description: '食品级 Tritan 材质，带喝水时间刻度提醒，操场夜跑必备。',
+    cover_url: '/images/products/sports-bottle.jpg',
+    price_cent: 3200,
+    original_price_cent: 4200,
+    stock_quantity: 58,
+    sales_count: 62,
     status: 'ON_SALE'
   }
 ]

@@ -9,7 +9,8 @@ import ShopIcon from './ShopIcon.vue'
 
 const props = defineProps({
   product: { type: Object, required: true },
-  quantity: { type: Number, default: 1 }
+  quantity: { type: Number, default: 1 },
+  variant: { type: String, default: 'outline' }
 })
 const route = useRoute()
 const router = useRouter()
@@ -48,14 +49,62 @@ const pendingIds = reactive(new Set())
 </script>
 
 <template>
-  <button class="add-cart" type="button" :disabled="pending || !!unavailable" @click="add">
-    <ShopIcon v-if="!unavailable" name="cart" :size="16" />
-    {{ unavailable || (pending ? '加入中…' : '加入购物车') }}
+  <button
+    class="add-cart"
+    :class="`add-cart--${variant}`"
+    type="button"
+    :disabled="pending || !!unavailable"
+    @click="add"
+  >
+    <ShopIcon v-if="!unavailable" name="cart" :size="15" />
+    <span>{{ unavailable || (pending ? '加入中…' : '加入购物车') }}</span>
   </button>
 </template>
 
 <style scoped>
-.add-cart { display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; padding: 8px 13px; border: none; border-radius: 999px; background: var(--color-primary); color: white; font-size: 13px; cursor: pointer; }
-.add-cart:hover:enabled { background: #0077ed; }
-.add-cart:disabled { background: #e8e8ed; color: #66666c; cursor: not-allowed; }
+.add-cart {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  padding: 8px 15px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.add-cart--outline {
+  border: 1px solid var(--color-border);
+  background: #fff;
+  color: var(--color-primary);
+}
+
+.add-cart--outline:hover:enabled {
+  border-color: var(--color-primary);
+  background: var(--color-tint);
+}
+
+.add-cart--primary {
+  border: 1px solid transparent;
+  background: var(--color-primary);
+  color: #fff;
+  padding: 11px 24px;
+  font-size: 14px;
+}
+
+.add-cart--primary:hover:enabled {
+  background: var(--color-primary-hover);
+  box-shadow: 0 2px 8px rgba(26, 115, 232, 0.32);
+}
+
+.add-cart:disabled {
+  border-color: transparent;
+  background: var(--color-surface-hover);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
 </style>

@@ -56,8 +56,16 @@ INSERT INTO product (id, category_id, name, description, cover_url, price_cent, 
     (12, 3, '护眼 LED 充电台灯', '国 AA 级无频闪照明，三档色温触控调光，断电可续航。', '/images/products/desk-lamp.jpg', 5900, 7900, 74, 45, 'ON_SALE'),
     (13, 3, '316 不锈钢保温杯 500ml', '长效保温保冷 12 小时，一键弹盖防漏，自习室必备。', '/images/products/thermos-bottle.jpg', 4500, 5900, 93, 65, 'ON_SALE'),
     (14, 3, '宿舍桌面多层收纳盒', '抽屉+笔筒一体分区收纳，轻松整理书桌文具与杂物。', '/images/products/desk-organizer.jpg', 2990, 3990, 61, 55, 'ON_SALE'),
-    (15, 3, '校园大容量双肩电脑背包', '防泼水面料，独立 15.6 英寸电脑隔层，减压背负。', '/images/products/campus-backpack.jpg', 11900, 14900, 38, 25, 'ON_SALE'),
-    (16, 4, '专业防滑加厚瑜伽垫', '10mm 加厚高密度回弹，附赠绑带与网袋，宿舍锻炼适用。', '/images/products/yoga-mat.jpg', 5500, 6900, 29, 36, 'ON_SALE');
+    (15, 3, '校园大容量双肩电脑背包', '防泼水面料，独立 15.6 英寸电脑隔层，减压背负。', '/images/products/campus-backpack.jpg', 11500, 14900, 38, 25, 'ON_SALE'),
+    (16, 4, '专业防滑加厚瑜伽垫', '10mm 加厚高密度回弹，附赠绑带与网袋，宿舍锻炼适用。', '/images/products/yoga-mat.jpg', 5500, 6900, 29, 36, 'ON_SALE'),
+    (17, 1, '简约帆布大容量笔袋', '多层拉链分区设计，可容纳 40+ 支笔与尺子计算器。', '/images/products/pencil-case.jpg', 1990, 2600, 67, 80, 'ON_SALE'),
+    (18, 12, '莫兰迪索引便利贴套装', '强粘不留胶，分类索引贴 + 方形便签，教材重点一目了然。', '/images/products/sticky-notes.jpg', 1150, 1500, 95, 110, 'ON_SALE'),
+    (19, 2, '铝合金折叠笔记本散热支架', '六档高度可调，镂空散热稳固防滑，护颈学习更轻松。', '/images/products/laptop-stand.jpg', 6900, 8900, 54, 42, 'ON_SALE'),
+    (20, 2, 'Type-C 多合一扩展坞', '支持 4K HDMI 投屏、百兆网口与 3 口 USB3.0，小组汇报神器。', '/images/products/usb-hub.jpg', 5900, 7900, 31, 35, 'ON_SALE'),
+    (21, 3, '简约磨砂陶瓷马克杯（带盖勺）', '420ml 舒适握感，配防尘杯盖与搅拌勺，宿舍泡咖啡麦片正好。', '/images/products/ceramic-mug.jpg', 2490, 3200, 58, 70, 'ON_SALE'),
+    (22, 4, '计数无绳健身跳绳', '高清计数屏 + 有绳/无绳双模式，宿舍与操场随时燃脂。', '/images/products/jump-rope.jpg', 2890, 3900, 44, 64, 'ON_SALE'),
+    (23, 4, '碳素羽毛球拍双拍套装', '轻量碳素中杆高弹耐打，附赠 3 只鹅毛球与收纳拍包。', '/images/products/badminton-set.jpg', 9900, 12900, 37, 26, 'ON_SALE'),
+    (24, 4, '大容量运动刻度水壶 1000ml', '食品级 Tritan 材质，带喝水时间刻度提醒，操场夜跑必备。', '/images/products/sports-bottle.jpg', 3200, 4200, 62, 58, 'ON_SALE');
 
 -- 购物车(小明加购商品 1 和 3,小红加购商品 2;组合唯一键保证同一商品一行)
 INSERT INTO cart_item (id, user_id, product_id, quantity, updated_at) VALUES
